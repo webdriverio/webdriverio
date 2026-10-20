@@ -7,6 +7,7 @@ import {
     parseAnswers,
     runConfigCommand,
 } from './utils.js'
+import { withSigintExit } from '../utils.js'
 import type { ConfigCommandArguments } from '../types.js'
 
 let hasYarnLock = false
@@ -49,7 +50,7 @@ export const builder = (yargs: Argv) => {
 
 export async function handler(argv: ConfigCommandArguments, runConfigCmd = runConfigCommand) {
     const parsedAnswers = await parseAnswers(argv.yes)
-    await runConfigCmd(parsedAnswers, argv.npmTag)
+    await withSigintExit(() => runConfigCmd(parsedAnswers, argv.npmTag))
     return {
         success: true,
         parsedAnswers,
