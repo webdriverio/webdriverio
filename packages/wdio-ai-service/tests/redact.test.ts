@@ -41,6 +41,12 @@ describe('redact', () => {
         expect(redact('alice@example.com', { user: 'alice', email: 'alice@example.com' })).toBe('{{email}}')
     })
 
+    it('does not replace a value inside a placeholder it already wrote', () => {
+        const values = { testUser: 'qa@example.com', env: 'test' }
+        expect(redact('log in as qa@example.com on test', values)).toBe('log in as {{testUser}} on {{env}}')
+        expect(substitute(redact('qa@example.com', values), values)).toBe('qa@example.com')
+    })
+
     it('ignores empty values', () => {
         expect(redact('text', { empty: '' })).toBe('text')
     })
