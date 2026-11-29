@@ -317,7 +317,7 @@ describe('WdioBridgeReporter', () => {
         await reporter.onTestRunEnd([module], [workerExit(module.moduleId)] as any, 'failed')
 
         expect(names(emittedOf())).toEqual(['runner:start', 'suite:start', 'test:start', 'test:fail', 'test:end', 'suite:end', 'runner:end'])
-        expect(emittedOf().find(([name]) => name === 'test:fail')![1].error).toMatchObject({ message: '[vitest-pool]: Worker forks emitted error.' })
+        expect(emittedOf().find(([name]) => name === 'test:fail')![1].error).toMatchObject({ message: '[vitest-pool]: Worker forks emitted error. Worker exited unexpectedly with signal SIGKILL during started state while running test file ' + module.moduleId })
         expect(events.at(-1)).toEqual({ type: 'job:end', cid: '0-0', passed: false })
     })
 
@@ -327,7 +327,16 @@ describe('WdioBridgeReporter', () => {
         reporter.onTestModuleStart(module)
         await reporter.onTestRunEnd([module], [{ ...workerExit(module.moduleId), message: '' }] as any, 'failed')
 
-        expect(emittedOf().find(([name]) => name === 'test:fail')![1].error).toMatchObject({ message: 'The worker exited before the test finished' })
+        expect(emittedOf().find(([name]) => name === 'test:fail')![1].error).toMatchObject({ message: 'The worker exited before the test finished Worker exited unexpectedly with signal SIGKILL during started state while running test file ' + module.moduleId })
+    })
+
+    it('keeps the stack of the worker exit in the reported error', async () => {
+        const module = makeModule({ state: () => 'failed', errors: () => [] })
+        makeTest(module, module, 'lost', passed)
+        reporter.onTestModuleStart(module)
+        await reporter.onTestRunEnd([module], [{ ...workerExit(module.moduleId), stack: 'at worker exit' }] as any, 'failed')
+
+        expect(emittedOf().find(([name]) => name === 'test:fail')![1].error).toMatchObject({ name: 'Error', stack: 'at worker exit' })
     })
 
     it('reports a ready test of a crashed worker with the worker error, not the module error', async () => {
@@ -338,7 +347,7 @@ describe('WdioBridgeReporter', () => {
         await reporter.onTestCaseReady(makeTest(module, s, 'dies', passed))
         await reporter.onTestRunEnd([module], [workerExit(module.moduleId)] as any, 'failed')
 
-        expect(emittedOf().find(([name]) => name === 'test:fail')![1].error).toMatchObject({ message: '[vitest-pool]: Worker forks emitted error.' })
+        expect(emittedOf().find(([name]) => name === 'test:fail')![1].error).toMatchObject({ message: '[vitest-pool]: Worker forks emitted error. Worker exited unexpectedly with signal SIGKILL during started state while running test file ' + module.moduleId })
     })
 
     it('does not fail the tests of a module when the worker exit belongs to another module', async () => {
@@ -407,6 +416,27 @@ describe('WdioBridgeReporter', () => {
         await runTests(module, makeTest(module, s, 'skipped', { state: 'skipped' }))
         await reporter.onTestModuleEnd(module)
         expect(events.at(-1)).toEqual({ type: 'job:end', cid: '0-0', passed: true })
+    })
+
+    it('closes the implicit nested describe under a failed beforeAll before the outer hook and suite end', async () => {
+        const module = makeModule()
+        const outer = makeSuite(module, module, 'outer')
+        const nested = makeSuite(module, outer, 'nested')
+        outer.errors = () => [{ name: 'Error', message: 'before boom' }]
+        reporter.onTestModuleStart(module)
+        reporter.onHookStart({ name: 'beforeAll', entity: outer })
+        await reporter.onTestSuiteReady(outer)
+        await runTests(module, makeTest(module, nested, 'last', passed))
+        await reporter.onTestSuiteResult(outer)
+
+        const emitted = emittedOf()
+        const nestedEnd = emitted.findIndex(([name, payload]) => name === 'suite:end' && payload.title === 'nested')
+        const hookEnd = emitted.findIndex(([name]) => name === 'hook:end')
+        const outerEnd = emitted.findIndex(([name, payload]) => name === 'suite:end' && payload.title === 'outer')
+        expect(nestedEnd).toBeGreaterThan(-1)
+        expect(nestedEnd).toBeLessThan(hookEnd)
+        expect(hookEnd).toBeLessThan(outerEnd)
+        expect(emitted[hookEnd][1]).toMatchObject({ title: '"before all" hook for outer', hookSuiteUid: emitted[outerEnd][1].uid })
     })
 
     it('closes a nested describe that got no ready event before the next test of the outer describe', async () => {

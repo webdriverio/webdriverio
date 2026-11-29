@@ -104,6 +104,7 @@ export class WdioBridgeReporter implements Reporter {
         const run = this.#tryRun(testSuite.module)
         return run && this.#enqueue(run, () => {
             const suite = this.#openSuite(run, testSuite, false)
+            this.#closeImplicitDescendants(run, testSuite.id)
             this.#emitFailedHook(run, testSuite, suite, testSuite.name)
             run.entities.delete(testSuite.id)
             this.#emit(run, 'suite:end', this.#suitePayload(run, testSuite, suite))
@@ -423,6 +424,15 @@ export class WdioBridgeReporter implements Reporter {
         }
     }
 
+    // Vitest sends no result for a nested describe under a failed beforeAll, so it closes here to keep the outer hook in the outer suite
+    #closeImplicitDescendants(run: ModuleRun, suiteId: string) {
+        const descendants = [...run.entities].filter(([, { kind, implicit, enclosing }]) => kind === 'suite' && implicit && enclosing.has(suiteId)).reverse()
+        for (const [id, { payload }] of descendants) {
+            this.#emit(run, 'suite:end', payload)
+            run.entities.delete(id)
+        }
+    }
+
     #openSuite(run: ModuleRun, testSuite: TestSuite, implicit: boolean): Titled {
         this.#ensureStarted(run, testSuite.module)
         const known = run.entities.get(testSuite.id)
@@ -534,7 +544,8 @@ export class WdioBridgeReporter implements Reporter {
         if (!exit) {
             return
         }
-        const message = exit.message || 'The worker exited before the test finished'
+        const cause = (exit.cause as TestError | undefined)?.message
+        const message = [exit.message || 'The worker exited before the test finished', cause].filter(Boolean).join(' ')
         for (const testCase of run.module.children.allTests()) {
             if (run.reported.has(testCase.id) || testCase.result().state === 'skipped') {
                 continue
@@ -544,7 +555,7 @@ export class WdioBridgeReporter implements Reporter {
                 this.#discardFiles(this.#relayedEntries(testCase))
                 run.entities.delete(testCase.id)
                 run.failedTests++
-                const error = toErrorPayload({ message })
+                const error = toErrorPayload({ ...exit, message })
                 this.#emit(run, 'test:fail', { ...base, duration: 0, error })
                 this.#emit(run, 'test:end', { ...base, duration: 0, passed: false, error })
                 run.reported.add(testCase.id)
