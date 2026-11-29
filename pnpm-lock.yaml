@@ -2136,6 +2136,9 @@ importers:
       '@wdio/utils':
         specifier: workspace:*
         version: link:../packages/wdio-utils
+      '@wdio/vitest-framework':
+        specifier: workspace:*
+        version: link:../packages/wdio-vitest-framework
       '@wdio/webdriver-mock-service':
         specifier: workspace:*
         version: link:../packages/wdio-webdriver-mock-service

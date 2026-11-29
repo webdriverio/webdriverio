@@ -15,7 +15,9 @@ class TodoPage {
     }
 }
 
-const test = base.extend<{ todoPage: TodoPage, seededPage: TodoPage }>({
+let fileFixtureRuns = 0
+
+const test = base.extend<{ todoPage: TodoPage, seededPage: TodoPage, fileFixture: number }>({
     // eslint-disable-next-line no-empty-pattern
     todoPage: async ({}, use) => {
         const todoPage = new TodoPage()
@@ -25,7 +27,12 @@ const test = base.extend<{ todoPage: TodoPage, seededPage: TodoPage }>({
     seededPage: async ({ todoPage }, use) => {
         await todoPage.add('seeded item')
         await use(todoPage)
-    }
+    },
+    // eslint-disable-next-line no-empty-pattern
+    fileFixture: [async ({}, use) => {
+        fileFixtureRuns += 1
+        await use(fileFixtureRuns)
+    }, { scope: 'file' }]
 })
 
 describe('todo page fixtures', () => {
@@ -35,5 +42,13 @@ describe('todo page fixtures', () => {
 
     test('keeps the seeded item', async ({ seededPage, expect }) => {
         expect(await seededPage.items.map((item) => item.getText())).toContain('seeded item')
+    })
+
+    test('runs the file fixture once', async ({ fileFixture, expect }) => {
+        expect(fileFixture).toBe(1)
+    })
+
+    test('reuses the file fixture', async ({ fileFixture, expect }) => {
+        expect(fileFixture).toBe(1)
     })
 })

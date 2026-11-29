@@ -17,3 +17,14 @@ describe.concurrent('todo list in separate windows', () => {
         expect(await addTodo('beta')).not.toContain('alpha')
     })
 })
+
+const todoTest = test.extend<{ todoItems: string[] }>({
+    // eslint-disable-next-line no-empty-pattern
+    todoItems: async ({}, use) => {
+        await use(await addTodo('gamma'))
+    }
+})
+
+todoTest.concurrent('fixture runs in the window of its test', async ({ todoItems, expect }) => {
+    expect(todoItems).toContain('gamma')
+})
