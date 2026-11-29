@@ -334,9 +334,21 @@ describe('WdioBridgeReporter', () => {
         const module = makeModule({ state: () => 'failed', errors: () => [] })
         makeTest(module, module, 'lost', passed)
         reporter.onTestModuleStart(module)
-        await reporter.onTestRunEnd([module], [{ ...workerExit(module.moduleId), stack: 'at worker exit' }] as any, 'failed')
+        const { message, cause } = workerExit(module.moduleId)
+        const exit = Object.assign(new Error(message, { cause }), { stack: 'at worker exit' })
+        await reporter.onTestRunEnd([module], [exit] as any, 'failed')
 
-        expect(emittedOf().find(([name]) => name === 'test:fail')![1].error).toMatchObject({ name: 'Error', stack: 'at worker exit' })
+        expect(emittedOf().find(([name]) => name === 'test:fail')![1].error).toMatchObject({ name: 'Error', stack: 'at worker exit', message: `${message} ${cause.message}` })
+    })
+
+    it('does not repeat the cause when the worker exit message already holds it', async () => {
+        const module = makeModule({ state: () => 'failed', errors: () => [] })
+        makeTest(module, module, 'lost', passed)
+        reporter.onTestModuleStart(module)
+        const { cause } = workerExit(module.moduleId)
+        await reporter.onTestRunEnd([module], [{ name: 'Error', message: cause.message, cause }] as any, 'failed')
+
+        expect(emittedOf().find(([name]) => name === 'test:fail')![1].error.message).toBe(cause.message)
     })
 
     it('reports a ready test of a crashed worker with the worker error, not the module error', async () => {

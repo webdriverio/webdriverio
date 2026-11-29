@@ -545,17 +545,18 @@ export class WdioBridgeReporter implements Reporter {
             return
         }
         const cause = (exit.cause as TestError | undefined)?.message
-        const message = [exit.message || 'The worker exited before the test finished', cause].filter(Boolean).join(' ')
+        const head = exit.message || 'The worker exited before the test finished'
+        const message = cause && !head.includes(cause) ? `${head} ${cause}` : head
         for (const testCase of run.module.children.allTests()) {
             if (run.reported.has(testCase.id) || testCase.result().state === 'skipped') {
                 continue
             }
+            const base = this.#openTest(run, testCase)
             this.#inContext(testCase, () => {
-                const base = this.#openTest(run, testCase)
                 this.#discardFiles(this.#relayedEntries(testCase))
                 run.entities.delete(testCase.id)
                 run.failedTests++
-                const error = toErrorPayload({ ...exit, message })
+                const error = toErrorPayload({ name: exit.name, stack: exit.stack, message })
                 this.#emit(run, 'test:fail', { ...base, duration: 0, error })
                 this.#emit(run, 'test:end', { ...base, duration: 0, passed: false, error })
                 run.reported.add(testCase.id)
