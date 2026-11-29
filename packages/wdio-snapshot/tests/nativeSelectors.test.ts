@@ -57,4 +57,3 @@ describe('native selectors', () => {
         expect(candidates[0].selector).toBe('-ios predicate string:name == "Save `draft`"')
     })
 })
-

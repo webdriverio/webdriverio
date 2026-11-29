@@ -294,8 +294,6 @@ describe('native snapshots of awkward page sources', () => {
         // a visible element and a hidden container holding a twin of it share
         // the same resource id: the selector matches two elements, so the
         // visible one must not keep a unique candidate
-        // (https://github.com/screwdriver-cd/screwdriver is unrelated; see the
-        // PR review by Winify on #16438)
         const xml = `<hierarchy>
   <android.widget.Button resource-id="com.app:id/save" clickable="true" displayed="true" bounds="[0,0][100,40]" />
   <android.view.ViewGroup displayed="false" bounds="[0,0][0,0]">
