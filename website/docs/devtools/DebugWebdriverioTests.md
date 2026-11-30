@@ -72,7 +72,7 @@ At the end of each worker the service prints the path of every trace it kept:
 DevTools trace saved to /path/to/project/test-results/login_e2e-logs-in-chrome/trace.zip
 ```
 
-A passing test writes nothing, so a green run leaves `test-results/` empty. Upload the folder as a build artifact. On GitHub Actions:
+Traces are written to a `test-results/` folder next to your WebdriverIO config, or inside your `outputDir` if you set one. A passing test writes nothing, so a green run leaves nothing to upload. Upload the folder as a build artifact. On GitHub Actions:
 
 ```yaml title=".github/workflows/test.yml"
       - name: Run tests
@@ -83,7 +83,9 @@ A passing test writes nothing, so a green run leaves `test-results/` empty. Uplo
         uses: actions/upload-artifact@v4
         with:
           name: devtools-traces
-          path: test-results/
+          path: |
+            **/test-results/
+            !**/node_modules/**
           if-no-files-found: ignore
 ```
 
