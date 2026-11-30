@@ -1,7 +1,7 @@
 ---
 id: visual-testing
 title: Visual Testing
-description: "Catch visual regressions by comparing screenshots of screens, elements or full pages against baselines with the @wdio/visual-service, including installation and usage."
+description: "Compare screenshots of screens, elements or full pages against baselines with the @wdio/visual-service, including installation and usage."
 ---
 
 import Tabs from '@theme/Tabs';
