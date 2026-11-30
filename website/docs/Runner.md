@@ -68,6 +68,8 @@ This runner uses [Vite](https://vitejs.dev/) to compile your test code and load 
 
 Every test file / test file group runs within a single page which means that between each test the page is being reloaded to guarantee isolation between tests.
 
+To pause inside a spec or a component it calls, follow [Browser runner breakpoints](/docs/debugging#browser-runner-breakpoints).
+
 ### Install
 
 To use the Browser Runner you can install it via:
