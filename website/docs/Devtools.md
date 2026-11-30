@@ -31,3 +31,7 @@ DevTools is a powerful browser-based debugging interface for visualizing, contro
 - **[Nightwatch](/docs/devtools/nightwatch)** - Use `@wdio/nightwatch-devtools` with zero test code changes
 - **[Selenium](/docs/devtools/selenium)** - Use `@wdio/selenium-devtools` with Mocha, Jest, Cucumber, or plain Node scripts
 - **[Python Selenium](/docs/devtools/selenium)** - Use `selenium-devtools-py` under pytest or a plain script (see the Python tabs)
+
+## Debug a Failing Test
+
+Step-by-step guides for finding why a test fails, on your machine, as a flaky test, or only in CI: [WebdriverIO](/docs/devtools/debug-webdriverio-tests), [Selenium](/docs/devtools/debug-selenium-tests) (Node.js and Python) and [Nightwatch](/docs/devtools/debug-nightwatch-tests).
