@@ -76,13 +76,27 @@ const STOPWORDS = new Set([
 ])
 
 /**
+ * an identifier also counts as its words, so that "save screenshot" finds
+ * `saveScreenshot` and "shadow dom" finds `shadow$`; the identifier itself is
+ * kept so that a query naming it exactly still matches it. Only a capital
+ * followed by a lowercase letter starts a word, so "WebdriverIO" stays whole.
+ */
+const words = (identifier: string) => [
+    identifier,
+    ...identifier.split(/(?<=[a-z0-9])(?=[A-Z][a-z])|\$+/).filter((part) => part && part !== identifier)
+]
+
+/**
  * lowercases, drops stopwords and strips common suffixes so that e.g.
- * "shard", "sharding" and "shards" match each other
+ * "shard", "sharding" and "shards" match each other. Titles are tokenized with
+ * `splitIdentifiers: false`: a title word scores highest, and a command such as
+ * `selectByVisibleText` would otherwise outrank the guide a question is about.
  */
 const stem = (token: string) => token.length > 4 ? token.replace(/(ing|ed|es|s)$/, '') : token
-const tokenize = (text: string) => text
-    .toLowerCase()
-    .split(/[^a-z0-9$]+/)
+export const tokenize = (text: string, splitIdentifiers = true) => text
+    .split(/[^A-Za-z0-9$]+/)
+    .flatMap((token) => splitIdentifiers ? words(token) : [token])
+    .map((t) => t.toLowerCase())
     .filter((t) => t.length > 1 && !STOPWORDS.has(t))
     .map(stem)
 
@@ -103,7 +117,7 @@ export function search (query: string, limit: number) {
     const { entries } = loadCorpus()
     return entries
         .map((entry) => {
-            const title = tokenize(entry.title)
+            const title = tokenize(entry.title, false)
             const description = tokenize(entry.description)
             const url = tokenize(entry.file.replace(/\.md$/, ''))
             const body = termFrequencies(entry.file)

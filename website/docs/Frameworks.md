@@ -1,7 +1,7 @@
 ---
 id: frameworks
 title: Frameworks
-description: "Configure Mocha, Jasmine, Cucumber.js or Vitest as the test framework for the WDIO testrunner, or integrate third-party frameworks like Serenity/JS."
+description: "Configure Mocha, Jasmine, Cucumber.js with Gherkin feature files, or Vitest as the test framework for the WDIO testrunner, or integrate third-party frameworks like Serenity/JS."
 ---
 
 WebdriverIO Runner has built-in support for [Mocha](http://mochajs.org/), [Jasmine](http://jasmine.github.io/), [Cucumber.js](https://cucumber.io/), and [Vitest](#using-vitest). You can also integrate it with 3rd-party open-source frameworks, such as [Serenity/JS](#using-serenityjs).
