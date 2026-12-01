@@ -4,7 +4,7 @@ title: Debug WebdriverIO Tests
 description: "Find out why a WebdriverIO test fails, on your machine or only in CI, by replaying each step's page, screenshot, network requests and console output with DevTools."
 ---
 
-A failing WebdriverIO test tells you which command or assertion broke, but not what the page looked like, which request failed or what the browser console said at that moment. [WebdriverIO DevTools](/docs/devtools) records all of that for every command. Use **live mode** to watch a failing test, inspect each step and rerun it on your machine, and **trace mode** to keep a replayable file of every failure in CI. It works with Mocha, Jasmine and Cucumber, for browser and Appium tests.
+A failing WebdriverIO test tells you which command or assertion broke, but not what the page looked like, which request failed or what the browser console said at that moment. [WebdriverIO DevTools](/docs/devtools) records all of that for every command. Use **live mode** to watch a failing test, inspect each step and rerun it on your machine, and **trace mode** to keep a replayable file of every failure in CI. It works with Mocha, Jasmine and Cucumber, in desktop and mobile browsers and in Appium apps. A native app has no page or browser console, so there DevTools records each step's screenshot and element tree instead; see [Mobile Testing](/docs/devtools/mobile).
 
 ## Set up DevTools
 
@@ -132,7 +132,7 @@ Every trace contains `transcript.md`, a Markdown summary of the test's commands 
 
 **`test-results/` is empty after a run that failed.** Check that the job runs with `CI` set, so the config above picks trace mode, and look for the `DevTools trace saved to` line in the output. With `tracePolicy: 'retain-on-failure'`, a test that failed and then passed on a retry counts as passed and is not kept; use `'retain-on-failure-and-retries'` to keep it.
 
-**The Network tab is empty for a native app.** A native app has no page to read requests from, and Appium serves no WebDriver BiDi. Capture the app's traffic with the appium-interceptor plugin, as described in [Native app network](/docs/devtools/mobile#native-app-network). For Appium sessions, also set `'wdio:enforceWebDriverClassic': true` in the capability block.
+**The Network tab is empty for a native app.** A native app has no page to read requests from, and Appium serves no WebDriver BiDi. Capture the app's traffic with the appium-interceptor plugin, which works on Android with Appium 3, as described in [Native app network](/docs/devtools/mobile#native-app-network). For Appium sessions, also set `'wdio:enforceWebDriverClassic': true` in the capability block.
 
 ## Next steps
 

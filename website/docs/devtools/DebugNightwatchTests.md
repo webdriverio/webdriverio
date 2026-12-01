@@ -4,7 +4,7 @@ title: Debug Nightwatch Tests
 description: "Debug Nightwatch.js tests without changing them, by replaying each command's page, screenshot, network requests and console output, on your machine and in CI."
 ---
 
-A failing Nightwatch test tells you which command or assertion broke, but not what the page looked like, which request failed or what the browser console said at that moment. [WebdriverIO DevTools](/docs/devtools) records all of that for every Nightwatch command, from one entry in your Nightwatch config and with no change to your test files. Use **live mode** to watch a failing test, inspect each step and rerun it on your machine, and **trace mode** to keep a replayable file of failures in CI. It works with Nightwatch's `describe`/`it` and exports-object interfaces, Cucumber, and Appium.
+A failing Nightwatch test tells you which command or assertion broke, but not what the page looked like, which request failed or what the browser console said at that moment. [WebdriverIO DevTools](/docs/devtools) records all of that for every Nightwatch command, from one entry in your Nightwatch config and with no change to your test files. Use **live mode** to watch a failing test, inspect each step and rerun it on your machine, and **trace mode** to keep a replayable file of failures in CI. It works with Nightwatch's `describe`/`it` and exports-object interfaces and Cucumber, in desktop and mobile browsers and in Appium apps. A native app has no page or browser console, so there DevTools records each step's screenshot and element tree instead; see [Mobile Testing](/docs/devtools/mobile).
 
 ## Set up DevTools
 
