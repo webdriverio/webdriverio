@@ -67,6 +67,52 @@ npx wdio run ./wdio.conf.ts
 
 Each capability gets its own worker processes, so this runs the spec in both Chrome and Firefox. Other valid `browserName` values are `chromium`, `msedge` and `safari`. To run headless, add browser arguments such as `'goog:chromeOptions': { args: ['headless', 'disable-gpu'] }`. See [Run Browser Headless](/docs/capabilities#run-browser-headless) for Firefox and Edge; Safari has no headless mode.
 
+## GNOME Web (Epiphany) and WPE Cog on Linux
+
+Use `remote()` to connect to the WebDriver service supplied by your Linux distribution. On Ubuntu 22.04, install the packages for your browser and leave its driver running in a terminal.
+
+| Browser | Ubuntu 22.04 packages | Driver command |
+| --- | --- | --- |
+| GNOME Web (Epiphany) | `epiphany-browser`, `webkit2gtk-driver` | `WebKitWebDriver --port=4444` |
+| WPE Cog (headless, amd64) | `cog`, `wpewebkit-driver`, `libwpebackend-fdo-1.0-dev` | `COG_MODULEDIR=/usr/lib/x86_64-linux-gnu/cog/modules WPEWebDriver --port=4444` |
+
+With `webdriverio` installed, run the following script with `node cog.mjs`. The `port` connects WebdriverIO to the running driver. The driver normally launches MiniBrowser, so pass the path to Cog and its automation arguments. The driver reports the browser name when `browserName` is omitted.
+
+```js title="cog.mjs"
+import { remote } from 'webdriverio'
+
+const browser = await remote({
+    hostname: '127.0.0.1',
+    port: 4444,
+    path: '/',
+    capabilities: {
+        'wdio:enforceWebDriverClassic': true,
+        'wpe:browserOptions': {
+            binary: '/usr/bin/cog',
+            args: ['--automation', '--platform=headless']
+        }
+    }
+})
+
+try {
+    await browser.url('data:text/html,<title>Linux WebKit</title>')
+    console.log(await browser.getTitle()) // Linux WebKit
+} finally {
+    await browser.deleteSession()
+}
+```
+
+For Epiphany, start `WebKitWebDriver` in a graphical session and replace the `wpe:browserOptions` entry with the following. In CI, `xvfb-run -a dbus-run-session -- WebKitWebDriver --port=4444` supplies a virtual display and a session bus.
+
+```js
+'webkitgtk:browserOptions': {
+    binary: '/usr/bin/epiphany',
+    args: ['--automation-mode']
+}
+```
+
+With Epiphany 42.4, `deleteSession()` can return `no such window` as the last window closes. To confirm the session ended, request `http://127.0.0.1:4444/status` and check that the driver reports `ready: true` and `No sessions`. For Cog with a Wayland compositor, see [Cog's WebDriver guide](https://igalia.github.io/cog/webdriver.html).
+
 ## Choose your path
 
 End-to-end testing across browsers:
