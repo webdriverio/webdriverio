@@ -4,7 +4,7 @@ title: Nightwatch DevTools
 description: "Add the DevTools debugging UI to a Nightwatch test suite without changing tests, and configure screencasts, BiDi capture and trace mode."
 ---
 
-Nightwatch adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools) - brings the same visual debugging UI to your Nightwatch test suite with zero test code changes.
+Nightwatch adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools), for debugging Nightwatch.js tests without changing them: a live dashboard and replayable trace files with each step's screenshot, plus the DOM, network requests and console in browsers, or the element tree in native Appium apps.
 
 ## Installation
 

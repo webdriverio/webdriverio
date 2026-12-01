@@ -4,7 +4,7 @@ title: DevTools
 description: "Visualize, control and inspect test runs in a browser-based debugging UI that works with WebdriverIO, Nightwatch.js and Selenium WebDriver."
 ---
 
-DevTools is a powerful browser-based debugging interface for visualizing, controlling, and inspecting your test executions in real-time. It works with **WebdriverIO**, **Nightwatch.js**, **Selenium WebDriver** (any runner) and **Python Selenium** — same backend, same UI, same capture infrastructure.
+DevTools helps you find out why an end-to-end test fails. It shows each step's screenshot, page, network requests and console output in a live dashboard while your tests run, and keeps the same in replayable trace files for failures in CI. It works with **WebdriverIO**, **Nightwatch.js**, **Selenium WebDriver** (any runner) and **Python Selenium**, in browsers and in Appium apps.
 
 ## What It Provides
 
@@ -27,10 +27,12 @@ DevTools is a powerful browser-based debugging interface for visualizing, contro
 
 ## Choose Your Framework
 
-- **[WebDriverIO](/docs/devtools/wdio)** - Use `@wdio/devtools-service` with Mocha, Jasmine, or Cucumber
-- **[Nightwatch](/docs/devtools/nightwatch)** - Use `@wdio/nightwatch-devtools` with zero test code changes
-- **[Selenium](/docs/devtools/selenium)** - Use `@wdio/selenium-devtools` with Mocha, Jest, Cucumber, or plain Node scripts
-- **[Python Selenium](/docs/devtools/selenium)** - Use `selenium-devtools-py` under pytest or a plain script (see the Python tabs)
+- **[WebdriverIO](/docs/devtools/wdio)**: `@wdio/devtools-service` debugs WebdriverIO tests run with Mocha, Jasmine or Cucumber, in browsers and Appium apps.
+- **[Nightwatch](/docs/devtools/nightwatch)**: `@wdio/nightwatch-devtools` debugs Nightwatch.js tests, in browsers and Appium apps, with no change to your tests.
+- **[Selenium](/docs/devtools/selenium)**: `@wdio/selenium-devtools` debugs Selenium WebDriver tests in Node.js run with Mocha, Jest, Cucumber or a plain script.
+- **[Python Selenium](/docs/devtools/selenium)**: `selenium-devtools-py` debugs Python Selenium tests run with pytest or a plain script (see the Python tabs).
+
+To open a trace file, run `show-trace`. It ships with each adapter and with `@wdio/devtools-backend`, the server behind the dashboard ([Trace Player](/docs/devtools/trace-player)).
 
 ## Debug a Failing Test
 
