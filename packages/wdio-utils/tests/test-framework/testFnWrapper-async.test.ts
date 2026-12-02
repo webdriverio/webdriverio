@@ -301,9 +301,9 @@ describe('testFnWrapper', () => {
 
     describe('SevereServiceError in test hooks', () => {
         const severe = () => Object.assign(new Error('console has errors'), { name: 'SevereServiceError' })
-        const buildTestArgs = (specFn: Function, type = 'Test') => [
+        const buildTestArgs = (specFn: Function, type = 'Test', frameworkResult?: Function) => [
             type,
-            { specFn, specFnArgs: [] },
+            { specFn, specFnArgs: [], frameworkResult },
             { beforeFn: 'beforeFn', beforeFnArgs: () => [{ title: 'a test' }] },
             { afterFn: 'afterFn', afterFnArgs: () => [{ title: 'a test' }] },
             '0-0',
@@ -328,6 +328,24 @@ describe('testFnWrapper', () => {
 
             // @ts-expect-error test args
             await expect(testFnWrapper(...buildTestArgs(() => { throw failure }))).rejects.toBe(failure)
+        })
+
+        it('keeps the expectation failure of a Jasmine test when afterTest throws one', async () => {
+            const specResult = { id: 'spec-1', failedExpectations: [{ matcherName: 'toBe', stack: '' }] }
+            executeHooksWithArgs.mockImplementation(async (name: string) => name === 'afterTest' ? [severe()] : [])
+            const frameworkResult = () => ({ result: specResult, errors: specResult.failedExpectations })
+
+            // Jasmine reports the expectation failure itself, so nothing is thrown on top of it
+            // @ts-expect-error test args
+            await expect(testFnWrapper(...buildTestArgs(() => 'body', 'Test', frameworkResult))).resolves.toBe(specResult)
+        })
+
+        it('keeps a skipped test skipped when afterTest throws one', async () => {
+            const skipError = new Error('sync skip; aborting execution')
+            executeHooksWithArgs.mockImplementation(async (name: string) => name === 'afterTest' ? [severe()] : [])
+
+            // @ts-expect-error test args
+            await expect(testFnWrapper(...buildTestArgs(() => { throw skipError }))).rejects.toBe(skipError)
         })
 
         it('fails the test without running it when beforeTest throws one', async () => {
