@@ -232,6 +232,8 @@ Writes a `devtools-artifacts-<sessionId>.json` next to the trace — a generic i
 - **Off by default.** It **auto-enables** when an Allure reporter is detected — WebdriverIO's `@wdio/allure-reporter` in the config, or an active Selenium `allure-js-commons` runtime.
 - **Nightwatch is opt-in**: it has no live Allure signal to auto-detect against (`nightwatch-allure` is post-hoc), so it never auto-enables — set it explicitly if you want the manifest.
 
+The manifest is format version 2 (`manifestVersion: 2`). Artifact paths are relative to the manifest's directory, so the directory can move; a path on another Windows drive stays absolute. The attempt that decided a test carries `final: true`. A `specFile` under the run's working directory is stored relative to it, and one outside it stays as the adapter reported it, so it can still be absolute. Without a `TRACEPARENT`, every attempt of one test shares a trace id derived from `DEVTOOLS_RUN_ID` and the test's uid. Field-level reference: [`artifacts-manifest.ts`](https://github.com/webdriverio/devtools/blob/main/packages/shared/src/artifacts-manifest.ts).
+
 ## Assertions — `captureAssertions`
 
 Assertions surface as first-class action rows in the trace (on by default; set `captureAssertions: false` to opt out):
