@@ -249,9 +249,11 @@ export const testFrameworkFnWrapper = async function (
         throw error
     }
     /**
-     * a `SevereServiceError` thrown in `afterTest` fails a test that has not failed otherwise
+     * a `SevereServiceError` thrown in `afterTest` fails a test that passed. A failed test
+     * keeps its own error (a Jasmine expectation failure is not rethrown above) and a
+     * skipped test stays skipped.
      */
-    const severeAfterError = type === 'Test' ? findSevereServiceError(afterResults) : undefined
+    const severeAfterError = type === 'Test' && !error && !skip ? findSevereServiceError(afterResults) : undefined
     if (severeAfterError) {
         throw severeAfterError
     }
