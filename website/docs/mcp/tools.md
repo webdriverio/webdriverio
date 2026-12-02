@@ -33,8 +33,9 @@ Every other tool is listed on all platforms. `get_elements` is not listed on bro
 | `attach`     | `launch_chrome`, `attach_session`                        | Launch Chrome with remote debugging, attach to a running WebDriver or Appium session    |
 | `elements`   | `get_elements`                                           | Raw element list with bounds                                                            |
 | `cloud-apps` | `list_apps`, `upload_app`                                | Upload and list mobile apps on BrowserStack, Sauce Labs, TestMu, TestingBot and Digital.ai |
+| `traces`     | `trace_open`, `trace_errors`, `trace_actions`, `trace_action`, `trace_console`, `trace_network`, `trace_network_request`, `trace_snapshot`, `trace_screenshot`, `trace_transcript` | Debug a failed test from its DevTools trace, with no browser. `WDIO_MCP_TRACING_TOOLS` lists them from the start ([details](/docs/devtools/debug-with-an-agent)) |
 
-**Everything up front.** Some clients ignore tool list change notifications. For those, set `WDIO_MCP_TOOLS=all` in the server environment. Every tool is then listed from the start, and the platform and group rules above no longer hide anything. In this mode `enable_tools` is not registered at all, so the server exposes 41 tools instead of 42. Calls to a tool that does not apply to the active session still return an error.
+**Everything up front.** Some clients ignore tool list change notifications. For those, set `WDIO_MCP_TOOLS=all` in the server environment. Every tool is then listed from the start, and the platform and group rules above no longer hide anything. In this mode `enable_tools` is not registered at all, so the server exposes 51 tools instead of 52. Calls to a tool that does not apply to the active session still return an error.
 
 ### `enable_tools`
 
@@ -42,7 +43,7 @@ Adds the tools of one or more groups to the list. The enabled groups stay enable
 
 | Parameter | Type                                                                                              | Required | Description                                            |
 | --------- | ------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------ |
-| `groups`  | array of `"mocks" \| "cookies" \| "device" \| "extensions" \| "attach" \| "elements" \| "cloud-apps"` | ✓        | Groups to enable. Pass at least one.                   |
+| `groups`  | array of `"mocks" \| "cookies" \| "device" \| "extensions" \| "attach" \| "elements" \| "cloud-apps" \| "traces"` | ✓        | Groups to enable. Pass at least one.                   |
 
 The result names the tools that were added. If none of the tools in the requested groups apply to the current session, it says so instead, for example when you enable `elements` on a browser session.
 
