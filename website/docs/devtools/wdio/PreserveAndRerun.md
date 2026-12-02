@@ -27,9 +27,11 @@ Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devto
 - **Command-by-command alignment** - Both runs are laid out side-by-side and aligned by command, so differences stand out instantly.
 - **Failure point highlighted** - Jumps you straight to the command where the two runs diverged.
 - **Assertion diff** - Shows the assertion that broke with Expected vs Received side-by-side.
+- **Network differences** - Below the commands, Compare lists each request whose order, status, response body or presence differs between the two runs. Each request shows the command it finished before, so a response that arrived before a click in one run and after it in the other is marked `order`; click its position to open that command. Requests are matched by method, path and call count, so changing hosts, ports and query strings do not count as differences.
 - **Pop-out window** - Open the comparison in a separate, themed window for a roomier view.
 - **Flaky-test triage** - See which command differed between a pass and a fail without re-reading logs.
 
 ## Limitations
 
+- **Network order and clock skew**: a request's position is worked out from the browser's clock and each command's from the test runner's. On a remote grid whose clocks differ, a request can land on the wrong side of a command and show an `order` difference that did not happen.
 - **Cucumber**: per-step rerun is disabled because Cucumber's `--name` filter targets scenarios, not individual Gherkin steps. Scenario-level Preserve & Rerun still works.
