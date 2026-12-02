@@ -7,7 +7,7 @@ description: "Add the DevTools debugging UI to Selenium WebDriver tests in Node.
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-Selenium WebDriver adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools) - brings the same visual debugging UI to any Selenium test, in **Node.js** or **Python**, regardless of the test runner.
+Selenium WebDriver adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools), for debugging Selenium tests in **Node.js** or **Python** with any test runner: a live dashboard and replayable trace files with each step's screenshot, page, network requests and console.
 
 Node.js works with **Mocha**, **Jest**, **Cucumber**, or a plain script - the plugin auto-detects the runner and wires test boundaries accordingly. Python works with **pytest** or a plain script, and under pytest needs no changes to your test files at all.
 

@@ -4,7 +4,7 @@ title: WebDriverIO DevTools
 description: "Install and configure the WebdriverIO DevTools service to debug tests with DOM replay, screenshots, network and console capture and screencasts."
 ---
 
-A WebdriverIO service that provides a developer tools UI for running, debugging, and inspecting browser automation tests. Features include DOM mutation replay, per-command screenshots, network request inspection, console log capture, and session screencast recording.
+A WebdriverIO service for debugging WebdriverIO tests: a live dashboard and replayable trace files with each step's screenshot, plus the DOM, network requests and console in browsers, or the element tree in native Appium apps. It also records a screencast of each session and reruns a single test from the dashboard.
 
 ## Installation
 
