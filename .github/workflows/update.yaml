@@ -3,19 +3,23 @@
 # and https://github.com/dependabot/fetch-metadata
 name: Auto-merge
 
-# The job never checks out or runs code from the PR. Dependabot's own pull_request runs
-# can raise their token with `permissions`; runs for fork PRs stay read-only.
+# The job never checks out or runs code from the PR. It runs on pull_request, not
+# pull_request_target, which GitHub restricts on public repositories.
 on: pull_request
 
-# Dependabot PRs' tokens have read permissions by default and thus we must enable write permissions.
+# The merge uses a short-lived token of the WebdriverIO GitHub App, not GITHUB_TOKEN:
+# a merge made with GITHUB_TOKEN would not start the push workflows on the base branch.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
 
 jobs:
   dependencies:
     runs-on: ubuntu-latest
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    # Both checks: a maintainer pushing to a Dependabot branch must not start a merge.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
 
     steps:
       - name: Fetch PR metadata
@@ -39,14 +43,24 @@ jobs:
           # No cancelled: a new push cancels the old Test run, and this old run would then merge the new head untested.
           allowed-conclusions: success,skipped,neutral
 
-      - name: Auto-merge dependabot PRs
-        # npm minor and patch only; update-type is the highest update of a group, and empty when unknown
+      - name: Create GitHub App token
+        id: app-token
         if: >-
           contains(steps.metadata.outputs.package-ecosystem, 'npm') &&
           contains(fromJSON('["version-update:semver-minor","version-update:semver-patch"]'), steps.metadata.outputs.update-type)
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          # Dependabot runs read Dependabot secrets, not Actions secrets: both must exist under this name.
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Auto-merge dependabot PRs
+        if: steps.app-token.outcome == 'success'
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         # The "auto" flag will only merge once all of the target branch's required checks
         # are met. Configure those in the "branch protection" settings for each repo.
         run: gh pr merge --auto --squash "$PR_URL"
