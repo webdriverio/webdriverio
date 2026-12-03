@@ -910,7 +910,7 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
         const info = accessibleNameInfo(el, role)
         const drift = nameDrift(el, info)
         const selectable = !NO_ROLE_SELECTOR.has(role) && (!opts.knownRoles || opts.knownRoles.includes(role))
-        // role/ and aria/ resolve by name alone, so a borrowed name would point at its owner
+        // Borrowed names point role/ and aria/ at the element that owns them
         const ownName = Boolean(name) && info.name === name
         if (name && selectable && !/[\n]/.test(name) && drift === 'none' && ownName && roleNameCount(role, name) === 1) {
             out.push({ kind: 'role', selector: `role/${role}[name="${name.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]` })
@@ -1060,7 +1060,7 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
         const order = seq++
         if (el.tagName.toUpperCase() === 'SVG') {
             // an icon that says something (a checkmark "Benefit available") is content; decoration is not
-            const svgName = collapse(labelledBy(el) || el.getAttribute('aria-label') || el.querySelector(':scope > title')?.textContent)
+            const svgName = collapse(labelledBy(el)) || collapse(el.getAttribute('aria-label')) || collapse(el.querySelector(':scope > title')?.textContent)
             return svgName && el.getAttribute('aria-hidden') !== 'true' && !isHidden(el) && inView(el) ? [{ role: 'img', name: truncate(svgName) }] : []
         }
         if (SKIP_TAGS.has(el.tagName.toUpperCase())) {
