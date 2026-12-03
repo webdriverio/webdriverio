@@ -16,7 +16,7 @@ This is invaluable for debugging API issues, identifying slow requests, validati
 
 ## With WebDriver BiDi
 
-Chrome and Firefox sessions report each request over WebDriver BiDi, with the driver's timing, status and headers. BiDi reports no bodies, so a `fetch` / `XMLHttpRequest` call the page makes is also recorded by the injected collector's patch, and its BiDi row carries the request and response bodies that patch read. The request is still listed once, on every adapter.
+Chrome and Firefox sessions report each request over WebDriver BiDi, with the driver's timing, status and headers. BiDi reports no bodies, so a `fetch` / `XMLHttpRequest` call the page makes is also recorded by the injected collector's patch, and its BiDi row carries the request and response bodies that patch read. The request is still listed once, on every adapter. A redirected call is one request to the page but a row per hop: its request body is on the row it was sent as (and on the next one after a 307 or 308, which re-sends it), and its response body on the row of the page it landed on.
 
 ## Without WebDriver BiDi
 
