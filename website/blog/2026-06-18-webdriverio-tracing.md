@@ -47,7 +47,7 @@ export const config = {
 
 Run your tests. You'll find a `trace-<sessionId>.zip` (or `trace-<sessionId>/` directory) in your `outputDir`.
 
-To view it, drop the zip into [player.vibium.dev](https://player.vibium.dev), and it reads the same format and renders the full timeline with screenshots, network waterfall, and console output.
+To view it, drop the zip on [trace.webdriver.io](https://trace.webdriver.io), which renders the full timeline with screenshots, network waterfall, and console output.
 
 ## Why This Format
 
@@ -80,6 +80,6 @@ Two things we're excited about:
 - [Vibium recording format](https://github.com/VibiumDev/vibium/blob/main/docs/explanation/recording-format.md) — the trace format spec
 - [`@wdio/mcp`](/docs/mcp) — AI-driven session recording with the same trace format
 
-Got a trace you want to share? Drop it on [player.vibium.dev](https://player.vibium.dev). Questions or feedback? Find us on [Discord](https://discord.webdriver.io).
+Got a trace you want to share? Drop it on [trace.webdriver.io](https://trace.webdriver.io). Questions or feedback? Find us on [Discord](https://discord.webdriver.io).
 
 Happy tracing.
