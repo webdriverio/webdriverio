@@ -3,8 +3,9 @@
 # and https://github.com/dependabot/fetch-metadata
 name: Auto-merge
 
-# `pull_request_target` means this uses code in the base branch, not the PR.
-on: pull_request_target
+# The job never checks out or runs code from the PR. Dependabot's own pull_request runs
+# can raise their token with `permissions`; runs for fork PRs stay read-only.
+on: pull_request
 
 # Dependabot PRs' tokens have read permissions by default and thus we must enable write permissions.
 permissions:
