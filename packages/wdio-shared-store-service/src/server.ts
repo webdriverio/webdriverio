@@ -6,6 +6,7 @@ import type { JsonCompatible, JsonPrimitive, JsonObject, JsonArray } from '@wdio
 
 const MAX_TIMEOUT = 15000
 const DEFAULT_TIMEOUT = 1000
+type ReceiveResource = (value: JsonArray[number]) => void
 
 /**
  * the client encodes the key as one path segment, polka passes it on as is
@@ -21,6 +22,21 @@ const decodeKey = (key: string) => {
 export const startServer = () => new Promise<{ port: number, app: PolkaInstance }>((resolve, reject) => {
     const store: JsonObject = {}
     const resourcePoolStore: Map<string, JsonArray> = new Map()
+    const waitersByKey = new Map<string, Set<ReceiveResource>>()
+
+    function wakeWaiters(key: string, pool: JsonArray) {
+        const waiters = waitersByKey.get(key)
+        if (!waiters) {
+            return
+        }
+        for (const receive of waiters) {
+            if (pool.length === 0) {
+                break
+            }
+            receive(pool.shift()!)
+        }
+    }
+
     const app = polka()
         /**
          * middleware
@@ -58,41 +74,45 @@ export const startServer = () => new Promise<{ port: number, app: PolkaInstance 
             }
 
             resourcePoolStore.set(key, value)
+            wakeWaiters(key, value)
             return res.end()
         })
-        .get('/pool/:key', async (req, res, next) => {
+        .get('/pool/:key', (req, res, next) => {
             const key = decodeKey(req.params.key as string)
             if (key === undefined) {
                 return next(`Invalid key '${req.params.key}'`)
             }
 
-            if (!resourcePoolStore.has(key)) {
+            const pool = resourcePoolStore.get(key)
+            if (!pool) {
                 return next(`'${key}' resource pool does not exist. Set it first using 'setResourcePool'`)
             }
-
-            let pool = resourcePoolStore.get(key) || []
 
             if (pool.length > 0) {
                 return res.end(JSON.stringify({ value: pool.shift() }))
             }
 
             const timeout = Math.min(parseInt(req.query.timeout as string) || DEFAULT_TIMEOUT, MAX_TIMEOUT)
-
-            try {
-                const result = await new Promise((resolve, reject) => {
-                    setTimeout(function secondAttempt() {
-                        pool = resourcePoolStore.get(key) || []
-                        if (pool.length > 0) {
-                            resolve({ value: pool.shift() })
-                        }
-
-                        reject(`'${key}' resource pool is empty. Set values to it first using 'setResourcePool' or 'addValueToPool'`)
-                    }, timeout)
-                })
-                res.end(JSON.stringify(result))
-            } catch (err) {
-                return next(err)
+            const waiters = waitersByKey.get(key) ?? new Set<ReceiveResource>()
+            const cleanup = () => {
+                clearTimeout(timer)
+                res.off('close', cleanup)
+                waiters.delete(receive)
+                if (waiters.size === 0) {
+                    waitersByKey.delete(key)
+                }
             }
+            function receive(value: JsonArray[number]) {
+                cleanup()
+                res.end(JSON.stringify({ value }))
+            }
+            const timer = setTimeout(() => {
+                cleanup()
+                next(`'${key}' resource pool is empty. Set values to it first using 'setResourcePool' or 'addValueToPool'`)
+            }, timeout)
+            waiters.add(receive)
+            waitersByKey.set(key, waiters)
+            res.once('close', cleanup)
         })
         .post('/pool/:key', (req, res, next) => {
             const key = decodeKey(req.params.key as string)
@@ -107,6 +127,7 @@ export const startServer = () => new Promise<{ port: number, app: PolkaInstance 
             }
 
             pool.push(value)
+            wakeWaiters(key, pool)
             return res.end()
         })
 

@@ -17,9 +17,7 @@ type PolkaRequest = {
     query: Record<string, unknown>;
 };
 
-type PolkaResponse = {
-    end: Function;
-};
+type PolkaResponse = Pick<import('node:http').ServerResponse, 'end' | 'once' | 'off'>;
 
 interface PolkaInstance {
     use: (...handlers: any[]) => PolkaInstance;
