@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { Writable } from 'node:stream'
 import { describe, expect, it, vi, test, afterEach, onTestFinished } from 'vitest'
 
 import BaseReporter from '../src/reporter.js'
@@ -299,6 +300,57 @@ describe('BaseReporter', () => {
             await reporter.initReporters()
         } catch (err: any) {
             expect(err.message).toBe('Invalid reporters config')
+        }
+    })
+
+    it.each([false, true])('resolves without a polling timer when all reporters are ready (with reporter: %s)', async (withReporter) => {
+        class ReadyReporter extends CustomReporter {
+            get isSynchronised () { return true }
+        }
+        const reporter = new BaseReporter({
+            outputDir: '/foo/bar',
+            reporters: withReporter ? [ReadyReporter] as any : [],
+            reporterSyncInterval: 100,
+            capabilities: [capability]
+        } as WebdriverIO.Config, '0-0', capability)
+        await reporter.initReporters()
+
+        vi.useFakeTimers()
+        onTestFinished(() => {
+            vi.clearAllTimers()
+            vi.useRealTimers()
+        })
+        const syncing = reporter.waitForSync()
+        expect(vi.getTimerCount()).toBe(0)
+        await expect(syncing).resolves.toBe(true)
+    })
+
+    it('keeps a ready reporter alive until its last log entry has been written', async () => {
+        let finishWrite!: () => void
+        const stream = new Writable({ write(_chunk, _encoding, callback) { finishWrite = callback } })
+        class FileReporter extends CustomReporter {
+            outputStream = stream
+            get isSynchronised () { return true }
+        }
+        const reporter = new BaseReporter({
+            reporters: [FileReporter] as any,
+            reporterSyncInterval: 10,
+            reporterSyncTimeout: 1000
+        } as WebdriverIO.Config, '0-0', capability)
+        await reporter.initReporters()
+        stream.write('onRunnerEnd\n')
+        vi.useFakeTimers()
+        try {
+            const syncing = reporter.waitForSync()
+            expect(vi.getTimerCount()).toBe(1)
+            await vi.advanceTimersByTimeAsync(10)
+            expect(vi.getTimerCount()).toBe(1)
+            finishWrite()
+            await vi.advanceTimersByTimeAsync(10)
+            await expect(syncing).resolves.toBe(true)
+        } finally {
+            vi.useRealTimers()
+            stream.destroy()
         }
     })
 

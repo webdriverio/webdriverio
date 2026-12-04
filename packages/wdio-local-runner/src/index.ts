@@ -118,6 +118,15 @@ export default class LocalRunner {
             await worker.postMessage('endSession', payload)
         }
 
+        if (Object.values(this.workerPool).every((worker) => !worker.isBusy)) {
+            // The CLI can exit immediately after shutdown with the final report still in a pipe.
+            const pending = [process.stdout, process.stderr].filter((stream) => stream.writable && stream.writableLength > 0)
+            await Promise.all(pending.map((stream) => new Promise<void>((resolve) => {
+                stream.write('', () => resolve())
+            })))
+            return true
+        }
+
         const shutdownResult = await new Promise<boolean>((resolve) => {
             const timeout = setTimeout(() => {
                 /**
