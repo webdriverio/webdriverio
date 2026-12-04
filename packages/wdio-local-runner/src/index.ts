@@ -118,6 +118,10 @@ export default class LocalRunner {
             await worker.postMessage('endSession', payload)
         }
 
+        if (Object.values(this.workerPool).every((worker) => !worker.isBusy)) {
+            return true
+        }
+
         const shutdownResult = await new Promise<boolean>((resolve) => {
             const timeout = setTimeout(() => {
                 /**

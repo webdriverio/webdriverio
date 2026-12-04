@@ -71,6 +71,18 @@ test('should fork a new process', async () => {
     })
 })
 
+test('shuts down an empty worker pool without a polling timer', async () => {
+    const runner = new LocalRunner({} as never, {} as WebdriverIO.Config)
+    vi.useFakeTimers()
+    try {
+        const shutdown = runner.shutdown()
+        expect(vi.getTimerCount()).toBe(0)
+        expect(await shutdown).toBe(true)
+    } finally {
+        vi.useRealTimers()
+    }
+})
+
 test('should shut down worker processes', async () => {
     const runner = new LocalRunner(
         {} as never,
