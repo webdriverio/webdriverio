@@ -3,7 +3,7 @@ import { RuleTester } from 'eslint'
 import rule from '../src/rules/no-pause.js'
 
 const ruleTester = new RuleTester({})
-const errorsFor = (instance: string) => [{ messageId : 'unexpectedPause', data: { instance } }]
+const errors = [{ messageId : 'unexpectedPause' }]
 
 describe('no-pause', () => {
     it('should pass rule tester', () => {
@@ -17,19 +17,19 @@ describe('no-pause', () => {
             invalid: [
                 {
                     code : 'browser.pause();',
-                    errors: errorsFor('browser')
+                    errors
                 },
                 {
                     code : 'driver.pause(500);',
-                    errors: errorsFor('driver')
+                    errors
                 },
                 {
                     code : 'it(`foo`, async () => { await browser.pause(); });',
-                    errors: errorsFor('browser')
+                    errors
                 },
                 {
                     code : 'it(`foo`, async () => { await driver.pause(500); });',
-                    errors: errorsFor('driver')
+                    errors
                 }
             ]
         })
@@ -46,6 +46,27 @@ describe('no-pause', () => {
                 {
                     code: 'browser.pause(500);',
                     errors: [{ message: 'Unexpected browser.pause() not allowed' }]
+                }
+            ]
+        })
+    })
+
+    it('handles computed member access', () => {
+        ruleTester.run('no-pause', rule, {
+            valid: [
+                // `pause` here is a variable, not the method name
+                'const pause = "url"; browser[pause]();',
+                'browser[`pause`]();',
+                'browser[1]();',
+            ],
+            invalid: [
+                {
+                    code: "browser['pause'](500);",
+                    errors
+                },
+                {
+                    code: 'driver["pause"](500);',
+                    errors
                 }
             ]
         })

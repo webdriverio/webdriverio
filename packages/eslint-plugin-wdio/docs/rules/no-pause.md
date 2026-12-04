@@ -1,6 +1,6 @@
-# Disallow browser.pause() in tests (wdio/no-pause)
+# Disallow browser.pause() and driver.pause() in tests (wdio/no-pause)
 
-`browser.pause(<number>)` statements cause an implicit wait and are often the reason for race conditions. We recommend to prefer explicit waits via `browser.waitUntil()` or wait on elements `$(elem).waitForExist()`.
+`browser.pause(<number>)` and `driver.pause(<number>)` statements cause an implicit wait and are often the reason for race conditions. We recommend to prefer explicit waits via `browser.waitUntil()` or wait on elements `$(elem).waitForExist()`.
 
 ## Rule Details
 
@@ -31,7 +31,7 @@ describe('my feature', () => {
 
 An object containing:
 
-- `instances`: **string[]** name of instances to check, default is `["browser", "driver"]`, this covers both the `browser` and `driver` variables (e.g. in hybrid app tests). Set it to a custom list if you are using [multi-remote](https://webdriver.io/docs/multiremote) instances.
+- `instances`: **string[]** name of instances to check, default is `["browser", "driver"]`, this covers both the `browser` and `driver` variables. Set it to a custom list if you are using [multi-remote](https://webdriver.io/docs/multiremote) instances.
 
 ### Config examples
 

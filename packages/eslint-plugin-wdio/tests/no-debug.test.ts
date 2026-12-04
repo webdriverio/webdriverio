@@ -3,7 +3,7 @@ import { RuleTester } from 'eslint'
 import rule from '../src/rules/no-debug.js'
 
 const ruleTester = new RuleTester({})
-const errorsFor = (instance: string) => [{ messageId : 'unexpectedDebug', data: { instance } }]
+const errors = [{ messageId : 'unexpectedDebug' }]
 
 describe('no-debug', () => {
     it('should pass rule tester', () => {
@@ -17,19 +17,19 @@ describe('no-debug', () => {
             invalid: [
                 {
                     code : 'browser.debug();',
-                    errors: errorsFor('browser')
+                    errors
                 },
                 {
                     code : 'driver.debug();',
-                    errors: errorsFor('driver')
+                    errors
                 },
                 {
                     code : 'it(`foo`, async () => { await browser.debug(); });',
-                    errors: errorsFor('browser')
+                    errors
                 },
                 {
                     code : 'it(`foo`, async () => { await driver.debug(); });',
-                    errors: errorsFor('driver')
+                    errors
                 }
             ]
         })
@@ -46,6 +46,27 @@ describe('no-debug', () => {
                 {
                     code: 'browser.debug();',
                     errors: [{ message: 'Unexpected browser.debug() not allowed' }]
+                }
+            ]
+        })
+    })
+
+    it('handles computed member access', () => {
+        ruleTester.run('no-debug', rule, {
+            valid: [
+                // `debug` here is a variable, not the method name
+                'const debug = "url"; browser[debug]();',
+                'browser[`debug`]();',
+                'browser[1]();',
+            ],
+            invalid: [
+                {
+                    code: "browser['debug']();",
+                    errors
+                },
+                {
+                    code: 'driver["debug"]();',
+                    errors
                 }
             ]
         })

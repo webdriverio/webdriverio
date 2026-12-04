@@ -75,11 +75,11 @@ If a matched file is not part of the TypeScript project, ESLint reports "was not
 
 - [`wdio/no-debug`](./docs/rules/no-debug.md)
 
-Don't allow `browser.debug()` statements
+Don't allow `browser.debug()` or `driver.debug()` statements
 
 - [`wdio/no-pause`](./docs/rules/no-pause.md)
 
-Don't allow `browser.pause(<number>)` statements
+Don't allow `browser.pause(<number>)` or `driver.pause(<number>)` statements
 
 - [`wdio/no-floating-promise`](./docs/rules/no-floating-promise.md)
 

@@ -1,11 +1,11 @@
 import type { Rule } from 'eslint'
-import { getCommandInstance } from '../utils/helpers.js'
+import { DEFAULT_INSTANCES, getCommandInstance } from '../utils/helpers.js'
 
 const rule: Rule.RuleModule = {
     meta: {
         type: 'problem',
         docs: {
-            description: 'Disallow browser.debug() in tests',
+            description: 'Disallow browser.debug() and driver.debug() in tests',
             url: 'https://github.com/webdriverio/webdriverio/blob/main/packages/eslint-plugin-wdio/docs/rules/no-debug.md',
             recommended: false,
         },
@@ -21,8 +21,8 @@ const rule: Rule.RuleModule = {
                     items: {
                         type: 'string',
                     },
-                    description: 'List of browser instances to check (default: ["browser", "driver"])',
-                    default: ['browser', 'driver'],
+                    description: `List of browser instances to check (default: ${JSON.stringify(DEFAULT_INSTANCES)})`,
+                    default: DEFAULT_INSTANCES,
                 },
             },
             additionalProperties: false,
@@ -31,7 +31,7 @@ const rule: Rule.RuleModule = {
 
     create: function (context: Rule.RuleContext): Rule.RuleListener {
         const options = context.options[0] || {}
-        const instances = options.instances || ['browser', 'driver']
+        const instances = options.instances || DEFAULT_INSTANCES
         return {
             CallExpression(node): void {
                 const instance = getCommandInstance(node, 'debug', instances)
