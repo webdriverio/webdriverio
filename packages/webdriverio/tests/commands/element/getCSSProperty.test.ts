@@ -26,6 +26,23 @@ describe('getCSSProperty test', () => {
         expect(property.parsed.value).toBe(1250)
     })
 
+    it.each([undefined, '::before', '::after'] as const)('reads custom property names exactly as written (%s)', async (pseudo) => {
+        const getPropertyValue = vi.fn((name: string) => name === '--Size' ? '13px' : '17px')
+        const computed = vi.spyOn(window, 'getComputedStyle').mockReturnValue({ getPropertyValue } as unknown as CSSStyleDeclaration)
+        try {
+            const browser = await remote({ capabilities: { browserName: 'foobar' } })
+            const element = await browser.$('#foo')
+            expect(await element.getCSSProperty('--Size', pseudo)).toMatchObject({
+                property: '--Size', value: '13px', parsed: { value: 13, unit: 'px' }
+            })
+            expect(await element.getCSSProperty('--size', pseudo)).toMatchObject({ property: '--size', value: '17px' })
+            expect(getPropertyValue.mock.calls).toEqual([['--Size'], ['--size']])
+            expect(computed).toHaveBeenCalledWith(expect.anything(), pseudo ?? null)
+        } finally {
+            computed.mockRestore()
+        }
+    })
+
     it('should merge equal symmetrical values', async () => {
         const browser = await remote({
             baseUrl: 'http://foobar.com',
