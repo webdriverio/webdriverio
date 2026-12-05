@@ -2,6 +2,7 @@ import logger from '@wdio/logger'
 import { setWdioKind } from '@wdio/utils'
 
 import { validateUrl } from '../../utils/index.js'
+import { encodeBase64 } from '../../utils/base64.js'
 import { getNetworkManager, isTrackedNavigationUrl } from '../../session/networkManager.js'
 import { getContextManager, getParallelContextStore } from '../../session/context.js'
 import { contextIdValue } from '../../session/browsingContext.js'
@@ -96,7 +97,7 @@ export async function navigateInContext (
     if (options.auth) {
         options.headers = {
             ...(options.headers || {}),
-            Authorization: `Basic ${btoa(`${options.auth.user}:${options.auth.pass}`)}`
+            Authorization: `Basic ${encodeBase64(new TextEncoder().encode(`${options.auth.user}:${options.auth.pass}`))}`
         }
     }
 

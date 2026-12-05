@@ -2,6 +2,7 @@ import type { local, remote } from 'webdriver'
 import { getBrowserObject } from '@wdio/utils'
 
 import { deserialize } from '../../utils/bidi/index.js'
+import { encodeBase64 } from '../../utils/base64.js'
 import { getParallelContextStore } from '../../session/context.js'
 import { assertTopLevel, isBrowsingContext } from '../../session/browsingContext.js'
 
@@ -126,7 +127,7 @@ export async function addInitScript<Payload, Arg1, Arg2, Arg3, Arg4, Arg5> (
         const closure = new Function(${JSON.stringify(src)})
         return closure()(${serializedParameters.length ? `${serializedParameters.join(', ')}, emit` : 'emit'})
     }`
-    const channel = btoa(fn.toString())
+    const channel = encodeBase64(new TextEncoder().encode(fn))
     const result = await browser.scriptAddPreloadScript({
         functionDeclaration: fn,
         arguments: [{
