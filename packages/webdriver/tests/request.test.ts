@@ -175,6 +175,51 @@ describe('webdriver request', () => {
             expect(requestOptions.body).toEqual(JSON.stringify({ some: 'body' }))
         })
 
+        it('should encode non-ASCII UTF-8 Basic auth credentials', async () => {
+            const req = new WebFetchRequest('POST', webdriverPath, { some: 'body' })
+            const user = 'üser'
+            const key = 'päss🔑'
+            const { requestOptions } = await req.createOptions({
+                ...defaultOptions,
+                user,
+                key,
+                path: '/',
+                logLevel: 'warn'
+            })
+            expect((requestOptions.headers as unknown as Map<string, string>).get('Authorization'))
+                .toEqual('Basic ' + Buffer.from(`${user}:${key}`, 'utf8').toString('base64'))
+        })
+
+        it('should bracket unbracketed IPv6 hostnames without double-bracketing', async () => {
+            const req = new WebFetchRequest('POST', webdriverPath, {})
+            const bare = await req.createOptions({
+                ...defaultOptions,
+                hostname: '::1',
+                path: '/',
+                logLevel: 'warn'
+            })
+            expect(bare.url.href).toBe('http://[::1]:4444/session')
+
+            const bracketed = await req.createOptions({
+                ...defaultOptions,
+                hostname: '[::1]',
+                path: '/',
+                logLevel: 'warn'
+            })
+            expect(bracketed.url.href).toBe('http://[::1]:4444/session')
+        })
+
+        it('should omit the port separator when port is undefined', async () => {
+            const req = new WebFetchRequest('POST', webdriverPath, {})
+            const { url } = await req.createOptions({
+                protocol: 'https',
+                hostname: 'hub.example.com',
+                path: '/wd/hub',
+                logLevel: 'warn'
+            })
+            expect(url.href).toBe('https://hub.example.com/wd/hub/session')
+        })
+
         it('sets request body to "undefined" when request object is empty and DELETE is used', async () => {
             const req = new WebFetchRequest('DELETE', webdriverPath, {})
             const { requestOptions } = await req.createOptions({
