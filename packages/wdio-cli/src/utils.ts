@@ -145,6 +145,15 @@ export class HookError extends SevereServiceError {
     }
 }
 
+function isSevereServiceError (err: unknown): err is { name: string, message?: string, stack?: string } {
+    return err instanceof SevereServiceError || (
+        typeof err === 'object' &&
+        err !== null &&
+        'name' in err &&
+        err.name === 'SevereServiceError'
+    )
+}
+
 /**
  * run service launch sequences
  */
@@ -162,7 +171,7 @@ export async function runServiceHook(
         } catch (err) {
             const message = `A service failed in the '${hookName}' hook\n${(err as Error).stack}\n\n`
 
-            if (err instanceof SevereServiceError || (err as Error).name === 'SevereServiceError') {
+            if (isSevereServiceError(err)) {
                 return { status: 'rejected', reason: message, origin: hookName }
             }
 
@@ -187,24 +196,25 @@ export async function runServiceHook(
  * @param {object} capabilities
  */
 export async function runLauncherHook(hook: Function | Function[], ...args: unknown[]) {
-    if (typeof hook === 'function') {
-        hook = [hook]
-    }
+    const hooks = typeof hook === 'function' ? [hook] : hook
 
-    const catchFn = (e: Error) => {
-        log.error(`Error in hook: ${e.stack}`)
-        if (e instanceof SevereServiceError) {
-            throw new HookError(e.message, (hook as Function[])[0].name)
-        }
-    }
-
-    return Promise.all(hook.map((hook) => {
+    let severeError: HookError | undefined
+    const results = await Promise.all(hooks.map(async (hookFn) => {
         try {
-            return hook(...args)
+            return await hookFn(...args)
         } catch (err) {
-            return catchFn(err as Error)
+            log.error(`Error in hook: ${(err as Error).stack}`)
+            if (isSevereServiceError(err) && !severeError) {
+                severeError = new HookError(err.message ?? '', hookFn.name)
+            }
         }
-    })).catch(catchFn)
+    }))
+
+    if (severeError) {
+        throw severeError
+    }
+
+    return results
 }
 
 /**
@@ -232,8 +242,8 @@ export async function runOnCompleteHook(
             return 0
         } catch (err) {
             log.error(`Error in onCompleteHook: ${(err as Error).stack}`)
-            if (err instanceof SevereServiceError) {
-                throw new HookError(err.message, 'onComplete')
+            if (isSevereServiceError(err)) {
+                throw new HookError(err.message ?? '', 'onComplete')
             }
             return 1
         }

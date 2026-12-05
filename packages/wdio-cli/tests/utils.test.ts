@@ -1,4 +1,5 @@
 import path from 'node:path'
+import vm from 'node:vm'
 
 import { vi, describe, it, expect, beforeEach, test } from 'vitest'
 import { SevereServiceError } from 'webdriverio'
@@ -94,6 +95,20 @@ describe('runServiceHook', () => {
         expect(slowSetupFn).toBeCalledTimes(1)
         expect(asyncHookSuccess).toBeCalledTimes(1)
     })
+
+    it('stops after a hook throws a SevereServiceError from another realm', async () => {
+        const hookFailing = vi.fn().mockImplementation(() => {
+            throw vm.runInNewContext('Object.assign(new Error("vm severe"), { name: "SevereServiceError" })')
+        })
+
+        await expect(runServiceHook([
+            { onPrepare: hookSuccess },
+            { onPrepare: hookFailing },
+        ], 'onPrepare')).rejects.toThrow(/SevereServiceError[\s\S]*Stopping runner\.\.\./)
+
+        expect(hookSuccess).toBeCalledTimes(1)
+        expect(hookFailing).toBeCalledTimes(1)
+    })
 })
 
 test('runLauncherHook handles array of functions', () => {
@@ -121,6 +136,31 @@ test('runLauncherHook handles a single function', () => {
     runLauncherHook(hookSuccess, 1, 2, 3, 4, 5, 6)
     expect(hookSuccess).toBeCalledTimes(1)
     expect(hookSuccess).toHaveBeenCalledWith(1, 2, 3, 4, 5, 6)
+})
+
+test('runLauncherHook reports failing hook origin and still runs sibling hooks on sync SevereServiceError', async () => {
+    const secondHook = vi.fn()
+    function failingSyncHook () {
+        throw new SevereServiceError('sync severe')
+    }
+
+    await expect(runLauncherHook([failingSyncHook, secondHook])).rejects.toMatchObject({
+        message: 'sync severe',
+        origin: 'failingSyncHook',
+    })
+    expect(secondHook).toHaveBeenCalledTimes(1)
+})
+
+test('runLauncherHook reports failing hook name and handles cross-realm SevereServiceError', async () => {
+    function firstHook () {}
+    async function secondHook () {
+        throw vm.runInNewContext('Object.assign(new Error("vm severe"), { name: "SevereServiceError" })')
+    }
+
+    await expect(runLauncherHook([firstHook, secondHook])).rejects.toMatchObject({
+        message: 'vm severe',
+        origin: 'secondHook',
+    })
 })
 
 test('runOnCompleteHook handles array of functions', () => {
@@ -177,6 +217,21 @@ test('runOnCompleteHook fails with SevereServiceError', async () => {
         .catch(() => 'some error')
 
     expect(result).toBe('some error')
+    expect(hookSuccess).toBeCalledTimes(1)
+    expect(hookFailing).toBeCalledTimes(1)
+})
+
+test('runOnCompleteHook fails with cross-realm SevereServiceError', async () => {
+    const hookSuccess = vi.fn()
+    const hookFailing = vi.fn().mockImplementation(() => {
+        throw vm.runInNewContext('Object.assign(new Error("vm severe"), { name: "SevereServiceError" })')
+    })
+
+    await expect(runOnCompleteHook([hookSuccess, hookFailing], { capabilities: [] }, {}, 0, {} as any))
+        .rejects.toMatchObject({
+            message: 'vm severe',
+            origin: 'onComplete',
+        })
     expect(hookSuccess).toBeCalledTimes(1)
     expect(hookFailing).toBeCalledTimes(1)
 })
