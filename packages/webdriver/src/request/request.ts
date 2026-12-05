@@ -78,6 +78,15 @@ function hasLoggableBody (body: BodyInit | Record<string, unknown>): boolean {
     return Object.keys(body).length > 0
 }
 
+function encodeBase64 (value: string): string {
+    const bytes = new TextEncoder().encode(value)
+    let binary = ''
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000))
+    }
+    return btoa(binary)
+}
+
 function toLoggableBody (body: BodyInit): BodyInit | Record<string, unknown> {
     if (typeof body !== 'string') {
         return body
@@ -170,7 +179,14 @@ export abstract class WebDriverRequest {
             endpoint = endpoint.replace(':sessionId', sessionId)
         }
 
-        const url = new URL(`${options.protocol}://${options.hostname}:${options.port}${this.isHubCommand ? this.endpoint : `${options.path || ''}/${endpoint}`.replace(/(\/){2,}/g, '/')}`)
+        if (!options.protocol || !options.hostname) {
+            throw new TypeError(`Invalid URL: protocol (${options.protocol}) and hostname (${options.hostname}) are required`)
+        }
+        const host = options.hostname.includes(':') && !options.hostname.startsWith('[')
+            ? `[${options.hostname}]`
+            : options.hostname
+        const port = options.port !== undefined ? `:${options.port}` : ''
+        const url = new URL(`${options.protocol}://${host}${port}${this.isHubCommand ? this.endpoint : `${options.path || ''}/${endpoint}`.replace(/(\/){2,}/g, '/')}`)
 
         if (searchParams) {
             url.search = new URLSearchParams(searchParams).toString()
@@ -180,7 +196,7 @@ export abstract class WebDriverRequest {
          * send authentication credentials only when creating new session
          */
         if (this.endpoint === '/session' && options.user && options.key) {
-            requestHeaders.set('Authorization', 'Basic ' + btoa(options.user + ':' + options.key))
+            requestHeaders.set('Authorization', 'Basic ' + encodeBase64(options.user + ':' + options.key))
         }
 
         requestOptions.headers = requestHeaders
