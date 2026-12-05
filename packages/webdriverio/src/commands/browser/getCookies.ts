@@ -7,7 +7,7 @@ import { decodeBase64 } from '../../utils/base64.js'
 import { cookieMatchesUrl, getCookiePartition, toBidiCookieFilter, windowCookieScope, type WindowCookieScope } from '../../utils/cookiePartition.js'
 
 const log = logger('webdriverio')
-const UTF8_DECODER = new TextDecoder()
+const UTF8_DECODER = new TextDecoder('utf-8', { ignoreBOM: true })
 
 /**
  *

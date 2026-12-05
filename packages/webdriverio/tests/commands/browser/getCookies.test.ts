@@ -118,6 +118,22 @@ describe('getCookies', () => {
             }
         })
 
+        it('should preserve leading UTF-8 BOM when decoding base64 filter values', async () => {
+            const bomBase64 = Buffer.from('\uFEFFmatching', 'utf-8').toString('base64')
+            vi.spyOn(browser, 'getAllCookies').mockResolvedValueOnce([
+                { name: 'session', value: '\uFEFFmatching', domain: 'webdriver.io' },
+            ])
+
+            const cookies = await browser.getCookies({
+                name: 'session',
+                value: { type: 'base64', value: bomBase64 },
+                domain: 'webdriver.io'
+            })
+            expect(cookies).toEqual([
+                { name: 'session', value: '\uFEFFmatching', domain: 'webdriver.io' }
+            ])
+        })
+
         // WebDriver Classic returns "Strict", the BiDi filter type is lowercase
         it('should match a sameSite filter in any spelling', async () => {
             vi.spyOn(browser, 'getAllCookies').mockResolvedValueOnce([{ name: 'a', value: '1', sameSite: 'Strict' }])
@@ -218,6 +234,19 @@ describe('getCookies', () => {
             } finally {
                 globalThis.Buffer = originalBuffer
             }
+        })
+
+        it('should preserve leading UTF-8 BOM when decoding base64 BiDi cookie values', async () => {
+            const bomBase64 = Buffer.from('\uFEFFmatching', 'utf-8').toString('base64')
+            storageGetCookies.mockResolvedValueOnce({
+                cookies: [{
+                    name: 'cookie',
+                    value: { type: 'base64', value: bomBase64 }
+                }]
+            })
+
+            const cookies = await browser.getCookies()
+            expect(cookies).toEqual([{ name: 'cookie', value: '\uFEFFmatching' }])
         })
 
         it('should read the jar of the test window and keep the cookies of the page host inside a parallel scope', async () => {
