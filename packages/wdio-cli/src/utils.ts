@@ -145,8 +145,13 @@ export class HookError extends SevereServiceError {
     }
 }
 
-function isSevereServiceError (err: unknown): err is Error {
-    return err instanceof SevereServiceError || (err instanceof Error && err.name === 'SevereServiceError')
+function isSevereServiceError (err: unknown): err is { name: string, message?: string, stack?: string } {
+    return err instanceof SevereServiceError || (
+        typeof err === 'object' &&
+        err !== null &&
+        'name' in err &&
+        err.name === 'SevereServiceError'
+    )
 }
 
 /**
@@ -200,7 +205,7 @@ export async function runLauncherHook(hook: Function | Function[], ...args: unkn
         } catch (err) {
             log.error(`Error in hook: ${(err as Error).stack}`)
             if (isSevereServiceError(err) && !severeError) {
-                severeError = new HookError(err.message, hookFn.name)
+                severeError = new HookError(err.message ?? '', hookFn.name)
             }
         }
     }))
@@ -238,7 +243,7 @@ export async function runOnCompleteHook(
         } catch (err) {
             log.error(`Error in onCompleteHook: ${(err as Error).stack}`)
             if (isSevereServiceError(err)) {
-                throw new HookError(err.message, 'onComplete')
+                throw new HookError(err.message ?? '', 'onComplete')
             }
             return 1
         }

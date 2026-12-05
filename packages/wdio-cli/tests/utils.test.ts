@@ -1,4 +1,5 @@
 import path from 'node:path'
+import vm from 'node:vm'
 
 import { vi, describe, it, expect, beforeEach, test } from 'vitest'
 import { SevereServiceError } from 'webdriverio'
@@ -94,6 +95,20 @@ describe('runServiceHook', () => {
         expect(slowSetupFn).toBeCalledTimes(1)
         expect(asyncHookSuccess).toBeCalledTimes(1)
     })
+
+    it('stops after a hook throws a SevereServiceError from another realm', async () => {
+        const hookFailing = vi.fn().mockImplementation(() => {
+            throw vm.runInNewContext('Object.assign(new Error("vm severe"), { name: "SevereServiceError" })')
+        })
+
+        await expect(runServiceHook([
+            { onPrepare: hookSuccess },
+            { onPrepare: hookFailing },
+        ], 'onPrepare')).rejects.toThrow(/SevereServiceError[\s\S]*Stopping runner\.\.\./)
+
+        expect(hookSuccess).toBeCalledTimes(1)
+        expect(hookFailing).toBeCalledTimes(1)
+    })
 })
 
 test('runLauncherHook handles array of functions', () => {
@@ -139,13 +154,11 @@ test('runLauncherHook reports failing hook origin and still runs sibling hooks o
 test('runLauncherHook reports failing hook name and handles cross-realm SevereServiceError', async () => {
     function firstHook () {}
     async function secondHook () {
-        const err = new Error('cjs severe')
-        err.name = 'SevereServiceError'
-        throw err
+        throw vm.runInNewContext('Object.assign(new Error("vm severe"), { name: "SevereServiceError" })')
     }
 
     await expect(runLauncherHook([firstHook, secondHook])).rejects.toMatchObject({
-        message: 'cjs severe',
+        message: 'vm severe',
         origin: 'secondHook',
     })
 })
@@ -211,14 +224,12 @@ test('runOnCompleteHook fails with SevereServiceError', async () => {
 test('runOnCompleteHook fails with cross-realm SevereServiceError', async () => {
     const hookSuccess = vi.fn()
     const hookFailing = vi.fn().mockImplementation(() => {
-        const err = new Error('cjs severe')
-        err.name = 'SevereServiceError'
-        throw err
+        throw vm.runInNewContext('Object.assign(new Error("vm severe"), { name: "SevereServiceError" })')
     })
 
     await expect(runOnCompleteHook([hookSuccess, hookFailing], { capabilities: [] }, {}, 0, {} as any))
         .rejects.toMatchObject({
-            message: 'cjs severe',
+            message: 'vm severe',
             origin: 'onComplete',
         })
     expect(hookSuccess).toBeCalledTimes(1)
