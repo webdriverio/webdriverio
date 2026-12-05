@@ -1157,7 +1157,22 @@ export function parseUrlPattern(url: string | URLPattern | globalThis.URLPattern
      * parse URLPattern from absolute URL
      */
     if (url.startsWith('http')) {
-        return new URLPattern(url)
+        /**
+         * `urlpattern-polyfill` treats unescaped colons inside `[...]` IPv6 literals
+         * as named-group delimiters and rejects IPv4-mapped or uncanonicalized IPv6 forms.
+         */
+        const normalizedUrl = url.replace(
+            /^(https?:\/\/(?:[^/@]*@)?)(\[[0-9a-fA-F:.]+\])/,
+            (match, prefix: string, host: string) => {
+                try {
+                    const canonical = new URL(`http://${host}`).hostname
+                    return `${prefix}${canonical.replace(/:/g, '\\:')}`
+                } catch {
+                    return match
+                }
+            }
+        )
+        return new URLPattern(normalizedUrl)
     }
 
     /**
