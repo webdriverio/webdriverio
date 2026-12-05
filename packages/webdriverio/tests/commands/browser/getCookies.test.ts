@@ -96,6 +96,28 @@ describe('getCookies', () => {
             ])
         })
 
+        it('should decode UTF-8 base64 filter values without a global Buffer', async () => {
+            const utf8Base64 = Buffer.from('café🍪', 'utf-8').toString('base64')
+            vi.spyOn(browser, 'getAllCookies').mockResolvedValueOnce([
+                { name: 'session', value: 'café🍪', domain: 'webdriver.io' },
+            ])
+
+            const originalBuffer = globalThis.Buffer
+            ;(globalThis as unknown as { Buffer?: typeof Buffer }).Buffer = undefined
+            try {
+                const cookies = await browser.getCookies({
+                    name: 'session',
+                    value: { type: 'base64', value: utf8Base64 },
+                    domain: 'webdriver.io'
+                })
+                expect(cookies).toEqual([
+                    { name: 'session', value: 'café🍪', domain: 'webdriver.io' }
+                ])
+            } finally {
+                globalThis.Buffer = originalBuffer
+            }
+        })
+
         // WebDriver Classic returns "Strict", the BiDi filter type is lowercase
         it('should match a sameSite filter in any spelling', async () => {
             vi.spyOn(browser, 'getAllCookies').mockResolvedValueOnce([{ name: 'a', value: '1', sameSite: 'Strict' }])
@@ -175,6 +197,27 @@ describe('getCookies', () => {
             expect(getAllCookies).not.toBeCalled()
             // a page with no host has no cookies
             expect(cookies).toEqual([])
+        })
+
+        it('should decode UTF-8 base64 BiDi cookie values without a global Buffer', async () => {
+            const utf8Base64 = Buffer.from('héllo 🌍', 'utf-8').toString('base64')
+            const getAllCookies = vi.spyOn(browser, 'getAllCookies')
+            getAllCookies.mockClear()
+            storageGetCookies.mockResolvedValueOnce({
+                cookies: [{
+                    name: 'cookie',
+                    value: { type: 'base64', value: utf8Base64 }
+                }]
+            })
+            const originalBuffer = globalThis.Buffer
+            ;(globalThis as unknown as { Buffer?: typeof Buffer }).Buffer = undefined
+            try {
+                const cookies = await browser.getCookies()
+                expect(getAllCookies).not.toBeCalled()
+                expect(cookies).toEqual([{ name: 'cookie', value: 'héllo 🌍' }])
+            } finally {
+                globalThis.Buffer = originalBuffer
+            }
         })
 
         it('should read the jar of the test window and keep the cookies of the page host inside a parallel scope', async () => {
