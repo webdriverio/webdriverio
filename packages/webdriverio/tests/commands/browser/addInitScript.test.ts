@@ -43,4 +43,18 @@ describe('addInitScript', () => {
 
         expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ contexts: ['main-window'] }))
     })
+
+    it('handles non-ASCII UTF-8 characters in init script and arguments', async () => {
+        const add = vi.spyOn(browser, 'scriptAddPreloadScript').mockResolvedValue({ script: 'p3' })
+
+        await browser.addInitScript((greeting: string) => `${greeting} 日本語`, 'héllo 🌍')
+
+        expect(add).toHaveBeenLastCalledWith(expect.objectContaining({
+            arguments: [{
+                type: 'channel',
+                value: { channel: expect.any(String) }
+            }],
+            contexts: ['main-window']
+        }))
+    })
 })

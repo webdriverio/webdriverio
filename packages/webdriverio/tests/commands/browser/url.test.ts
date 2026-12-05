@@ -242,6 +242,19 @@ describe('url', () => {
             expect(mockMock.restore).toBeCalledTimes(1)
         })
 
+        it('encodes non-ASCII UTF-8 auth credentials', async () => {
+            const user = 'üser'
+            const pass = 'päss🔑'
+            await browser.url('http://google.com', {
+                auth: { user, pass }
+            })
+            expect(mockMock.requestOnce).toBeCalledWith({
+                headers: {
+                    Authorization: `Basic ${Buffer.from(`${user}:${pass}`, 'utf8').toString('base64')}`
+                }
+            })
+        })
+
         it('should match a url with a pattern character in its query literally and leave the mocks of the user alone', async () => {
             const userMock = vi.spyOn(browser, 'mock')
             await browser.url('http://google.com/page?q=a+b&t=10:30', { headers: { 'X-Custom': 'value' } })
