@@ -1,7 +1,11 @@
 const assert = require('node:assert')
+const webdriverio = require('webdriverio')
 const {
-    remote, attach, multiRemote, Key, SevereServiceError, WDIO_KIND, WDIO_CHAINABLE
-} = require('webdriverio')
+    remote, attach, multiRemote, Key, SevereServiceError, WDIO_KIND, WDIO_CHAINABLE,
+    PARALLEL_CONTEXT_STORE_KEY, StrictSelectorError, getContextManager, deviceDescriptorsSource,
+    MobileScrollDirection, KeyAction, PointerAction, WheelAction, buttonValue, toBidiActions,
+    DEFAULT_DURATION_MOVES
+} = webdriverio
 const os = require('node:os')
 
 const isLinux = os.platform() === 'linux'
@@ -14,6 +18,28 @@ const isLinux = os.platform() === 'linux'
     assert.equal(typeof SevereServiceError, 'function')
     assert.equal(WDIO_KIND, Symbol.for('wdio.kind'))
     assert.equal(WDIO_CHAINABLE, Symbol.for('wdio.chainable'))
+    assert.equal(typeof PARALLEL_CONTEXT_STORE_KEY, 'string')
+    assert.equal(typeof StrictSelectorError, 'function')
+    assert.equal(typeof getContextManager, 'function')
+    assert.equal(typeof deviceDescriptorsSource, 'object')
+    assert.equal(MobileScrollDirection.Down, 'down')
+    assert.equal(typeof KeyAction, 'function')
+    assert.equal(typeof PointerAction, 'function')
+    assert.equal(typeof WheelAction, 'function')
+    assert.equal(typeof buttonValue, 'object')
+    assert.equal(typeof toBidiActions, 'function')
+    assert.equal(typeof DEFAULT_DURATION_MOVES, 'object')
+
+    /**
+     * the CommonJS entry exports the same values as the ESM entry, so errors
+     * thrown by WebdriverIO match `instanceof` checks in CommonJS code
+     */
+    const esm = await import('webdriverio')
+    for (const name of Object.keys(esm)) {
+        assert.equal(webdriverio[name], esm[name], `${name} differs between require('webdriverio') and import('webdriverio')`)
+    }
+    assert.ok(new esm.StrictSelectorError('div', 2) instanceof StrictSelectorError)
+    assert.ok(new esm.SevereServiceError() instanceof SevereServiceError)
 
     const client = await remote({
         logLevel: 'trace',
