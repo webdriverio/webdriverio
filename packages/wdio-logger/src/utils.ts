@@ -40,6 +40,80 @@ export const parseMaskingPatterns = (maskingRegexString: string | undefined) => 
     }).filter((regex) => regex !== undefined)
 }
 
+const advanceStringIndex = (text: string, index: number, unicode: boolean): number => {
+    if (!unicode || index + 1 >= text.length) {
+        return index + 1
+    }
+    const first = text.charCodeAt(index)
+    const second = text.charCodeAt(index + 1)
+    return first >= 0xd800 && first <= 0xdbff && second >= 0xdc00 && second <= 0xdfff
+        ? index + 2
+        : index + 1
+}
+
+const applyMaskingPattern = (text: string, maskingRegex: RegExp): string => {
+    const flags = maskingRegex.flags.includes('d') ? maskingRegex.flags : `${maskingRegex.flags}d`
+    const regex = new RegExp(maskingRegex.source, flags)
+    const unicode = regex.unicode || regex.unicodeSets
+    const rawSpans: [number, number][] = []
+    let match: RegExpExecArray | null
+
+    while ((match = regex.exec(text)) !== null) {
+        const indices = match.indices
+        const fullSpan = indices?.[0]
+        if (!indices || !fullSpan) {
+            break
+        }
+
+        if (indices.length === 1) {
+            // No capturing groups: mask the entire match
+            rawSpans.push([fullSpan[0], fullSpan[1]])
+        } else {
+            // Mask each defined, non-empty captured group at its exact index span
+            // (including captures inside lookbehind/lookahead assertions)
+            for (let i = 1; i < indices.length; i++) {
+                const span = indices[i]
+                if (span && span[1] > span[0]) {
+                    rawSpans.push([span[0], span[1]])
+                }
+            }
+        }
+
+        if (!regex.global) {
+            break
+        }
+        if (fullSpan[1] === fullSpan[0]) {
+            if (regex.lastIndex >= text.length) {
+                break
+            }
+            regex.lastIndex = advanceStringIndex(text, regex.lastIndex, unicode)
+        }
+    }
+
+    if (rawSpans.length === 0) {
+        return text
+    }
+
+    rawSpans.sort((a, b) => a[0] - b[0] || b[1] - a[1])
+    const merged: [number, number][] = []
+    for (const [start, end] of rawSpans) {
+        const prev = merged.at(-1)
+        if (prev && start < prev[1]) {
+            prev[1] = Math.max(prev[1], end)
+        } else {
+            merged.push([start, end])
+        }
+    }
+
+    let result = ''
+    let cursor = 0
+    for (const [start, end] of merged) {
+        result += text.slice(cursor, start) + SENSITIVE_DATA_REPLACER
+        cursor = end
+    }
+    return result + text.slice(cursor)
+}
+
 /**
  * Masks sensitive data in a string using the provided masking patterns.
  *
@@ -56,21 +130,7 @@ export const mask = (text: string, maskingPatterns: RegExp[] | undefined) => {
     const endsWithNewline = text.endsWith('\n')
     let maskedText = text
     maskingPatterns.forEach((maskingRegex) => {
-
-        // Replace the whole match when no capturing groups or each capturing group
-        maskedText = maskedText.replace(maskingRegex, (fullMatch, ...capturedGroupsAndMore) => {
-            const capturedGroups = capturedGroupsAndMore.slice(0, capturedGroupsAndMore.length - 2)
-
-            if (capturedGroups.length === 0) {
-                return SENSITIVE_DATA_REPLACER
-            }
-
-            let matchedMaskedText = fullMatch
-            capturedGroups.forEach((group) => {
-                matchedMaskedText = matchedMaskedText.replace(group, SENSITIVE_DATA_REPLACER )
-            })
-            return matchedMaskedText
-        })
+        maskedText = applyMaskingPattern(maskedText, maskingRegex)
     })
 
     // Ensure a trailing newline is preserved if present in the original text
