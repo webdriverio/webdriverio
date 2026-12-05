@@ -13,6 +13,12 @@ interface Repl {
     onEnd: Function
 }
 
+function isWorkerClosed (childProcess: ChildProcess) {
+    return childProcess.connected === false
+        || (childProcess.exitCode !== null && childProcess.exitCode !== undefined)
+        || (childProcess.signalCode !== null && childProcess.signalCode !== undefined)
+}
+
 /**
  * repl queue class
  * allows to run debug commands in mutliple workers one after another
@@ -37,13 +43,30 @@ export default class ReplQueue {
 
         const { childProcess, options, onStart, onEnd } = nextRepl
         const runningRepl = this.runningRepl = new WDIORepl(childProcess, options)
+        let isFinished = false
 
-        const finish = () => {
+        const cleanupListeners = () => {
+            if (typeof childProcess.off === 'function') {
+                childProcess.off('disconnect', onWorkerClose)
+                childProcess.off('exit', onWorkerClose)
+            } else if (typeof childProcess.removeListener === 'function') {
+                childProcess.removeListener('disconnect', onWorkerClose)
+                childProcess.removeListener('exit', onWorkerClose)
+            }
+        }
+
+        const finish = (sendStop = true) => {
+            if (isFinished) {
+                return
+            }
+            isFinished = true
+            cleanupListeners()
+
             const ev = {
                 origin: 'debugger',
                 name: 'stop'
             }
-            if (runningRepl.childProcess.connected !== false) {
+            if (sendStop && runningRepl.childProcess.connected !== false) {
                 try {
                     runningRepl.childProcess.send(ev)
                 } catch (err) {
@@ -56,8 +79,36 @@ export default class ReplQueue {
             this.next()
         }
 
+        const onWorkerClose = () => {
+            try {
+                runningRepl.close?.()
+            } catch (err) {
+                log.error(`Failed to close debug session: ${(err as Error)?.message ?? err}`)
+            }
+            finish(false)
+        }
+
+        if (isWorkerClosed(childProcess)) {
+            finish(false)
+            return
+        }
+
+        if (typeof childProcess.once === 'function') {
+            childProcess.once('disconnect', onWorkerClose)
+            childProcess.once('exit', onWorkerClose)
+        }
+
         onStart()
-        runningRepl.start().then(finish, (err) => {
+        let startPromise: Promise<unknown>
+        try {
+            startPromise = runningRepl.start()
+        } catch (err) {
+            log.error(`Failed to run debug session: ${(err as Error)?.message ?? err}`)
+            finish()
+            return
+        }
+
+        startPromise.then(() => finish(), (err) => {
             log.error(`Failed to run debug session: ${(err as Error)?.message ?? err}`)
             finish()
         })

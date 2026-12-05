@@ -145,4 +145,8 @@ export default class WDIORepl {
             return (this._replServer as repl.REPLServer).on('exit', resolve)
         })
     }
+
+    close () {
+        this._replServer?.close()
+    }
 }
