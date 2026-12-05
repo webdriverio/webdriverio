@@ -255,9 +255,21 @@ The following options (including the ones listed above) can be used with Webdriv
 
 <Option type="String" default="webdriver">
 
-Define the protocol you want to use for your browser automation. Currently only [`webdriver`](https://www.npmjs.com/package/webdriver) is supported, as it is the main browser automation technology WebdriverIO uses.
+Define the driver package that runs your commands. Your tests stay the same, whichever driver you pick:
 
-If you want to automate the browser using a different automation technology, make you set this property to a path that resolves to a module that adheres to the following interface:
+| Value | Runs on |
+|---|---|
+| [`webdriver`](https://www.npmjs.com/package/webdriver) (default) | WebDriver Bidi and WebDriver: browsers, and mobile and desktop apps through Appium |
+| `@wdio/mobilecli-driver` | The [Mobilewright engine](/docs/mobile-testing/mobilewright) (beta): native Android and iOS apps through mobilecli |
+
+```ts title="wdio.conf.ts"
+export const config: WebdriverIO.Config = {
+    // ...
+    automationProtocol: '@wdio/mobilecli-driver'
+}
+```
+
+If you want to automate the browser using a different automation technology, set this property to a package name or a path that resolves to a module that adheres to the following interface:
 
 ```ts
 import type { Capabilities } from '@wdio/types';

@@ -1,10 +1,12 @@
 ---
 id: automationProtocols
 title: Automation Protocols
-description: "Understand the WebDriver Bidi and WebDriver automation protocols and choose which one WebdriverIO uses to automate browsers and devices."
+description: "Understand the WebDriver Bidi and WebDriver automation protocols and the Mobilewright engine, and choose which one WebdriverIO uses to automate browsers and devices."
 ---
 
 With WebdriverIO, you can choose between multiple automation technologies when running your E2E tests locally or in the cloud. By default, WebdriverIO will attempt to start a local automation session using the [WebDriver Bidi](https://w3c.github.io/webdriver-bidi/) protocol.
+
+The protocol is part of your configuration, not of your tests. The [`automationProtocol`](/docs/configuration#automationprotocol) option picks the driver that runs your commands, so the same tests can run on another protocol without changes.
 
 ## WebDriver Bidi Protocol
 
@@ -28,7 +30,7 @@ For browser automation, the proxy server is usually the browser driver. There ar
 - Internet Explorer – [InternetExplorerDriver](https://github.com/SeleniumHQ/selenium/wiki/InternetExplorerDriver)
 - Safari – [SafariDriver](https://developer.apple.com/documentation/webkit/testing_with_webdriver_in_safari)
 
-For any kind of mobile automation, you’ll need to install and setup [Appium](http://appium.io). It will allow you to automate mobile (iOS/Android) or even desktop (macOS/Windows) applications using the same WebdriverIO setup.
+For mobile automation, install and set up [Appium](http://appium.io). It will allow you to automate mobile (iOS/Android) or even desktop (macOS/Windows) applications using the same WebdriverIO setup. For native mobile apps on local devices, you can also use the [Mobilewright engine](#mobilewright-engine-beta).
 
 There are also plenty of services that allow you to run your automation test in the cloud at high scale. Instead of having to setup all these drivers locally, you can just talk to these services (e.g. [Sauce Labs](https://saucelabs.com)) in the cloud and inspect the results on their platform. The communication between the test script and the automation environment looks like this:
 
@@ -38,3 +40,28 @@ flowchart LR
     Driver <--> Network["Local network or Internet"]
     Network <--> Target["Browser or device"]
 ```
+
+## Mobilewright Engine (beta)
+
+The [Mobilewright engine](/docs/mobile-testing/mobilewright) runs your tests on Android and iOS through [mobilecli](https://github.com/mobile-next/mobilecli), the device automation tool that Mobilewright is built on. It is not a WebDriver driver: the `@wdio/mobilecli-driver` package translates the WebdriverIO commands into calls to a local mobilecli server. Select it in your config, and keep your tests:
+
+```ts title="wdio.conf.ts"
+export const config: WebdriverIO.Config = {
+    // ...
+    automationProtocol: '@wdio/mobilecli-driver',
+    hostname: 'localhost',
+    port: 12000,
+    capabilities: [{
+        platformName: 'Android'
+    }]
+}
+```
+
+```mermaid
+flowchart LR
+    Script["Test script"] <--> Driver["@wdio/mobilecli-driver"]
+    Driver <--> Server["mobilecli server"]
+    Server <--> Target["Local Android or iOS device"]
+```
+
+The engine is in beta: it runs on local devices only and supports a part of the WebdriverIO API. See [Supported commands](/docs/mobile-testing/mobilewright/commands).
