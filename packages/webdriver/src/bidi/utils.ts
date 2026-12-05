@@ -1,36 +1,26 @@
-import { BASE_64_REGEX, BASE_64_SAFE_STRING_TO_PROCESS_LENGTH } from '../constants.js'
+import { BASE_64_REGEX } from '../constants.js'
+
+const BASE_64_BODY_REGEX = /^[A-Za-z0-9+/]*$/
 
 export function isBase64Safe(str: string): boolean {
     if (typeof str !== 'string') {
         return false
     }
 
-    if (str.length === 0) {
+    const length = str.length
+    if (length === 0) {
         return true
     }
 
-    if (str.length % 4 !== 0) {
+    if (length % 4 !== 0) {
         return false
     }
 
-    const length = str.length
-
-    // Calculate number of digits in the length (e.g., 1000000 => 7)
-    const digitCount = length.toString().length
-
-    // Only chunk if length > BASE_64_SAFE_STRING_TO_PROCESS_LENGTH
-    if (length > BASE_64_SAFE_STRING_TO_PROCESS_LENGTH) {
-        const chunkSize = Math.floor(length / digitCount / 4) * 4
-        for (let i = 0; i < length; i += chunkSize) {
-            const chunk = str.slice(i, i + chunkSize)
-            if (!BASE_64_REGEX.test(chunk)) {
-                return false
-            }
-        }
-        return true
-    }
-
-    // For shorter strings, validate whole thing
-    return BASE_64_REGEX.test(str)
+    /**
+     * Validate the body without capturing-group repetition so multi-megabyte
+     * strings cannot overflow the regex stack or accept `=` padding before the
+     * final 4-character quantum.
+     */
+    return BASE_64_BODY_REGEX.test(str.slice(0, length - 4)) && BASE_64_REGEX.test(str.slice(length - 4))
 }
 
