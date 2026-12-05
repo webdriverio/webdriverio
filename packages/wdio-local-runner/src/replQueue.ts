@@ -1,7 +1,10 @@
 import type { ChildProcess } from 'node:child_process'
 import type { ReplConfig } from '@wdio/repl'
+import logger from '@wdio/logger'
 
 import WDIORepl from './repl.js'
+
+const log = logger('@wdio/local-runner')
 
 interface Repl {
     childProcess: ChildProcess
@@ -35,17 +38,28 @@ export default class ReplQueue {
         const { childProcess, options, onStart, onEnd } = nextRepl
         const runningRepl = this.runningRepl = new WDIORepl(childProcess, options)
 
-        onStart()
-        runningRepl.start().then(() => {
+        const finish = () => {
             const ev = {
                 origin: 'debugger',
                 name: 'stop'
             }
-            runningRepl.childProcess.send(ev)
+            if (runningRepl.childProcess.connected !== false) {
+                try {
+                    runningRepl.childProcess.send(ev)
+                } catch (err) {
+                    log.error(`Failed to send debugger stop message to worker: ${(err as Error)?.message ?? err}`)
+                }
+            }
             onEnd(ev)
 
             delete this.runningRepl
             this.next()
+        }
+
+        onStart()
+        runningRepl.start().then(finish, (err) => {
+            log.error(`Failed to run debug session: ${(err as Error)?.message ?? err}`)
+            finish()
         })
     }
 
