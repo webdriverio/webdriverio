@@ -237,5 +237,18 @@ describe('wdio-logger utils', () => {
         it('should handle nested capturing groups cleanly', () => {
             expect(mask('auth=(secret123)', [/auth=\(((secret\d+))\)/])).toEqual('auth=(**MASKED**)')
         })
+
+        it('should advance past surrogate pairs on zero-length global Unicode matches without hanging', () => {
+            expect(mask('😀', [/(?=.)/gu])).toEqual('**MASKED**😀')
+            expect(mask('😀a', [/(?=.)/gu])).toEqual('**MASKED**😀**MASKED**a')
+            expect(mask('😀', [/(?=.)/gv])).toEqual('**MASKED**😀')
+        })
+
+        it('should mask captures inside lookbehind and lookahead assertions without duplicating text', () => {
+            expect(mask('secretsecret', [/(?<=(secret))secret/])).toEqual('**MASKED**secret')
+            expect(mask('ab_secret', [/(?<=(ab))_secret/])).toEqual('**MASKED**_secret')
+            expect(mask('prefix_secret', [/prefix_(?=(secret))/])).toEqual('prefix_**MASKED**')
+            expect(mask('password=s1 token=s2', [/(?<=password=)([^ ]+)/g])).toEqual('password=**MASKED** token=s2')
+        })
     })
 })
