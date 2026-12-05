@@ -34,7 +34,7 @@ describe('Login', () => {
 | `screen.keyboard.hide()`, `isVisible()` | `browser.hideKeyboard()`, `isKeyboardShown()` | `device.io.keyboard.hide`, `device.io.keyboard.status` |
 | `screen.viewTree()` | `browser.getPageSource()` | `device.dump.ui` |
 
-`getText()` and `getValue()` return the same as in Mobilewright: the text, else the label, else the value.
+Both return the same as in Mobilewright: `getText()` returns the text, else the label, else the value. `getValue()` returns only the value, or an empty string if the element has none.
 
 ## Waits
 
