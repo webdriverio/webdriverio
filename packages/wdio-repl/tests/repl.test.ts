@@ -3,7 +3,7 @@ import type { ReplConfig } from '../src/index.js'
 import WDIORepl from '../src/index.js'
 
 const { createContext, replServer, runInContext, start } = vi.hoisted(() => {
-    const replServer = { on: vi.fn() }
+    const replServer = { on: vi.fn(), close: vi.fn() }
     return {
         replServer,
         createContext: vi.fn(),
@@ -42,6 +42,7 @@ describe('eval', () => {
         runInContext.mockReturnValue('someResult')
         createContext.mockClear()
         replServer.on.mockClear()
+        replServer.close.mockClear()
         start.mockClear()
     })
 
@@ -217,6 +218,7 @@ describe('start', () => {
         runInContext.mockReturnValue('someResult')
         createContext.mockClear()
         replServer.on.mockClear()
+        replServer.close.mockClear()
         start.mockClear()
     })
 
@@ -278,6 +280,19 @@ describe('start', () => {
             '/some/filename',
             expect.any(Function)
         )
+
+        exitStartedRepl()
+        await pending
+    })
+
+    it('should close the active repl server when close is called', async () => {
+        const repl = new WDIORepl(defaultArgs)
+        repl.close()
+        expect(replServer.close).not.toHaveBeenCalled()
+
+        const pending = repl.start()
+        repl.close()
+        expect(replServer.close).toHaveBeenCalledTimes(1)
 
         exitStartedRepl()
         await pending
