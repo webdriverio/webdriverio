@@ -1,4 +1,5 @@
 import { it, expect, vi, describe } from 'vitest'
+import { URLPattern } from 'urlpattern-polyfill'
 import { parseOverwrite, getPatternParam } from '../../../src/utils/interception/utils.js'
 
 describe('parseOverwrite', () => {
@@ -112,5 +113,18 @@ describe('getPatternParam', () => {
         expect(getPatternParam({ hostname: ':sub.example.com' } as any, 'hostname')).toBe(undefined)
         expect(getPatternParam({ search: 'page=:n' } as any, 'search')).toBe(undefined)
         expect(getPatternParam({ pathname: '/users/list' } as any, 'pathname')).toBe('/users/list')
+    })
+
+    it('should only infer default ports for fixed protocols with standard ports', () => {
+        expect(getPatternParam(new URLPattern('http://example.com/api'), 'port')).toBe('80')
+        expect(getPatternParam(new URLPattern('https://example.com/api'), 'port')).toBe('443')
+        expect(getPatternParam(new URLPattern('ws://example.com/ws'), 'port')).toBe('80')
+        expect(getPatternParam(new URLPattern('wss://example.com/ws'), 'port')).toBe('443')
+        expect(getPatternParam(new URLPattern('ftp://example.com/file'), 'port')).toBe('21')
+        expect(getPatternParam(new URLPattern('http{s}?://example.com/api'), 'port')).toBe(undefined)
+        expect(getPatternParam(new URLPattern('http*://example.com/api'), 'port')).toBe(undefined)
+        expect(getPatternParam({ protocol: '*', hostname: 'example.com', port: '' } as any, 'port')).toBe(undefined)
+        expect(getPatternParam({ protocol: 'file', hostname: '', port: '' } as any, 'port')).toBe(undefined)
+        expect(getPatternParam({ protocol: 'HTTPS', hostname: 'example.com', port: '' } as any, 'port')).toBe('443')
     })
 })
