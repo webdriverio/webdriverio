@@ -692,6 +692,25 @@ test('reduce of array with one element and no initialValue should return that el
     expect(sum).toBe(6)
 })
 
+test('reduce without initialValue skips leading holes and rejects hole-only sparse arrays', async () => {
+    // eslint-disable-next-line no-sparse-arrays
+    const sum = await reduce([, 2, , 3], async (accumulator: number, currentValue: number) => {
+        await delay()
+        return accumulator + currentValue
+    })
+    expect(sum).toBe(5)
+
+    // eslint-disable-next-line no-sparse-arrays
+    const single = await reduce([, 6, ,], async () => {
+        throw new Error('should not invoke callback')
+    })
+    expect(single).toBe(6)
+
+    await expect(
+        reduce(new Array<number>(3), async (accumulator: number, currentValue: number) => accumulator + currentValue)
+    ).rejects.toThrow('Reduce of empty array with no initial value')
+})
+
 test('forEachSeries', async () => {
     let total = 0
     const seriesCheck: number[] = []
@@ -739,6 +758,11 @@ test('findIndexSeries', async () => {
     })
     expect(foundNum).toBe(2)
     expect(seriesCheck).toEqual([3, 1, 2])
+})
+
+test('findIndexSeries returns -1 when no element matches or array is empty', async () => {
+    expect(await findIndexSeries([1, 2, 3], async () => false)).toBe(-1)
+    expect(await findIndexSeries([], async () => true)).toBe(-1)
 })
 
 test('someSeries', async () => {
