@@ -13,7 +13,7 @@ import type { Options, Capabilities, CustomCommands } from '@wdio/types'
 
 import BrowserFramework from './browser.js'
 import BaseReporter from './reporter.js'
-import { initializeInstance, getInstancesData } from './utils.js'
+import { initializeInstance, getInstancesData, wrapSnapshotServiceForRetries } from './utils.js'
 import type {
     BeforeArgs, AfterArgs, BeforeSessionArgs, AfterSessionArgs, RunParams,
     TestFramework, SessionStartedMessage, SessionEndedMessage, SnapshotResultMessage,
@@ -259,10 +259,10 @@ export default class Runner extends EventEmitter {
             autoAssertOnTestEnd: this._config.autoAssertOnTestEnd ?? true
         })
 
-        const snapshotService = SnapshotService.initiate({
+        const snapshotService = wrapSnapshotServiceForRetries(SnapshotService.initiate({
             updateState: this._config.updateSnapshots,
             resolveSnapshotPath: this._config.resolveSnapshotPath
-        })
+        }))
         this._configParser.addService(softAssertionService)
         this._configParser.addService(snapshotService)
         this._caps = this._isMultiRemote

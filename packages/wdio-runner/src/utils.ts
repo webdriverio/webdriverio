@@ -3,7 +3,7 @@ import logger from '@wdio/logger'
 import { remote, multiRemote, attach, type AttachOptions } from 'webdriverio'
 import { DEFAULTS } from 'webdriver'
 import { DEFAULT_CONFIGS } from '@wdio/config'
-import type { AsymmetricMatchers, InverseAsymmetricMatchers } from 'expect-webdriverio'
+import type { AsymmetricMatchers, InverseAsymmetricMatchers, SnapshotService } from 'expect-webdriverio'
 import type { Options, Capabilities } from '@wdio/types'
 import { enableFileLogging } from '@wdio/utils'
 
@@ -224,4 +224,37 @@ export function transformExpectArgs(arg: unknown): unknown {
     }
 
     return matcher(transformedSample)
+}
+
+const wrappedSnapshotServices = new WeakSet<object>()
+
+/**
+ * Reset snapshot counters and failure stats for the current test before a retry
+ * attempt runs so `toMatchSnapshot` re-checks the original snapshot index
+ * instead of treating the retry as a new snapshot (#12882).
+ */
+export function wrapSnapshotServiceForRetries (snapshotService: SnapshotService): SnapshotService {
+    if (
+        !snapshotService ||
+        typeof snapshotService.beforeTest !== 'function' ||
+        wrappedSnapshotServices.has(snapshotService)
+    ) {
+        return snapshotService
+    }
+
+    const originalBeforeTest = snapshotService.beforeTest.bind(snapshotService)
+    snapshotService.beforeTest = async (test) => {
+        await originalBeforeTest(test)
+        const retryAttempt = (test as { _currentRetry?: number } | undefined)?._currentRetry ?? 0
+        if (
+            retryAttempt > 0 &&
+            snapshotService.currentFilePath &&
+            snapshotService.currentTestName &&
+            typeof snapshotService.client?.clearTest === 'function'
+        ) {
+            snapshotService.client.clearTest(snapshotService.currentFilePath, snapshotService.currentTestName)
+        }
+    }
+    wrappedSnapshotServices.add(snapshotService)
+    return snapshotService
 }
