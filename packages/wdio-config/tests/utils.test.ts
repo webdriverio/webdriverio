@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { isCloudCapability, removeLineNumbers, validObjectOrArray, applyHeadlessFlag } from '../src/utils.js'
+import { isCloudCapability, isCucumberFeatureWithLineNumber, removeLineNumbers, validObjectOrArray, applyHeadlessFlag } from '../src/utils.js'
 
 describe('applyHeadlessFlag', () => {
     it('should add headless flags for Chrome', () => {
@@ -107,11 +107,14 @@ describe('utils', () => {
         it('should properly remove line numbers in unix paths', () => {
             expect(removeLineNumbers('/test/f.feature:19:4')).toBe('/test/f.feature')
             expect(removeLineNumbers('/test/f.feature:9')).toBe('/test/f.feature')
+            expect(removeLineNumbers('/test/f.feature:9:14:27')).toBe('/test/f.feature')
+            expect(removeLineNumbers('/dir:123/f.feature:9:14:27')).toBe('/dir:123/f.feature')
         })
 
         it('should properly remove line numbers in windows paths', () => {
             expect(removeLineNumbers('c:\\test\\f.feature:9:14')).toBe('c:\\test\\f.feature')
             expect(removeLineNumbers('c:\\test\\f.feature:19')).toBe('c:\\test\\f.feature')
+            expect(removeLineNumbers('c:\\test\\f.feature:9:14:27:42')).toBe('c:\\test\\f.feature')
         })
 
         it('should do nothing if there is no line number in path (win)', () => {
@@ -120,6 +123,16 @@ describe('utils', () => {
 
         it('should do nothing if there is no line number in path (nix)', () => {
             expect(removeLineNumbers('/test/f.feature')).toBe('/test/f.feature')
+            expect(removeLineNumbers('/dir:123/f.feature')).toBe('/dir:123/f.feature')
+        })
+    })
+
+    describe('isCucumberFeatureWithLineNumber', () => {
+        it('detects one or more trailing line numbers without matching directory colons', () => {
+            expect(isCucumberFeatureWithLineNumber('/test/f.feature:9')).toBe(true)
+            expect(isCucumberFeatureWithLineNumber('/test/f.feature:9:14:27')).toBe(true)
+            expect(isCucumberFeatureWithLineNumber('/dir:123/f.feature')).toBe(false)
+            expect(isCucumberFeatureWithLineNumber(['/test/a.feature', 'c:\\test\\b.feature:9:14:27'])).toBe(true)
         })
     })
 

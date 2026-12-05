@@ -65,7 +65,7 @@ export function applyHeadlessFlag(caps: WebdriverIO.Capabilities, headless: bool
  * @returns {string}
  */
 export function removeLineNumbers(filePath: string) {
-    const matcher = filePath.match(/:\d+(:\d+$|$)/)
+    const matcher = filePath.match(/(:\d+)+$/)
     if (matcher) {
         filePath = filePath.substring(0, matcher.index)
     }
@@ -79,7 +79,7 @@ export function removeLineNumbers(filePath: string) {
  */
 export function isCucumberFeatureWithLineNumber(spec: string | string[]) {
     const specs = Array.isArray(spec) ? spec : [spec]
-    return specs.some((s) => /:\d+(:\d+$|$)/.test(s))
+    return specs.some((s) => /(:\d+)+$/.test(s))
 }
 
 export function isCloudCapability(caps: WebdriverIO.Capabilities) {
