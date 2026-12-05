@@ -123,6 +123,33 @@ test('runLauncherHook handles a single function', () => {
     expect(hookSuccess).toHaveBeenCalledWith(1, 2, 3, 4, 5, 6)
 })
 
+test('runLauncherHook reports failing hook origin and still runs sibling hooks on sync SevereServiceError', async () => {
+    const secondHook = vi.fn()
+    function failingSyncHook () {
+        throw new SevereServiceError('sync severe')
+    }
+
+    await expect(runLauncherHook([failingSyncHook, secondHook])).rejects.toMatchObject({
+        message: 'sync severe',
+        origin: 'failingSyncHook',
+    })
+    expect(secondHook).toHaveBeenCalledTimes(1)
+})
+
+test('runLauncherHook reports failing hook name and handles cross-realm SevereServiceError', async () => {
+    function firstHook () {}
+    async function secondHook () {
+        const err = new Error('cjs severe')
+        err.name = 'SevereServiceError'
+        throw err
+    }
+
+    await expect(runLauncherHook([firstHook, secondHook])).rejects.toMatchObject({
+        message: 'cjs severe',
+        origin: 'secondHook',
+    })
+})
+
 test('runOnCompleteHook handles array of functions', () => {
     const hookSuccess = vi.fn()
     const secondHook = vi.fn()
@@ -177,6 +204,23 @@ test('runOnCompleteHook fails with SevereServiceError', async () => {
         .catch(() => 'some error')
 
     expect(result).toBe('some error')
+    expect(hookSuccess).toBeCalledTimes(1)
+    expect(hookFailing).toBeCalledTimes(1)
+})
+
+test('runOnCompleteHook fails with cross-realm SevereServiceError', async () => {
+    const hookSuccess = vi.fn()
+    const hookFailing = vi.fn().mockImplementation(() => {
+        const err = new Error('cjs severe')
+        err.name = 'SevereServiceError'
+        throw err
+    })
+
+    await expect(runOnCompleteHook([hookSuccess, hookFailing], { capabilities: [] }, {}, 0, {} as any))
+        .rejects.toMatchObject({
+            message: 'cjs severe',
+            origin: 'onComplete',
+        })
     expect(hookSuccess).toBeCalledTimes(1)
     expect(hookFailing).toBeCalledTimes(1)
 })
