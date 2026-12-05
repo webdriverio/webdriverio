@@ -33,6 +33,7 @@ While the amount of fixed defined capabilities is very low, everyone can provide
 ### Automation Engine Capability Extensions
 
 - `appium:xxx`: [Appium](https://appium.io/docs/en/latest/guides/caps/)
+- `mobilecli:xxx`: [Mobilewright engine](/docs/mobile-testing/mobilewright/configuration#capabilities)
 - `selenoid:xxx`: [Selenoid](https://github.com/aerokube/selenoid/blob/master/docs/special-capabilities.adoc)
 - and many more...
 
