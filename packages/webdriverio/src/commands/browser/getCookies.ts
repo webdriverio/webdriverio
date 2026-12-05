@@ -3,9 +3,11 @@ import type { Cookie } from '@wdio/protocols'
 import type { remote } from 'webdriver'
 
 import { isBrowsingContext } from '../../session/browsingContext.js'
+import { decodeBase64 } from '../../utils/base64.js'
 import { cookieMatchesUrl, getCookiePartition, toBidiCookieFilter, windowCookieScope, type WindowCookieScope } from '../../utils/cookiePartition.js'
 
 const log = logger('webdriverio')
+const UTF8_DECODER = new TextDecoder('utf-8', { ignoreBOM: true })
 
 /**
  *
@@ -128,9 +130,7 @@ async function readBidiCookies (
         }
         return cookies.map((cookie) => ({
             ...cookie,
-            value: cookie.value.type === 'base64'
-                ? Buffer.from(cookie.value.value, 'base64').toString('utf-8')
-                : cookie.value.value,
+            value: decodeCookieValue(cookie.value),
         }))
     } catch (err) {
         if (isolated) {
@@ -187,13 +187,17 @@ async function getCookiesClassic(
     ))
 }
 
+function decodeCookieValue(value: remote.NetworkBytesValue): string {
+    return value.type === 'base64'
+        ? UTF8_DECODER.decode(decodeBase64(value.value))
+        : value.value
+}
+
 function getCookieValue(value?: remote.NetworkBytesValue | null): string | undefined {
     if (!value) {
         return
     }
 
-    return value.type === 'base64'
-        ? Buffer.from(value.value, 'base64').toString('utf-8')
-        : value.value
+    return decodeCookieValue(value)
 }
 
