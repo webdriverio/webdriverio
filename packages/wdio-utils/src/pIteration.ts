@@ -180,6 +180,7 @@ export const findIndexSeries = async <T>(array: T[], callback: Function, thisArg
             return i
         }
     }
+    return -1
 }
 
 /**
@@ -377,19 +378,20 @@ export const filterSeries = async <T>(array: T[], callback: Function, thisArg?: 
  * @return {Promise} - Returns a Promise with the resultant value from the reduction.
  */
 export const reduce = async <T>(array: T[], callback: Function, initialValue?: T) => {
-    if (array.length === 0 && initialValue === undefined) {
-        throw TypeError('Reduce of empty array with no initial value')
-    }
-    let i
+    let i = 0
     let previousValue
     if (initialValue !== undefined) {
         previousValue = initialValue
-        i = 0
     } else {
-        previousValue = array[0]
-        i = 1
+        while (i < array.length && !(i in array)) {
+            i++
+        }
+        if (i >= array.length) {
+            throw TypeError('Reduce of empty array with no initial value')
+        }
+        previousValue = array[i++]
     }
-    for (i; i < array.length; i++) {
+    for (; i < array.length; i++) {
         if (i in array) {
             previousValue = await callback(await previousValue, await array[i], i, array)
         }
