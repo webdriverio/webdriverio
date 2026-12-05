@@ -80,6 +80,13 @@ export function parseOverwrite<
 }
 
 const URL_PATTERN_SYNTAX = /[*:(){}?+\\]/
+const DEFAULT_PORTS = new Map([
+    ['http', '80'],
+    ['https', '443'],
+    ['ws', '80'],
+    ['wss', '443'],
+    ['ftp', '21']
+])
 
 export function getPatternParam(pattern: URLPattern, key: keyof Omit<remote.NetworkUrlPatternPattern, 'type'>) {
     const value = pattern[key]
@@ -88,7 +95,7 @@ export function getPatternParam(pattern: URLPattern, key: keyof Omit<remote.Netw
     }
 
     if (key === 'port' && pattern.port === '') {
-        return pattern.protocol === 'https' ? '443' : '80'
+        return DEFAULT_PORTS.get(pattern.protocol?.toLowerCase())
     }
 
     return value
