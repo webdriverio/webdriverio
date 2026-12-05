@@ -142,6 +142,16 @@ describe('bidi utils', () => {
             expect(isBase64Safe(invalidAtMultipleChunkBoundaries)).toBe(false)
         })
 
+        it('should reject padding characters at non-final chunk boundaries', () => {
+            const length = 240_000
+            const chunkSize = Math.floor(length / length.toString().length / 4) * 4
+            const doublePadAtChunkBoundary = 'A'.repeat(chunkSize - 2) + '==' + 'A'.repeat(length - chunkSize)
+            expect(isBase64Safe(doublePadAtChunkBoundary)).toBe(false)
+
+            const singlePadAtChunkBoundary = 'A'.repeat(chunkSize - 1) + '=' + 'A'.repeat(length - chunkSize)
+            expect(isBase64Safe(singlePadAtChunkBoundary)).toBe(false)
+        })
+
         // The case that produced the error
         it('should handle exactly 4,053,844 character strings', () => {
             const exactSizeValidString = 'A'.repeat(4053844)
