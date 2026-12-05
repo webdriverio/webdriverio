@@ -208,5 +208,34 @@ describe('wdio-logger utils', () => {
 
             expect(maskedValue).toEqual('**MASKED**\n')
         })
+
+        it('should mask the captured group position even when the secret is a substring of the prefix', () => {
+            expect(mask('password=pass', [/password=([^ ]*)/])).toEqual('password=**MASKED**')
+            expect(mask('--key=key --other=1', [/--key=([^ ]*)/])).toEqual('--key=**MASKED** --other=1')
+            expect(mask('token=tok secret=sec', [/token=([^ ]*)/g, /secret=([^ ]*)/g])).toEqual('token=**MASKED** secret=**MASKED**')
+        })
+
+        it('should mask named capturing groups without corrupting numeric offsets', () => {
+            expect(mask('0123456789token10=secret', [/token10=(?<secret>[^ ]+)/])).toEqual('0123456789token10=**MASKED**')
+            expect(mask('--key=007', [/(?<flag>--key)=(?<val>[^ ]+)/])).toEqual('**MASKED**=**MASKED**')
+        })
+
+        it('should mask adjacent capturing groups individually', () => {
+            expect(mask('before --key=mySecretKey after', [/(--key=)([^ ]*)/])).toEqual('before **MASKED****MASKED** after')
+        })
+
+        it('should ignore unmatched optional capturing groups instead of replacing literal "undefined"', () => {
+            const patterns = [/(?:token=([^ ]+)|undefined_key=([^ ]+))/g]
+            expect(mask('undefined_key=mySecret', patterns)).toEqual('undefined_key=**MASKED**')
+        })
+
+        it('should not prepend mask text when a capturing group matches an empty string', () => {
+            expect(mask('wdio.conf.ts --key= --spec test.ts', [/--key=([^ ]*)/g]))
+                .toEqual('wdio.conf.ts --key= --spec test.ts')
+        })
+
+        it('should handle nested capturing groups cleanly', () => {
+            expect(mask('auth=(secret123)', [/auth=\(((secret\d+))\)/])).toEqual('auth=(**MASKED**)')
+        })
     })
 })
