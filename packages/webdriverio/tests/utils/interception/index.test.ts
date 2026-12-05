@@ -1443,6 +1443,21 @@ describe('WebDriverInterception', () => {
             expect(pattern.test(`data:image/png;base64,${'A'.repeat(100_000)}`)).toBe(false)
             expect(Date.now() - start).toBeLessThan(1000)
         })
+
+        it('parses and matches absolute IPv6 URL patterns', () => {
+            const loopback = parseUrlPattern('http://[::1]:8080/api/*')
+            expect(loopback.test('http://[::1]:8080/api/users')).toBe(true)
+            expect(loopback.test('http://localhost:8080/api/users')).toBe(false)
+
+            const expanded = parseUrlPattern('http://[0:0:0:0:0:0:0:1]:8080/api/*')
+            expect(expanded.test('http://[::1]:8080/api/items')).toBe(true)
+
+            const mapped = parseUrlPattern('https://[::ffff:127.0.0.1]/test?a=1')
+            expect(mapped.test('https://[::ffff:127.0.0.1]/test?a=1')).toBe(true)
+            expect(mapped.test('https://[::1]/test?a=1')).toBe(false)
+
+            expect(() => parseUrlPattern('http://[::1::2]/api')).toThrow(TypeError)
+        })
     })
 
     describe('WebDriverInterception options', () => {
