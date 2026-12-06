@@ -358,7 +358,7 @@ For hybrid mobile testing, it's important that the automation server is in the c
 
 For native mobile testing, there is no switching between contexts, as you have to use mobile strategies and use the underlying device automation technology directly. This is especially useful when a test needs some fine-grained control over finding elements.
 
-The strategies below are for [Appium](/docs/appium). The [Mobilewright engine](/docs/mobile-testing/mobilewright) (beta) supports the [accessibility ID](#accessibility-id), an `id=` selector and the [class name](#class-name) today, see [its selectors](/docs/mobile-testing/mobilewright/writing-tests#selectors).
+The strategies below are for [Appium](/docs/appium). The [Mobilecli engine](/docs/mobile-testing/mobilecli) (beta) supports the [accessibility ID](#accessibility-id), an `id=` selector and the [class name](#class-name) today, see [its selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).
 
 ### Android UiAutomator
 

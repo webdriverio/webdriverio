@@ -154,17 +154,17 @@
         "mustInclude": ["button="]
     },
     {
-        "id": "mobilewright-setup",
-        "task": "Run WebdriverIO tests on an Android emulator through mobilecli, the Mobilewright engine, instead of Appium",
-        "query": "mobilewright engine mobilecli android",
-        "pages": ["/docs/mobile-testing/mobilewright"],
+        "id": "mobilecli-setup",
+        "task": "Run WebdriverIO tests on an Android emulator through the Mobilecli engine instead of Appium",
+        "query": "Mobilecli engine android",
+        "pages": ["/docs/mobile-testing/mobilecli"],
         "mustInclude": ["automationProtocol", "@wdio/mobilecli-driver"]
     },
     {
-        "id": "mobilewright-find",
-        "task": "Find out which selectors the Mobilewright engine supports to find elements",
-        "query": "mobilewright selectors accessibility id",
-        "pages": ["/docs/mobile-testing/mobilewright/writing-tests", "/docs/mobile-testing/mobilewright/commands"],
+        "id": "mobilecli-find",
+        "task": "Find out which selectors the Mobilecli engine supports to find elements",
+        "query": "mobilecli selectors accessibility id",
+        "pages": ["/docs/mobile-testing/mobilecli/writing-tests", "/docs/mobile-testing/mobilecli/commands"],
         "mustInclude": ["~", "id="]
     }
 ]

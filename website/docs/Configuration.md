@@ -260,7 +260,7 @@ Define the driver package that runs your commands. Your tests stay the same, whi
 | Value | Runs on |
 |---|---|
 | [`webdriver`](https://www.npmjs.com/package/webdriver) (default) | WebDriver Bidi and WebDriver: browsers, and mobile and desktop apps through Appium |
-| `@wdio/mobilecli-driver` | The [Mobilewright engine](/docs/mobile-testing/mobilewright) (beta): native Android and iOS apps through mobilecli |
+| `@wdio/mobilecli-driver` | The [Mobilecli engine](/docs/mobile-testing/mobilecli) (beta): native Android and iOS apps through mobilecli |
 
 ```ts title="wdio.conf.ts"
 export const config: WebdriverIO.Config = {

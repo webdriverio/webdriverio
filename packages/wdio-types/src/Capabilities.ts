@@ -627,11 +627,11 @@ export interface MobilecliCapabilities {
 export interface MobilecliOptions {
     /**
      * How long a command of an element (`click`, `setValue`, `getText`, ...)
-     * waits until it can use the element. It is the action timeout of
-     * Mobilewright. A command has no timeout of its own: to change it from
-     * a line of a test on, use `browser.setTimeout({ implicit })`, and to
-     * give one command more time, use a wait command before it, for
-     * example `waitForEnabled({ timeout })`.
+     * waits until it can use the element. A command has no timeout of its
+     * own: to change it from a line of a test on, use
+     * `browser.setTimeout({ implicit })`, and to give one command more
+     * time, use a wait command before it, for example
+     * `waitForEnabled({ timeout })`.
      *
      * @default the `waitforTimeout` of WebdriverIO, which is 5000
      */

@@ -161,17 +161,17 @@
             },
             {
               "type": "category",
-              "label": "Mobilewright Engine (beta)",
+              "label": "Mobilecli Engine (beta)",
               "items": [
-                "mobile-testing/mobilewright/configuration",
-                "mobile-testing/mobilewright/writing-tests",
-                "mobile-testing/mobilewright/waiting",
-                "mobile-testing/mobilewright/commands",
-                "mobile-testing/mobilewright/coming-from-mobilewright"
+                "mobile-testing/mobilecli/configuration",
+                "mobile-testing/mobilecli/writing-tests",
+                "mobile-testing/mobilecli/waiting",
+                "mobile-testing/mobilecli/commands",
+                "mobile-testing/mobilecli/coming-from-mobilewright"
               ],
               "link": {
                 "type": "doc",
-                "id": "mobile-testing/mobilewright"
+                "id": "mobile-testing/mobilecli"
               }
             }
           ]

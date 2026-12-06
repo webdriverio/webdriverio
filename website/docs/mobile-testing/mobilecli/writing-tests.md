@@ -1,10 +1,10 @@
 ---
 id: writing-tests
 title: Writing Tests
-description: "Find, tap, type into and read elements with the Mobilewright engine: the supported selectors, the keyboard and the page source of @wdio/mobilecli-driver."
+description: "Find, tap, type into and read elements with the Mobilecli engine: the supported selectors, the keyboard and the page source of @wdio/mobilecli-driver."
 ---
 
-WebdriverIO now also runs your tests through [mobilecli](https://github.com/mobile-next/mobilecli), the tool that Mobilewright uses to drive devices. What changes is the protocol, not the API: you write tests with the same WebdriverIO API as for Appium, with `$`, `$$`, element commands and `expect` matchers. The Mobilewright API itself, such as `locator.tap()` or `locator.fill()`, is not supported. The engine is there to make mobile testing easier when you do not want to set up Appium, while your tests stay the same. If you know Mobilewright, [Coming from Mobilewright](/docs/mobile-testing/mobilewright/coming-from-mobilewright) shows where each part of its API is in WebdriverIO.
+WebdriverIO now also runs your tests through [mobilecli](https://github.com/mobile-next/mobilecli), the tool that Mobilewright uses to drive devices. What changes is the protocol, not the API: you write tests with the same WebdriverIO API as for Appium, with `$`, `$$`, element commands and `expect` matchers. The Mobilewright API itself, such as `locator.tap()` or `locator.fill()`, is not supported. The engine is there to make mobile testing easier when you do not want to set up Appium, while your tests stay the same. If you know Mobilewright, [Coming from Mobilewright](/docs/mobile-testing/mobilecli/coming-from-mobilewright) shows where each part of its API is in WebdriverIO.
 
 This page covers what is specific to the engine: which selectors it supports, how it taps and types, and what to do about the on-screen keyboard.
 
@@ -27,7 +27,7 @@ describe('Login', () => {
 
 ## Selectors
 
-mobilecli has no element search of its own. The engine reads the UI tree of the screen and matches the selector itself. `$` and `$$` support these selectors today:
+Mobilecli has no element search of its own. The engine reads the UI tree of the screen and matches the selector itself. `$` and `$$` support these selectors today:
 
 | Selector | iOS | Android |
 |---|---|---|
@@ -47,18 +47,18 @@ The selector "//android.widget.Button" uses the strategy "xpath", which @wdio/mo
 Chained selectors like `$('~list').$('~item')` are not supported yet.
 :::
 
-mobilecli leaves elements out of the UI tree that have no label, text or id and can not be used. Such an element can not be found. Give the elements that your tests use an accessibility id.
+Mobilecli leaves elements out of the UI tree that have no label, text or id and can not be used. Such an element can not be found. Give the elements that your tests use an accessibility id.
 
 ## Tap
 
-mobilecli has no click. `click()` and `tap()` do the same thing: a tap in the middle of the element.
+Mobilecli has no click. `click()` and `tap()` do the same thing: a tap in the middle of the element.
 
 ```ts
 await $('~button-LOGIN').click()
 await $('~button-LOGIN').tap()
 ```
 
-Before the tap, the engine waits until the element is visible, enabled and no longer moving, see [Waiting and timeouts](/docs/mobile-testing/mobilewright/waiting).
+Before the tap, the engine waits until the element is visible, enabled and no longer moving, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting).
 
 :::info
 An element that is not on the screen is not scrolled to. `click()` and `tap()` with options (a place in the element, a button, a duration) and `browser.tap({ x, y })` are not supported yet.
@@ -72,9 +72,9 @@ An element that is not on the screen is not scrolled to. `click()` and `tap()` w
 | `$('~input-email').addValue('.nl')` | Adds the text to what is in the field. |
 | `$('~input-email').clearValue()` | Empties the field, and fails if the field still has a value after that. |
 
-mobilecli types into the field that has the focus, so the engine taps the element first. An element that already has the focus is not tapped again: `addValue()` then adds the text where the cursor is. On iOS a tap on a field that has the focus would open the edit menu and lose the text. Only `string` and `number` values are supported.
+Mobilecli types into the field that has the focus, so the engine taps the element first. An element that already has the focus is not tapped again: `addValue()` then adds the text where the cursor is. On iOS a tap on a field that has the focus would open the edit menu and lose the text. Only `string` and `number` values are supported.
 
-With `{ mask: true }`, the text is replaced with `**MASKED**` in the logs and in the events for reporters, as with every protocol. mobilecli still gets the real text:
+With `{ mask: true }`, the text is replaced with `**MASKED**` in the logs and in the events for reporters, as with every protocol. Mobilecli still gets the real text:
 
 ```ts
 await $('~input-password').setValue(process.env.PASSWORD!, { mask: true })
@@ -82,7 +82,7 @@ await $('~input-password').setValue(process.env.PASSWORD!, { mask: true })
 
 ## The keyboard
 
-Typing opens the on-screen keyboard, and it stays open. mobilecli leaves the keyboard out of the UI tree, so the engine can not see that an element is behind it: a tap on that element hits the keyboard. Close the keyboard before you tap an element that it may cover:
+Typing opens the on-screen keyboard, and it stays open. Mobilecli leaves the keyboard out of the UI tree, so the engine can not see that an element is behind it: a tap on that element hits the keyboard. Close the keyboard before you tap an element that it may cover:
 
 ```ts
 if (await browser.isKeyboardShown()) {
@@ -127,5 +127,5 @@ Use it to find the labels and ids of the elements on a screen while you write a 
 
 ## Next steps
 
-- [Waiting and timeouts](/docs/mobile-testing/mobilewright/waiting): what each command waits for, and how long.
-- [Supported commands](/docs/mobile-testing/mobilewright/commands): every command that works today.
+- [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting): what each command waits for, and how long.
+- [Supported commands](/docs/mobile-testing/mobilecli/commands): every command that works today.
