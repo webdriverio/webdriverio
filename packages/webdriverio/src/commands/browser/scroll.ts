@@ -64,16 +64,26 @@ export async function scroll (
         .perform()
 }
 
+// Match mobile/swipe.ts (SWIPE_DEFAULTS.PERCENT = 0.95) to keep touch endpoints clear of OS edge gestures.
+const NATIVE_SCROLL_SAFE_PERCENT = 0.95
+
 function clampAxisPoints (size: number, delta: number) {
     if (size <= 2) {
         const center = Math.max(0, Math.round(size / 2))
         return { from: center, to: center }
     }
-    const maxSpan = size - 2
+    const inset = Math.max(1, Math.round((size - size * NATIVE_SCROLL_SAFE_PERCENT) / 2))
+    const min = inset
+    const max = size - inset
+    if (min >= max) {
+        const center = Math.round(size / 2)
+        return { from: center, to: center }
+    }
+    const maxSpan = max - min
     const clamped = Math.sign(delta) * Math.min(Math.abs(delta), maxSpan)
     const center = size / 2
     return {
-        from: Math.min(size - 1, Math.max(1, Math.round(center + clamped / 2))),
-        to: Math.min(size - 1, Math.max(1, Math.round(center - clamped / 2)))
+        from: Math.min(max, Math.max(min, Math.round(center + clamped / 2))),
+        to: Math.min(max, Math.max(min, Math.round(center - clamped / 2)))
     }
 }

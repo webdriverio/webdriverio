@@ -126,14 +126,24 @@ describe('scroll', () => {
             expect(moves[1]).toMatchObject({ x: 495, y: 950 })
         })
 
-        it('should clamp touch scroll coordinates inside the viewport bounds', async () => {
-            await browser.scroll(0, 5000)
+        it('should clamp touch scroll coordinates inside the safe-area viewport inset', async () => {
+            await browser.scroll(5000, 5000)
 
             const [[, performActionParam]] = vi.mocked(fetch).mock.calls as any
             const payload = JSON.parse(performActionParam.body)
             const moves = payload.actions[0].actions.filter((a: any) => a.type === 'pointerMove')
-            expect(moves[0]).toMatchObject({ x: 500, y: 1999 })
-            expect(moves[1]).toMatchObject({ x: 500, y: 1 })
+            // 95% safe area (matching swipe.ts): 2.5% inset per edge -> [25, 975] x [50, 1950]
+            expect(moves[0]).toMatchObject({ x: 975, y: 1950 })
+            expect(moves[1]).toMatchObject({ x: 25, y: 50 })
+
+            vi.mocked(fetch).mockClear()
+            await browser.scroll(0, -5000)
+
+            const [[, reverseActionParam]] = vi.mocked(fetch).mock.calls as any
+            const reversePayload = JSON.parse(reverseActionParam.body)
+            const reverseMoves = reversePayload.actions[0].actions.filter((a: any) => a.type === 'pointerMove')
+            expect(reverseMoves[0]).toMatchObject({ x: 500, y: 50 })
+            expect(reverseMoves[1]).toMatchObject({ x: 500, y: 1950 })
         })
 
         it('should do nothing if no parameters or values are 0', async () => {
