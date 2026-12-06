@@ -7,7 +7,7 @@ description: "Add the DevTools debugging UI to Selenium WebDriver tests in Node.
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-Selenium WebDriver adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools) - brings the same visual debugging UI to any Selenium test, in **Node.js** or **Python**, regardless of the test runner.
+Selenium WebDriver adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools), for debugging Selenium tests in **Node.js** or **Python** with any test runner: a live dashboard and replayable trace files with each step's screenshot, page, network requests and console.
 
 Node.js works with **Mocha**, **Jest**, **Cucumber**, or a plain script - the plugin auto-detects the runner and wires test boundaries accordingly. Python works with **pytest** or a plain script, and under pytest needs no changes to your test files at all.
 
@@ -444,6 +444,8 @@ An assertion row also names the element its value was read from, so selecting th
 
 Headless capture path, in **both languages** - no DevTools UI window opens, and the run writes a portable trace archive into a `test-results/` folder, with the same shape as the WebdriverIO trace artifact. The two differ only in how much of the artifact you can tune, and in who builds it.
 
+`DEVTOOLS_CAPTURE_TIMING=1` on a trace-mode run, in either language, times every per-action capture. When the trace is written, the run prints a per-probe table to stderr and appends the raw records to `capture-timing-<pid>.ndjson` beside the trace. It only measures; see [Measuring capture cost](/docs/devtools/wdio/trace-mode#measuring-capture-cost).
+
 <Tabs groupId="devtools-language">
 <TabItem value="node" label="Node.js" default>
 
@@ -491,7 +493,7 @@ The archive lands in `test-results/` beside the test file the first captured com
 
 **No dashboard window opens.** The artifact is the output, and a live run blocks on the window until you close it - a window would turn writing a file into an interactive session. The backend still starts, because it is what *builds* the archive: the trace transforms are TypeScript, so a Python run asks the backend for them rather than shipping a second copy of them. That is the one way this differs from the Node.js adapter's backend-free trace mode, and the reason [Node.js 22.23.4+, 24.22.1+ or 26.12.1+ is required in every mode](#configuration-options).
 
-Trace mode captures the page (a screenshot, plus the A11y tree on a page) only after a command that can change it, as the Node.js adapter does. A read, wait or lookup (`find_element`, `.text`, `is_displayed()`, `is_enabled()`, `current_url`, `title`, `get_attribute`, ...) takes no screenshot, and its row shows the capture of the last command that took one. A command the adapter does not know to be a read is captured, so a script or an `actions` chain that moves the page is. Each test's first command with a row in the trace is captured even when it reads, so a test that opens with reads has a frame, and when reads follow a test's last capture, the test's end takes one more, stamped at that capture and replacing it. On a native app the capture is the screenshot alone.
+Trace mode captures the page (a screenshot, plus the A11y tree on a page) only after a command that can change it, as the Node.js adapter does. A read, wait or lookup (`find_element`, `.text`, `is_displayed()`, `is_enabled()`, `current_url`, `title`, `get_attribute`, ...) takes no screenshot, and its row shows the capture of the last command that took one. A command the adapter does not know to be a read is captured, so a script or an `actions` chain that moves the page is. Each test's first command with a row in the trace is captured even when it reads, so a test that opens with reads has a frame, and when reads follow a test's last capture, the test's end takes one more, stamped at that capture and replacing it. On a native app the capture is the screenshot and the page source.
 
 Without a pushed screencast (a native app, Safari, Firefox) the filmstrip is built from these screenshots, so a command that takes no capture can still take one for the filmstrip alone, with no row screenshot and no A11y tree: every command a `WebDriverWait` issues that returns (a poll that raises, such as `NoSuchElementException`, takes none), and any other read once 200 ms (the Node.js adapter's poll interval) have passed since the last frame. The end-of-test capture is a frame too, so the filmstrip ends where the test did.
 
@@ -736,7 +738,7 @@ The **DOM mutation stream** comes from the same browser-side collector as Node.j
 
 ## Mobile (Appium)
 
-Appium sessions are captured in live and trace mode, in both languages. A mobile-browser session is captured like a desktop one; a native app gets commands, screenshots and element data from the platform's XML tree, with no DOM: in trace mode the Node.js adapter builds each action's element list and accessibility tree from the app's page source, read beside its screenshot, which on iOS is most of the capture's cost. The Python adapter reads no page source, so its native traces carry a screenshot per action and no element list or accessibility tree. This adapter decides from the startup capabilities, so a hybrid app's webview half is captured as if it were still native (only the WebdriverIO service follows context switches).
+Appium sessions are captured in live and trace mode, in both languages. A mobile-browser session is captured like a desktop one; a native app gets commands, screenshots and element data from the platform's XML tree, with no DOM: in trace mode each action's element list and accessibility tree are built from the app's page source, read beside its screenshot, which on iOS is most of the capture's cost. The Python adapter sends the page source to the dashboard backend, which builds them when it writes the trace. This adapter decides from the startup capabilities, so a hybrid app's webview half is captured as if it were still native (only the WebdriverIO service follows context switches).
 
 Try it with `pnpm demo:selenium:mobile` (Node.js) or `pnpm demo:python:mobile` (Python), run from the root of a built checkout of the devtools repo (setup steps in [Running an example](/docs/devtools/mobile#running-an-example)). `DEVTOOLS_MOBILE_PLATFORM=ios` runs the iOS spec, and `DEVTOOLS_MOBILE=web` drives the device's own browser. Prerequisites are in [`examples/MOBILE.md`](https://github.com/webdriverio/devtools/blob/main/examples/MOBILE.md); see the [Mobile Testing page](/docs/devtools/mobile) for the full mobile reference. A native app's network is captured when the session sets `appium:intercept: true` and Appium runs the appium-interceptor plugin; see [Native app network](/docs/devtools/mobile#native-app-network).
 

@@ -4,7 +4,7 @@ title: Nightwatch DevTools
 description: "Add the DevTools debugging UI to a Nightwatch test suite without changing tests, and configure screencasts, BiDi capture and trace mode."
 ---
 
-Nightwatch adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools) - brings the same visual debugging UI to your Nightwatch test suite with zero test code changes.
+Nightwatch adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools), for debugging Nightwatch.js tests without changing them: a live dashboard and replayable trace files with each step's screenshot, plus the DOM, network requests and console in browsers, or the element tree in native Appium apps.
 
 ## Installation
 
@@ -198,6 +198,8 @@ globals: nightwatchDevtools({
 On the BDD `describe/it` interface, `'test'` collapses to a single session-scoped slice: Nightwatch runs each `it()` internally and fires the plugin's per-test hook only once per module. The action tree still shows each `it` as its own group.
 
 The backend port-bind and UI window are skipped in trace mode, and `screencast.enabled` is ignored (a warning is logged when nothing else needs the recorder). Trace mode records the dense `filmstrip` by default instead, and the screencast tuning fields (`pollIntervalMs`, `captureFormat`, `maxBufferFrames`) still apply to that recorder. For the full feature reference (artifact contents, viewer, mobile testing, when to pick `zip` vs `ndjson-directory`), see the [Trace Mode page](/docs/devtools/wdio/trace-mode).
+
+`DEVTOOLS_CAPTURE_TIMING=1` on a trace-mode run times every per-action capture. When the trace is written, the run prints a per-probe table to stderr and appends the raw records to `capture-timing-<pid>.ndjson` beside the trace. It only measures; see [Measuring capture cost](/docs/devtools/wdio/trace-mode#measuring-capture-cost).
 
 Nightwatch shares the same trace pipeline as the WebdriverIO and Selenium adapters, so the artifact shape is identical no matter which adapter produced it. A Nightwatch trace carries the full per-action capture — a screenshot, the depth-indented accessibility-tree snapshot, the interactable-element list, and the Markdown transcript — so it opens in the `show-trace` player with DOM/snapshot time-travel, the **A11y**, **Transcript** and **Errors** tabs (failures with jump-to-source), the pick-locator element overlay, and (for Cucumber) **Feature → Scenario** nesting. Steps are tracked in the live dashboard but are not yet nested as their own groups in the trace. Copied locators prefer plain CSS, which Nightwatch reads by default; only when no unique CSS selector exists does the player hand you XPath, captioned with `useXpath()` / `locateStrategy: 'xpath'`.
 
