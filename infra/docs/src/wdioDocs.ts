@@ -8,6 +8,7 @@ import { getRootDir } from '@wdio/repo-utils'
 
 import formatter from './utils/formatter.js'
 import compiler from './utils/compiler.js'
+import { getWdioCommandSupport, type MobilecliSupport } from './mobilecliDocs.js'
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url))
 const TEMPLATE_PATH = path.join(__dirname, 'templates')
@@ -26,6 +27,11 @@ interface SidebarItem {
 
 export interface WdioDocsOptions {
     rootDir?: string
+    /**
+     * the support list of the Mobilecli engine, for the line about it in
+     * the Support section of a command
+     */
+    mobilecli?: MobilecliSupport
 }
 
 /**
@@ -77,7 +83,13 @@ export async function generateWdioDocs (sidebars: any, options: WdioDocsOptions 
                 javadoc: doc,
             }
             const formatedDocfile = formatter(docfile)
-            const processedDoc = eta.render('./template', { ...formatedDocfile, path })
+            const mobilecli = getWdioCommandSupport(
+                options.mobilecli,
+                scope,
+                file.replace(/\.(js|ts)$/, ''),
+                Array.isArray(formatedDocfile.support) ? formatedDocfile.support : undefined
+            )
+            const processedDoc = eta.render('./template', { ...formatedDocfile, mobilecli, path })
             fs.writeFileSync(output, processedDoc.replace(/\n{3,}/g, '\n\n'))
             console.log(`Generated docs for ${scope}/${file} - ${output}`)
 

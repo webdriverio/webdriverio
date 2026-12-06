@@ -1,12 +1,12 @@
 ---
 id: configuration
 title: Configuration
-description: "Configure the Mobilewright engine: the mobilecli server address, the device, the app to install and the waiting settings of @wdio/mobilecli-driver."
+description: "Configure the Mobilecli engine: the mobilecli server address, the device, the app to install and the waiting settings of @wdio/mobilecli-driver."
 ---
 
-The Mobilewright engine is set up in `wdio.conf.ts` with the `automationProtocol` option, the connection options of WebdriverIO for the mobilecli server, and capabilities with the `mobilecli:` prefix. This page lists every option. For a first run, start with the [quick start](/docs/mobile-testing/mobilewright#quick-start).
+The Mobilecli engine is set up in `wdio.conf.ts` with the `automationProtocol` option, the connection options of WebdriverIO for the mobilecli server, and capabilities with the `mobilecli:` prefix. This page lists every option. For a first run, start with the [quick start](/docs/mobile-testing/mobilecli#quick-start).
 
-The engine needs mobilecli, which you install yourself and start with `mobilecli server start` before a test run. See [Prerequisites](/docs/mobile-testing/mobilewright#prerequisites).
+The engine needs mobilecli, which you install yourself and start with `mobilecli server start` before a test run. See [Prerequisites](/docs/mobile-testing/mobilecli#prerequisites).
 
 ```ts title="wdio.conf.ts"
 import path from 'node:path'
@@ -142,7 +142,7 @@ Could not check that com.wdiodemoapp is in the foreground, a known problem of mo
 ```
 
 :::info
-Installing, starting or stopping an app during a test is not supported yet. Start the app with `mobilecli:app`, and run tests that need to restart or switch apps with [Appium](/docs/mobile-testing/mobilewright#run-the-same-tests-with-appium).
+Installing, starting or stopping an app during a test is not supported yet. Start the app with `mobilecli:app`, and run tests that need to restart or switch apps with [Appium](/docs/mobile-testing/mobilecli#run-the-same-tests-with-appium).
 :::
 
 ## Settings
@@ -164,7 +164,7 @@ export const config: WebdriverIO.Config = {
 
 | Setting | Default | Description |
 |---|---|---|
-| `actionTimeout` | `waitforTimeout` (5000) | How long a command waits until it can use its element, see [Waiting and timeouts](/docs/mobile-testing/mobilewright/waiting). |
+| `actionTimeout` | `waitforTimeout` (5000) | How long a command waits until it can use its element, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting). |
 | `pollInterval` | `waitforInterval` (100) | How long a command waits between two reads of the screen while it waits for its element. |
 | `stabilityDelay` | 50 | An element is tapped when two reads of the screen show it at the same place. This is the time between these two reads. |
 | `stabilityWindow` | 1000 | How long a read of the screen counts as the first of these two reads. |
@@ -179,7 +179,7 @@ A setting that the engine does not know, or a value that is not a number of 0 or
 
 ## Sessions
 
-mobilecli has no sessions. Starting a session connects to the server and to the device. Ending it only disconnects: the device, the app and the server keep running.
+Mobilecli has no sessions. Starting a session connects to the server and to the device. Ending it only disconnects: the device, the app and the server keep running.
 
 :::info
 `browser.reloadSession()` and attaching to a running session are not supported yet.

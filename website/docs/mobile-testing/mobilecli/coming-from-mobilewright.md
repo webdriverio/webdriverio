@@ -1,10 +1,10 @@
 ---
 id: coming-from-mobilewright
 title: Coming from Mobilewright
-description: "Map the Mobilewright API, waits and timeouts to WebdriverIO when you run your mobile tests on the Mobilewright engine."
+description: "Map the Mobilewright API, waits and timeouts to WebdriverIO when you run your mobile tests on the Mobilecli engine."
 ---
 
-The Mobilewright engine runs on [mobilecli](https://github.com/mobile-next/mobilecli), the same tool as Mobilewright. Every WebdriverIO command makes the same mobilecli calls as its Mobilewright counterpart and waits by the same rules, see [Waiting and timeouts](/docs/mobile-testing/mobilewright/waiting). If you know Mobilewright, this page shows where each part of its API is in WebdriverIO.
+The Mobilecli engine runs on [mobilecli](https://github.com/mobile-next/mobilecli), the same tool as Mobilewright. Every WebdriverIO command makes the same mobilecli calls as its Mobilewright counterpart and waits by the same rules, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting). If you know Mobilewright, this page shows where each part of its API is in WebdriverIO.
 
 ```ts title="test/specs/login.e2e.ts"
 import { browser, expect, $ } from '@wdio/globals'
@@ -22,7 +22,7 @@ describe('Login', () => {
 
 ## Commands
 
-| Mobilewright | WebdriverIO | mobilecli |
+| Mobilewright | WebdriverIO | Mobilecli |
 |---|---|---|
 | a locator | `$(selector)`, `$$(selector)` | `device.dump.ui`, the engine matches the selector in the UI tree |
 | `locator.tap()` | `$(selector).click()`, `$(selector).tap()` | `device.io.tap` |
@@ -54,14 +54,14 @@ Both return the same as in Mobilewright: `getText()` returns the text, else the 
 | Expect timeout (`expect.timeout`) | `waitforTimeout`, or the `wait` option of a matcher |
 | Install timeout (`use.installTimeout`) | `installTimeout` in `mobilecli:options` |
 | App launch timeout (`use.appLaunchTimeout`) | `appLaunchTimeout` in `mobilecli:options` |
-| Action timeout per action (`locator.tap({ timeout })`) | Not supported. Wait first with `waitForEnabled({ timeout })`, see [Give one command more time](/docs/mobile-testing/mobilewright/waiting#give-one-command-more-time) |
+| Action timeout per action (`locator.tap({ timeout })`) | Not supported. Wait first with `waitForEnabled({ timeout })`, see [Give one command more time](/docs/mobile-testing/mobilecli/waiting#give-one-command-more-time) |
 | Global and allocation timeout | No counterpart |
 
-See [Settings](/docs/mobile-testing/mobilewright/configuration#settings) for every setting of `mobilecli:options`.
+See [Settings](/docs/mobile-testing/mobilecli/configuration#settings) for every setting of `mobilecli:options`.
 
 ## What else changes
 
-- **Configuration.** The device, the app and the timeouts go in `wdio.conf.ts`, see [Configuration](/docs/mobile-testing/mobilewright/configuration). The app of `mobilecli:app` is installed and started when the session starts.
-- **Selectors.** Use `~` for an accessibility id, `id=` for an id, or a class name, see [Selectors](/docs/mobile-testing/mobilewright/writing-tests#selectors).
+- **Configuration.** The device, the app and the timeouts go in `wdio.conf.ts`, see [Configuration](/docs/mobile-testing/mobilecli/configuration). The app of `mobilecli:app` is installed and started when the session starts.
+- **Selectors.** Use `~` for an accessibility id, `id=` for an id, or a class name, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).
 - **Devices.** Only local devices are supported. Support for device clouds is in progress.
 - **The rest of WebdriverIO.** The [testrunner](/docs/testrunner), [page objects](/docs/pageobjects) and [retries](/docs/retry) work as with any other protocol.

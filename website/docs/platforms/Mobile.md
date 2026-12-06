@@ -6,7 +6,7 @@ description: Set up and run WebdriverIO tests for native, hybrid and mobile web 
 
 By default, WebdriverIO automates Android and iOS through [Appium](/docs/appium), which speaks the WebDriver protocol. Your tests use the same `browser` object (aliased as `driver`), `$`/`$$` selectors and `expect` matchers as browser tests. Appium routes each session to a platform driver chosen by `appium:automationName`. For Android that is `UiAutomator2`, with Espresso as an alternative that unlocks extra selector strategies. For iOS and iPadOS it is `XCUITest`. With these drivers you can test native apps and mobile web in Chrome on Android or Safari on iOS. You can also test hybrid apps, switching between the native context and embedded webviews. Sessions can run on Android emulators, iOS simulators, real devices, or device clouds such as Sauce Labs, BrowserStack, TestingBot and TestMu AI. The [`@wdio/appium-service`](/docs/appium-service) starts and stops a local Appium server for you. On top of the raw Appium API, WebdriverIO adds cross-platform [mobile commands](/docs/api/mobile) such as `tap`, `swipe`, `longPress`, `scrollIntoView` and `switchContext`.
 
-The same tests can also run on the [Mobilewright engine](/docs/mobile-testing/mobilewright) (beta), which drives native apps through mobilecli instead of Appium. You switch with the `automationProtocol` option in your config. Your tests do not change. See [Appium or the Mobilewright engine](#appium-or-the-mobilewright-engine).
+The same tests can also run on the [Mobilecli engine](/docs/mobile-testing/mobilecli) (beta), which drives native apps through mobilecli instead of Appium. You switch with the `automationProtocol` option in your config. Your tests do not change. See [Appium or the Mobilecli engine](#appium-or-the-mobilecli-engine).
 
 ## Quick start
 
@@ -96,11 +96,11 @@ Other targets only change the capabilities:
 
 For iOS mobile web, use `platformName: 'iOS'`, `browserName: 'Safari'` and `'appium:automationName': 'XCUITest'`.
 
-## Appium or the Mobilewright engine
+## Appium or the Mobilecli engine
 
-Both run tests written with the same WebdriverIO API. The [`automationProtocol`](/docs/configuration#automationprotocol) option picks one, so a suite can run on either without changes to the specs, as long as it uses the commands that the Mobilewright engine [supports](/docs/mobile-testing/mobilewright/commands).
+Both run tests written with the same WebdriverIO API. The [`automationProtocol`](/docs/configuration#automationprotocol) option picks one, so a suite can run on either without changes to the specs, as long as it uses the commands that the Mobilecli engine [supports](/docs/mobile-testing/mobilecli/commands).
 
-| | Appium | Mobilewright engine (beta) |
+| | Appium | Mobilecli engine (beta) |
 |---|---|---|
 | Select it with | `services: ['appium']` and `port: 4723` | `automationProtocol: '@wdio/mobilecli-driver'` and `port: 12000` |
 | Install | `appium` and an Appium driver per platform | `npm install -g mobilecli`, then `mobilecli server start` |
@@ -111,7 +111,7 @@ Both run tests written with the same WebdriverIO API. The [`automationProtocol`]
 | Waiting | WebdriverIO waits until the element exists | Also waits until the element is visible, enabled and no longer moving |
 | Devices | Local and device clouds | Local. Device clouds are in progress |
 
-Start with Appium when you need anything beyond tapping, typing and reading, or a device cloud. Try the [Mobilewright engine](/docs/mobile-testing/mobilewright) for native apps on local devices when you want a short setup and waits that check whether an element can be used.
+Start with Appium when you need anything beyond tapping, typing and reading, or a device cloud. Try the [Mobilecli engine](/docs/mobile-testing/mobilecli) for native apps on local devices when you want a short setup and waits that check whether an element can be used.
 
 ## Choose your path
 
@@ -120,7 +120,7 @@ Start with Appium when you need anything beyond tapping, typing and reading, or 
 - [Mobile Commands](/docs/api/mobile): cross-platform gestures and helpers. Covers hybrid apps with [`getContexts`](/docs/api/mobile/getContexts) and [`switchContext`](/docs/api/mobile/switchContext), plus the webview capabilities for iOS.
 - [Mobile Selectors](/docs/selectors#mobile-selectors): accessibility id, Android UiAutomator, Espresso data/view matchers and iOS predicate strings and class chains.
 - [Appium protocol commands](/docs/api/appium): the raw Appium endpoints available on `driver`.
-- [Mobilewright engine](/docs/mobile-testing/mobilewright) (beta): run the same tests through mobilecli instead of Appium, on local emulators, simulators and devices.
+- [Mobilecli engine](/docs/mobile-testing/mobilecli) (beta): run the same tests through mobilecli instead of Appium, on local emulators, simulators and devices.
 - [Flutter apps](/docs/flutter-testing/introduction): why Flutter needs the Appium Flutter Driver, then [prepare the app](/docs/flutter-testing/preparing-flutter-application), [configure Appium](/docs/flutter-testing/base-appium-configuration), [set up WebdriverIO](/docs/flutter-testing/setting-up-webdriverio) and [write tests](/docs/flutter-testing/writing-tests).
 - [Cloud Services](/docs/cloudservices): connect to Sauce Labs, BrowserStack, TestingBot, TestMu AI, Perfecto or RobotActions to run on hosted real devices.
 - [Visual Testing](/docs/visual-testing): image comparison for native apps, hybrid apps and mobile browsers. For Percy on mobile, see [App Percy](/docs/visual-testing/integrate-with-app-percy).

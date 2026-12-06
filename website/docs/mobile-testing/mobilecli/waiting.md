@@ -1,10 +1,10 @@
 ---
 id: waiting
 title: Waiting and Timeouts
-description: "Learn what each command of the Mobilewright engine waits for before it acts, how to change the timeouts, and how to give a single command more time."
+description: "Learn what each command of the Mobilecli engine waits for before it acts, how to change the timeouts, and how to give a single command more time."
 ---
 
-With the Mobilewright engine a test needs no waits of its own. WebdriverIO first waits until the element exists, as it does with every protocol, see [Auto-waiting](/docs/autowait). The engine then waits until the element can be used: an action until the element is visible, enabled and no longer moving, a read until it is visible. This page explains these waits and their timeouts.
+With the Mobilecli engine a test needs no waits of its own. WebdriverIO first waits until the element exists, as it does with every protocol, see [Auto-waiting](/docs/autowait). The engine then waits until the element can be used: an action until the element is visible, enabled and no longer moving, a read until it is visible. This page explains these waits and their timeouts.
 
 ```ts title="wdio.conf.ts"
 export const config: WebdriverIO.Config = {
@@ -90,5 +90,5 @@ To wait for a state without acting on the element, use the wait commands of Webd
 
 ## Next steps
 
-- [Settings](/docs/mobile-testing/mobilewright/configuration#settings): the other waiting settings, such as `stabilityDelay` and `screenFreshTime`.
-- [Coming from Mobilewright](/docs/mobile-testing/mobilewright/coming-from-mobilewright#timeouts): how the timeouts of Mobilewright map to WebdriverIO.
+- [Settings](/docs/mobile-testing/mobilecli/configuration#settings): the other waiting settings, such as `stabilityDelay` and `screenFreshTime`.
+- [Coming from Mobilewright](/docs/mobile-testing/mobilecli/coming-from-mobilewright#timeouts): how the timeouts of Mobilewright map to WebdriverIO.
