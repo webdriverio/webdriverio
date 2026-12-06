@@ -1,8 +1,9 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SnapshotService } from 'expect-webdriverio'
+import { testFnWrapper } from '@wdio/utils'
 
 import { wrapSnapshotServiceForRetries } from '../src/utils.js'
 
@@ -112,15 +113,124 @@ describe('wrapSnapshotServiceForRetries (#12882)', () => {
             resolveSnapshotPath: () => snapPath
         })
         const wrappedOnce = wrapSnapshotServiceForRetries(raw)
+        const beforeTestAfterFirstWrap = wrappedOnce.beforeTest
         const wrappedTwice = wrapSnapshotServiceForRetries(wrappedOnce)
         expect(wrappedTwice).toBe(wrappedOnce)
+        expect(wrappedTwice.beforeTest).toBe(beforeTestAfterFirstWrap)
 
+        const clearTestSpy = vi.spyOn(raw.client, 'clearTest')
         await wrappedTwice.beforeTest({
             parent: 'Snapshot testing',
             title: 'should adequately assert texts',
             file: testFile,
-            _currentRetry: 0
+            _currentRetry: 1
         } as any)
+        expect(clearTestSpy).toHaveBeenCalledTimes(1)
         await wrappedTwice.after()
+    })
+
+    it('re-checks snapshot #1 on WebdriverIO repeatTest retries without rerunning beforeTest hooks', async () => {
+        const { testFile, snapPath } = await createSnapshotFixture('expected text')
+        const service = wrapSnapshotServiceForRetries(new SnapshotService({
+            updateState: 'new',
+            resolveSnapshotPath: () => snapPath
+        }))
+        const unrelatedBeforeTest = vi.fn()
+        let attempts = 0
+
+        const baseTest = {
+            parent: 'Snapshot testing',
+            title: 'should adequately assert texts',
+            file: testFile,
+            _currentRetry: 0
+        }
+
+        await expect(testFnWrapper.call(
+            {},
+            'Test',
+            {
+                specFn: async () => {
+                    attempts++
+                    service.client.assert({
+                        received: 'changed text',
+                        message: 'linkList',
+                        filepath: service.currentFilePath,
+                        name: service.currentTestName,
+                        isInline: false
+                    })
+                },
+                specFnArgs: []
+            },
+            {
+                beforeFn: [service.beforeTest.bind(service), unrelatedBeforeTest],
+                beforeFnArgs: () => [baseTest, {}]
+            },
+            {
+                afterFn: [],
+                afterFnArgs: () => [baseTest, {}]
+            },
+            '0-0',
+            1
+        )).rejects.toThrow()
+
+        expect(attempts).toBe(2)
+        expect(unrelatedBeforeTest).toHaveBeenCalledTimes(1)
+        await service.after()
+        expect(service.results).toHaveLength(1)
+        expect(service.results[0].added).toBe(0)
+        expect(service.results[0].unmatched).toBe(1)
+    })
+
+    it('clears Attempt 1 mismatch when Attempt 2 passes on WebdriverIO repeatTest retry', async () => {
+        const { testFile, snapPath } = await createSnapshotFixture('expected text')
+        const service = wrapSnapshotServiceForRetries(new SnapshotService({
+            updateState: 'new',
+            resolveSnapshotPath: () => snapPath
+        }))
+        const unrelatedBeforeTest = vi.fn()
+        let attempts = 0
+
+        const baseTest = {
+            parent: 'Snapshot testing',
+            title: 'should adequately assert texts',
+            file: testFile,
+            _currentRetry: 0
+        }
+
+        await testFnWrapper.call(
+            {},
+            'Test',
+            {
+                specFn: async () => {
+                    attempts++
+                    service.client.assert({
+                        received: attempts === 1 ? 'transient text' : 'expected text',
+                        message: 'linkList',
+                        filepath: service.currentFilePath,
+                        name: service.currentTestName,
+                        isInline: false
+                    })
+                },
+                specFnArgs: []
+            },
+            {
+                beforeFn: [service.beforeTest.bind(service), unrelatedBeforeTest],
+                beforeFnArgs: () => [baseTest, {}]
+            },
+            {
+                afterFn: [],
+                afterFnArgs: () => [baseTest, {}]
+            },
+            '0-0',
+            1
+        )
+
+        expect(attempts).toBe(2)
+        expect(unrelatedBeforeTest).toHaveBeenCalledTimes(1)
+        await service.after()
+        expect(service.results).toHaveLength(1)
+        expect(service.results[0].added).toBe(0)
+        expect(service.results[0].unmatched).toBe(0)
+        expect(service.results[0].matched).toBe(1)
     })
 })

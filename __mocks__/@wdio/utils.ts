@@ -117,6 +117,7 @@ export const runFnInFiberContext = vi.fn().mockImplementation((fn) => {
 export const setWdioSyncSupport = (value: boolean) => { hasWdioSyncSupport = value }
 export let hasWdioSyncSupport = false
 export const testFnWrapper = vi.fn()
+export const registerBeforeTestRetry = vi.fn(() => vi.fn())
 export const isBidi = isBidiOrig
 export const sessionEnvironmentDetector = vi.fn().mockImplementation(
     // @ts-ignore
