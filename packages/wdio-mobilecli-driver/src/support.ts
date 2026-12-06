@@ -34,6 +34,20 @@ export const SUPPORTED_PROTOCOL_COMMANDS: readonly string[] = [
 ]
 
 /**
+ * What a protocol command of `SUPPORTED_PROTOCOL_COMMANDS` does not do, for
+ * its line on the page of its protocol (Markdown). A test uses these
+ * commands through WebdriverIO commands, so they are not in the table of
+ * supported commands. A command in `SUPPORTED_COMMANDS` has its note there.
+ */
+export const PROTOCOL_COMMAND_NOTES: Readonly<Record<string, string>> = {
+    findElement: 'Only the strategies `accessibility id`, `id` and `class name`, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
+    findElements: 'Only the strategies `accessibility id`, `id` and `class name`, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
+    getElementProperty: 'Only the property `value`, other properties fail.',
+    getTimeouts: 'Returns only `implicit`.',
+    setTimeouts: 'Only `implicit` has an effect, see [Timeouts](/docs/mobile-testing/mobilecli/waiting#timeouts). `pageLoad` and `script` are ignored.'
+}
+
+/**
  * Where a command is documented: a WebdriverIO command scope
  * (`/docs/api/<scope>/<command>`) or a protocol page
  * (`/docs/api/<protocol>#<command>`).

@@ -15,7 +15,8 @@ const __dirname = path.dirname(url.fileURLToPath(import.meta.url))
 const eta = new Eta({ views: path.join(__dirname, '..', 'src', 'templates'), autoEscape: false })
 
 const SUPPORT: MobilecliSupport = {
-    SUPPORTED_PROTOCOL_COMMANDS: ['elementClick', 'hideKeyboard', 'getPageSource'],
+    SUPPORTED_PROTOCOL_COMMANDS: ['elementClick', 'hideKeyboard', 'getPageSource', 'getElementProperty'],
+    PROTOCOL_COMMAND_NOTES: { getElementProperty: 'Only the property `value`.' },
     SUPPORTED_COMMANDS: [
         { scope: 'browser', command: '$', usage: '$(selector)', note: 'Accessibility id.' },
         { scope: 'element', command: 'click', note: 'A tap | no options.' },
@@ -29,6 +30,11 @@ describe('getProtocolCommandSupport', () => {
     it('marks a WebDriver or Appium command that the driver implements as supported, with its note', () => {
         expect(getProtocolCommandSupport(SUPPORT, 'webdriver', 'elementClick')).toEqual({ supported: true, note: undefined })
         expect(getProtocolCommandSupport(SUPPORT, 'appium', 'hideKeyboard')).toEqual({ supported: true, note: 'Takes no strategy.' })
+    })
+
+    it('adds the protocol note of a command that is not in the table of supported commands', () => {
+        expect(getProtocolCommandSupport(SUPPORT, 'webdriver', 'getElementProperty'))
+            .toEqual({ supported: true, note: 'Only the property `value`.' })
     })
 
     it('marks an Appium command that the driver does not implement as not supported yet', () => {

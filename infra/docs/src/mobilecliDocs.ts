@@ -9,6 +9,7 @@ import { toFileUrl } from '@wdio/repo-utils'
  */
 export interface MobilecliSupport {
     SUPPORTED_PROTOCOL_COMMANDS: readonly string[]
+    PROTOCOL_COMMAND_NOTES?: Readonly<Record<string, string>>
     SUPPORTED_COMMANDS: readonly {
         scope: string
         command: string
@@ -73,7 +74,10 @@ export function getProtocolCommandSupport (
         return undefined
     }
     if (support.SUPPORTED_PROTOCOL_COMMANDS.includes(command)) {
-        return { supported: true, note: findNote(support, protocol, command) }
+        return {
+            supported: true,
+            note: findNote(support, protocol, command) ?? support.PROTOCOL_COMMAND_NOTES?.[command]
+        }
     }
     if (protocol === MOBILE_PROTOCOL) {
         return { supported: false }
