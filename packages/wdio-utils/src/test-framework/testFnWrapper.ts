@@ -17,6 +17,20 @@ const STACKTRACE_FILTER = [
     '(node:internal/process/task'
 ]
 
+const beforeTestRetryHooks = new Set<() => void>()
+
+/**
+ * Register a callback invoked before each WebdriverIO-managed test retry
+ * (`executeAsync` retry when `repeatTest > 0`), without rerunning user or
+ * service `beforeTest` hooks.
+ */
+export function registerBeforeTestRetry (fn: () => void): () => void {
+    beforeTestRetryHooks.add(fn)
+    return () => {
+        beforeTestRetryHooks.delete(fn)
+    }
+}
+
 /**
  * wraps test framework spec/hook function with WebdriverIO before/after hooks
  *
@@ -135,9 +149,20 @@ export const testFrameworkFnWrapper = async function (
     let skip = false
     let autoSkipError: unknown
 
+    const runSpecFn = type === 'Test' && repeatTest > 0 && beforeTestRetryHooks.size > 0
+        ? function (this: unknown, ...args: unknown[]) {
+            if (retries.attempts > 0) {
+                for (const hook of beforeTestRetryHooks) {
+                    hook()
+                }
+            }
+            return specFn.apply(this, args)
+        }
+        : specFn
+
     const testStart = Date.now()
     try {
-        result = await executeAsync.call(this, specFn, retries, specFnArgs, timeout, timeoutTitle)
+        result = await executeAsync.call(this, runSpecFn, retries, specFnArgs, timeout, timeoutTitle)
         const frameworkResult = readFrameworkResult?.()
         if (frameworkResult) {
             if (frameworkResult.result !== undefined) {

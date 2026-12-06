@@ -3,9 +3,9 @@ import logger from '@wdio/logger'
 import { remote, multiRemote, attach, type AttachOptions } from 'webdriverio'
 import { DEFAULTS } from 'webdriver'
 import { DEFAULT_CONFIGS } from '@wdio/config'
-import type { AsymmetricMatchers, InverseAsymmetricMatchers } from 'expect-webdriverio'
+import type { AsymmetricMatchers, InverseAsymmetricMatchers, SnapshotService } from 'expect-webdriverio'
 import type { Options, Capabilities } from '@wdio/types'
-import { enableFileLogging } from '@wdio/utils'
+import { enableFileLogging, registerBeforeTestRetry } from '@wdio/utils'
 
 const log = logger('@wdio/runner')
 
@@ -224,4 +224,50 @@ export function transformExpectArgs(arg: unknown): unknown {
     }
 
     return matcher(transformedSample)
+}
+
+const wrappedSnapshotServices = new WeakSet<object>()
+let unregisterSnapshotRetryReset: (() => void) | undefined
+
+function resetSnapshotForCurrentTest (snapshotService: SnapshotService): void {
+    if (
+        snapshotService.currentFilePath &&
+        snapshotService.currentTestName &&
+        typeof snapshotService.client?.clearTest === 'function'
+    ) {
+        snapshotService.client.clearTest(snapshotService.currentFilePath, snapshotService.currentTestName)
+    }
+}
+
+/**
+ * Reset snapshot counters and failure stats for the current test before a retry
+ * attempt runs so `toMatchSnapshot` re-checks the original snapshot index
+ * instead of treating the retry as a new snapshot (#12882).
+ *
+ * Covers both framework-level retries (e.g. Mocha `this.retries(n)`, which
+ * re-invokes `beforeTest` with `_currentRetry > 0`) and WebdriverIO-managed
+ * retries (`it(title, fn, repeatTest)`, which retries only the test body in
+ * `executeAsync` without re-invoking `beforeTest`).
+ */
+export function wrapSnapshotServiceForRetries (snapshotService: SnapshotService): SnapshotService {
+    if (
+        !snapshotService ||
+        typeof snapshotService.beforeTest !== 'function' ||
+        wrappedSnapshotServices.has(snapshotService)
+    ) {
+        return snapshotService
+    }
+
+    const originalBeforeTest = snapshotService.beforeTest.bind(snapshotService)
+    snapshotService.beforeTest = async (test) => {
+        await originalBeforeTest(test)
+        const retryAttempt = (test as { _currentRetry?: number } | undefined)?._currentRetry ?? 0
+        if (retryAttempt > 0) {
+            resetSnapshotForCurrentTest(snapshotService)
+        }
+    }
+    unregisterSnapshotRetryReset?.()
+    unregisterSnapshotRetryReset = registerBeforeTestRetry(() => resetSnapshotForCurrentTest(snapshotService))
+    wrappedSnapshotServices.add(snapshotService)
+    return snapshotService
 }
