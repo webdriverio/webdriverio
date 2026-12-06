@@ -86,6 +86,14 @@ describe('renderMobilecliCommandsTable', () => {
         expect(table).toContain('| [`browser.hideKeyboard()`](/docs/api/appium#hidekeyboard) | Takes no strategy. |')
         expect(table).toContain('| [`browser.getPageSource()`](/docs/api/webdriver#getpagesource) |  |')
     })
+
+    it('escapes a pipe in a note once, also when the note escapes it already', () => {
+        const escaped = renderMobilecliCommandsTable({
+            SUPPORTED_PROTOCOL_COMMANDS: [],
+            SUPPORTED_COMMANDS: [{ scope: 'element', command: 'setValue', note: '`string \\| number`, not `a | b`.' }]
+        })
+        expect(escaped).toContain('| `string \\| number`, not `a \\| b`. |')
+    })
 })
 
 describe('Support section of the API page template', () => {

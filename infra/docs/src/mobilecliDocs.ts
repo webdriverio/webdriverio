@@ -110,9 +110,11 @@ export function getWdioCommandSupport (
 }
 
 /**
- * a GFM table cell: pipes are escaped, line breaks are not allowed
+ * A GFM table cell: a pipe is escaped, unless the note escaped it already,
+ * and line breaks are not allowed. Other backslashes stay as they are: the
+ * notes are Markdown, and a doubled backslash would show in a code span.
  */
-const cell = (value = '') => value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim()
+const cell = (value = '') => value.replace(/\\?\|/g, '\\|').replace(/\r?\n/g, ' ').trim()
 
 /**
  * The table of supported commands, as the "Supported Commands" page shows
