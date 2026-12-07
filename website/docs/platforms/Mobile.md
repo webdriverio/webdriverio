@@ -102,8 +102,8 @@ Both run tests written with the same WebdriverIO API. The [`automationProtocol`]
 
 | | Appium | Mobilecli engine (beta) |
 |---|---|---|
-| Select it with | `services: ['appium']` and `port: 4723` | `automationProtocol: '@wdio/mobilecli-driver'` and `port: 12000` |
-| Install | `appium` and an Appium driver per platform | `npm install -g mobilecli`, then `mobilecli server start` |
+| Select it with | `services: ['appium']` and `port: 4723` | `automationProtocol: '@wdio/mobilecli-driver'` and `services: ['mobilecli']` |
+| Install | `appium` and an Appium driver per platform | `mobilecli`, `@wdio/mobilecli-driver` and `@wdio/mobilecli-service` |
 | Capability prefix | `appium:` | `mobilecli:` |
 | Apps | Native, hybrid and mobile web | Native |
 | Selectors | All [mobile selectors](/docs/selectors#mobile-selectors), XPath | Accessibility id, id and class name. More are added during the beta |

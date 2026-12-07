@@ -53,20 +53,20 @@ Use [Appium](/docs/appium) when you need a device cloud, gestures, XPath, screen
 
 ### Prerequisites
 
-Mobilecli is a separate tool with its own license ([FSL-1.1-ALv2](https://github.com/mobile-next/mobilecli/blob/main/LICENSE)). WebdriverIO does not install it or depend on it. Install it, check that it sees your device, and start its server:
+Mobilecli is a separate tool with its own license ([FSL-1.1-ALv2](https://github.com/mobile-next/mobilecli/blob/main/LICENSE)). WebdriverIO does not depend on it: you install it in your project with the packages below. For Android you need the Android SDK with `adb`, for iOS simulators Xcode on macOS.
 
-```sh
-npm install -g mobilecli
-mobilecli devices        # lists the devices that mobilecli sees
-mobilecli server start   # listens on http://localhost:12000
-```
-
-The emulator, simulator or device must be running: the engine does not boot it. A real iOS device also needs the mobilecli agent, which you install once with `mobilecli agent install --device <id>`.
+The [mobilecli service](/docs/mobilecli-service) starts the mobilecli server for each test run, starts your emulator or simulator when it is not running, and installs the mobilecli agent on iOS devices. A real iOS device needs a provisioning profile for that agent, see [`provisioningProfile`](/docs/mobilecli-service#provisioningprofile).
 
 ### Install
 
 ```sh
-npm install --save-dev @wdio/cli @wdio/local-runner @wdio/mocha-framework @wdio/spec-reporter @wdio/mobilecli-driver tsx
+npm install --save-dev @wdio/cli @wdio/local-runner @wdio/mocha-framework @wdio/spec-reporter @wdio/mobilecli-driver @wdio/mobilecli-service mobilecli tsx
+```
+
+To see the devices that mobilecli knows, and their ids:
+
+```sh
+npx mobilecli devices --include-offline
 ```
 
 ```json title="tsconfig.json"
@@ -79,7 +79,7 @@ npm install --save-dev @wdio/cli @wdio/local-runner @wdio/mocha-framework @wdio/
 
 ### Configure
 
-This example uses the [WebdriverIO demo app](https://github.com/webdriverio/native-demo-app). Download [android.wdio.native.app.v2.2.0.apk](https://github.com/webdriverio/native-demo-app/releases/download/v2.2.0/android.wdio.native.app.v2.2.0.apk) into an `apps` folder in your project, and start an Android emulator.
+This example uses the [WebdriverIO demo app](https://github.com/webdriverio/native-demo-app). Download [android.wdio.native.app.v2.2.0.apk](https://github.com/webdriverio/native-demo-app/releases/download/v2.2.0/android.wdio.native.app.v2.2.0.apk) into an `apps` folder in your project. Set `'mobilecli:udid'` to the id of your Android emulator from `mobilecli devices --include-offline`: for an emulator that is not running, that is the name of its AVD.
 
 ```ts title="wdio.conf.ts"
 import path from 'node:path'
@@ -87,14 +87,14 @@ import path from 'node:path'
 export const config: WebdriverIO.Config = {
     runner: 'local',
     automationProtocol: '@wdio/mobilecli-driver',
-    // where `mobilecli server start` runs
-    hostname: 'localhost',
-    port: 12000,
+    // starts the mobilecli server and the emulator for the run
+    services: ['mobilecli'],
     specs: ['./test/specs/**/*.ts'],
     // one device, so one test file at a time
     maxInstances: 1,
     capabilities: [{
         platformName: 'Android',
+        'mobilecli:udid': 'Pixel_8_API_35',
         'mobilecli:app': path.resolve(import.meta.dirname, 'apps', 'android.wdio.native.app.v2.2.0.apk')
     }],
     framework: 'mocha',
@@ -106,7 +106,7 @@ export const config: WebdriverIO.Config = {
 }
 ```
 
-The session installs the app, starts it and waits until it is in the foreground. With more than one device online, add `'mobilecli:udid'` with an id from `mobilecli devices`. All capabilities and settings are on the [Configuration](/docs/mobile-testing/mobilecli/configuration) page.
+The service starts the emulator if it is not running, and shuts it down after the run. The session installs the app, starts it and waits until it is in the foreground. All capabilities and settings are on the [Configuration](/docs/mobile-testing/mobilecli/configuration) page, the options of the service on the [mobilecli service](/docs/mobilecli-service) page.
 
 ### Write a test
 
@@ -138,7 +138,7 @@ npx wdio run ./wdio.conf.ts
 
 ## Run the same tests with Appium
 
-Keep the specs and add a second config file for Appium. Only the protocol, the port and the capabilities change:
+Keep the specs and add a second config file for Appium. Only the protocol, the service and the capabilities change:
 
 ```ts title="wdio.appium.conf.ts"
 import path from 'node:path'
@@ -173,8 +173,9 @@ The Appium config needs `appium`, `@wdio/appium-service` and the UiAutomator2 dr
 
 ## Troubleshooting
 
-- `Could not reach the mobilecli server at http://localhost:12000/rpc.`: the server is not running, or runs somewhere else. Start it with `mobilecli server start`, and check `hostname` and `port` in your config.
-- `multiple devices found` with `In WebdriverIO, set the capability "mobilecli:udid" to one of them.`: more than one device is online. Add `'mobilecli:udid'` with an id from `mobilecli devices`.
+- `Could not reach the mobilecli server at http://localhost:12000/rpc.`: the server is not running, or runs somewhere else. Add `services: ['mobilecli']` to your config, or start the server yourself with `mobilecli server start` and check `hostname` and `port` in your config. If mobilecli is not installed, the message says how to install it.
+- `The mobilecli service found 1 capability for mobilecli, but "automationProtocol" is not "@wdio/mobilecli-driver".`: add `automationProtocol: '@wdio/mobilecli-driver'` to your config. See [automationProtocol](/docs/mobilecli-service#automationprotocol).
+- `multiple devices found` with `In WebdriverIO, set the capability "mobilecli:udid" to one of them.`: more than one device is online. Add `'mobilecli:udid'` with an id from `mobilecli devices --include-offline`.
 - `The capability "platformName" is "iOS", but the device emulator-5554 is an Android device.`: the device that mobilecli picked is of the other platform. Set `'mobilecli:udid'` to a device of the platform you want.
 - `The selector "//android.widget.Button" uses the strategy "xpath", which @wdio/mobilecli-driver does not support.`: use an accessibility id (`~`), an id (`id=`) or a class name. See [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).
 - `The command "takeScreenshot" is not supported by @wdio/mobilecli-driver`: the command is not built yet. See [Supported commands](/docs/mobile-testing/mobilecli/commands), or run this test with Appium.

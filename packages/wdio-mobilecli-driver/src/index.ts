@@ -8,8 +8,9 @@ import type { Automation, Capabilities } from '@wdio/types'
 import { installAndLaunchApp } from './apps.js'
 import { addElementCommands, getProtocolCommands } from './commands/index.js'
 import { ElementRegistry } from './elements.js'
-import { DEFAULT_REQUEST_TIMEOUT, PACKAGE_NAME, PLATFORM_NAMES } from './constants.js'
-import { RpcClient, RpcError, getServerUrl } from './rpc.js'
+import { MobilecliNotFoundError, findMobilecli } from './binary.js'
+import { DEFAULT_HOSTNAME, DEFAULT_REQUEST_TIMEOUT, LOCAL_HOSTNAMES, PACKAGE_NAME, PLATFORM_NAMES } from './constants.js'
+import { RpcClient, RpcError, ServerUnreachableError, getServerUrl } from './rpc.js'
 import { getSettings, getWaitOptions } from './settings.js'
 import type { DeviceInfo, DeviceInfoResult, Options, ResolvedDevice, Session } from './types.js'
 
@@ -47,6 +48,7 @@ export default class MobilecliDriver {
 
         log.info(`Initiate new session using mobilecli at ${rpc.url}`)
         const { requested, device } = await findDevice(rpc, getCapabilityCandidates(requestedCapabilities))
+            .catch((err: Error) => addInstallHint(err, options))
         const settings = getSettings(requested)
         const capabilities: WebdriverIO.Capabilities = {
             ...requested,
@@ -97,6 +99,34 @@ export default class MobilecliDriver {
  * the type check that the class has the functions WebdriverIO calls
  */
 MobilecliDriver satisfies Automation.Driver<Options>
+
+/**
+ * used by `@wdio/mobilecli-service`, which starts the server of mobilecli
+ * for a test run
+ */
+export { findMobilecli, MobilecliNotFoundError } from './binary.js'
+export type { FindMobilecliOptions, MobilecliBinary } from './binary.js'
+export { RpcClient } from './rpc.js'
+export type { ResolvedDevice } from './types.js'
+
+/**
+ * A server on this machine that can not be reached may be missing because
+ * mobilecli is not installed: then the error says how to install it. For a
+ * server on another machine the driver can not know.
+ */
+async function addInstallHint (err: Error, options: Options): Promise<never> {
+    if (!(err instanceof ServerUnreachableError) || !LOCAL_HOSTNAMES.includes(options.hostname || DEFAULT_HOSTNAME)) {
+        throw err
+    }
+    try {
+        await findMobilecli()
+    } catch (notFound) {
+        if (notFound instanceof MobilecliNotFoundError) {
+            throw new ServerUnreachableError(`${err.message} ${notFound.message}`, { cause: err.cause })
+        }
+    }
+    throw err
+}
 
 /**
  * a device that does not fit the capabilities, so the next candidate is tried

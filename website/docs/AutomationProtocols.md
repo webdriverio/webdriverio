@@ -49,8 +49,8 @@ The [Mobilecli engine](/docs/mobile-testing/mobilecli) runs your tests on Androi
 export const config: WebdriverIO.Config = {
     // ...
     automationProtocol: '@wdio/mobilecli-driver',
-    hostname: 'localhost',
-    port: 12000,
+    // starts the mobilecli server for the run
+    services: ['mobilecli'],
     capabilities: [{
         platformName: 'Android'
     }]

@@ -11,7 +11,8 @@ Sources read: mobilecli at HEAD `1103a33` (CHANGELOG 1.0.23), WebdriverIO `main`
 Decisions:
 - Shape: a driver package `@wdio/mobilecli-driver` in `packages/wdio-mobilecli-driver`, loaded through `automationProtocol`.
 - Selectors v1: portable set (`~accessibility id`, `id=`, class name, XPath). Appium-engine selectors throw "not supported".
-- Binary: the user installs mobilecli. The driver detects it (config path, local package, global on PATH) and, if missing, fails with a clear install hint (warning or a small check command). No dependency on mobilecli in WDIO.
+- Binary: the user installs mobilecli. The driver owns finding it (`findMobilecli` in `src/binary.ts`: the `command` option, the `mobilecli` package of the project, `mobilecli` on the PATH) and the install hint. No dependency on mobilecli in WDIO. Decided on 2026-12-06: the check lives in the driver, not in the service.
+- Server: `@wdio/mobilecli-service` (`packages/wdio-mobilecli-service`, PR 8) starts and stops `mobilecli server start` for a test run, like `@wdio/appium-service` does for Appium. It checks that `@wdio/mobilecli-driver` is installed and that `automationProtocol` is set to it (it asks in a terminal and sets it for the run, and fails in CI), takes the binary from `findMobilecli` of the driver, gives the run its own daemon folder (`MOBILECLI_HOME`), boots the emulators and simulators of `mobilecli:udid`, installs the iOS agent, and undoes all of it at the end, also after Ctrl+C. No minimum mobilecli version yet.
 - Start small. First slice: connect to an already running device, find an element, click/tap, set a value, get text, get the source (the original mobilecli dump, no XML yet), assert on text, disconnect. Plus a README, and how to develop and test it.
 
 Section 0 is what gets built now. Sections 1 to 6 are the investigation and stay as the reference.
@@ -33,7 +34,7 @@ Section 0 is what gets built now. Sections 1 to 6 are the investigation and stay
 
 Selectors in this slice: `~accessibility id`, `id=`, class name. XPath waits for the XML page source (next slice), since it needs XML to run on. Any other strategy throws an `invalid selector` error that lists what is supported.
 
-Out of this slice on purpose: starting the mobilecli server or detecting the binary (if the server is not reachable, the error says to install mobilecli and run `mobilecli server start`), app launch and stop during a test, uninstall, gestures, screenshots, `reloadSession`, multi-remote attach, webviews.
+Out of this slice on purpose: starting the mobilecli server (that is `@wdio/mobilecli-service`, PR 8; if the server is not reachable, the error says to add the service or run `mobilecli server start`), app launch and stop during a test, uninstall, gestures, screenshots, `reloadSession`, multi-remote attach, webviews.
 
 ### Protocol commands the driver implements
 Read from the WDIO command sources (`packages/webdriverio/src/commands/element/*.ts`, `utils/index.ts:1211-1290`, `session/context.ts:590-637`):
@@ -140,6 +141,8 @@ Decision: the core is not changed for this. A fallback like the one of services 
 | 4 | `mobilecli/04-find-and-source` | `tree`, element registry, `findElement`, `findElements`, `getPageSource`. Also `mobilecli:app` (install and start at session start), a second call when the server closes the connection, and from PR 5 on request: `click` / `tap` (one command, `device.io.tap`), `setValue` / `addValue` / `clearValue`, `getText`, `getValue`, auto-waiting as in Mobilewright, the wait commands, `hideKeyboard`, `isKeyboardShown`. Commands in `src/commands/browser` and `src/commands/element`. The Android fixture tree is written from the mobilecli source, not recorded from a device | unit tests on iOS and Android fixture trees, the login spec on a simulator and an emulator |
 | 5 | `mobilecli/05-interactions` | Done in PR 4 on request | |
 | 6 | `mobilecli/06-docs-example` | `README.md`, `AGENTS.md` (develop and test), the testrunner example | example runs end to end with `wdio run` |
+| 7 | `mobilecli/07-api-support` | The Mobilecli engine name and its support on the API pages | docs generation |
+| 8 | `mobilecli/08-service` | `@wdio/mobilecli-service` (launcher only), `findMobilecli` in the driver and its export with the `RpcClient` for the service, the install hint when a local server can not be reached, docs of the service and the guide pages | unit tests of both packages, `wdio run` with `services: ['mobilecli']` on an Android emulator that the service boots, the question for `automationProtocol` in a terminal, the error in CI, Ctrl+C cleanup |
 
 Later slices (section 6) continue the same way: one small PR at a time into the integration branch.
 
@@ -177,7 +180,7 @@ webdriverio  getProtocolDriver -> Driver.newSession(options, modifier, userProto
         |
 @wdio/mobilecli-driver
   session      synthetic sessionId, device resolve, app install/launch, teardown
-  binary       detect mobilecli, start `server start` if local and not reachable
+  binary       find mobilecli (`findMobilecli`), used by the install hint and by @wdio/mobilecli-service
   rpc          JSON-RPC client over HTTP POST /rpc (global fetch, no extra dependency)
   tree         dump.ui -> node model, element registry, XML page source
   locators     accessibility id / id / class name / xpath, matched client-side
@@ -194,7 +197,8 @@ Design choices inside the driver:
 - **Element ids**: the driver keeps a registry `elementId -> { using, value, index, parentId, last node }`. Each element command re-dumps the tree and re-resolves. Gone means a `stale element reference` error (WDIO's middleware re-finds on that name). Not found returns the `{ error: 'no such element' }` shape WDIO expects.
 - **Page source**: generate XML from the JSON tree (tag = `type`, attributes = the element fields plus `x`/`y`/`width`/`height`). XPath runs on this XML. `@xmldom/xmldom` and `xpath` are already used in `packages/wdio-appium-service/package.json`, so the same libraries can be used.
 - **Capabilities**: standard ones first. `platformName` (W3C) for the platform, and the server address from the WebdriverIO connection options `hostname`, `port`, `protocol` and `path`. Everything specific to the device or the app uses the `mobilecli:` prefix with the same names as the Appium capabilities: `mobilecli:udid` (first slice), later `mobilecli:deviceName`, `mobilecli:platformVersion`, `mobilecli:app`, `mobilecli:bundleId`, `mobilecli:appPackage`, `mobilecli:appActivity`, `mobilecli:noReset`. The `appium:` prefix is not used, since it is Appium's namespace. Reporters read `appium:deviceName`, `appium:platformVersion` and `appium:udid` by name, so `@wdio/reporter` needs a small change to also read the `mobilecli:` ones.
-- **Binary**: lookup order `binaryPath` option, local `mobilecli` npm package, `mobilecli` on PATH. Missing: throw an error with the install command. `server.info` gives the version, compared against a tested range with a warning. A small check command can come later.
+- **Binary**: `findMobilecli` in `src/binary.ts`, lookup order: the `command` option, the `mobilecli` package of the project (and from it the native binary of the platform package, `@mobilenext/mobilecli-<os>-<arch>`), `mobilecli` on PATH (an npm link there is mapped back to the native binary; PATHEXT and `.cmd` on Windows). Missing: `MobilecliNotFoundError` with the install command of the package manager of the project. When a local server can not be reached, the driver adds that message to the error. No version check yet: `server.info` gives the version, a check against a tested range can come later.
+- **Server**: `@wdio/mobilecli-service` starts `mobilecli server start --listen 127.0.0.1:<free port>` with its own `MOBILECLI_HOME`, waits for `GET /`, and stops it with `server.shutdown`, then `mobilecli daemon stop`.
 - **Escape hatch**: `browser.execute('mobilecli: device.fold.set', { state: 'open' })` forwards any RPC method, same idea as Appium's `mobile:`.
 
 ## 3. Command map: WDIO to mobilecli
@@ -319,7 +323,7 @@ To verify in a spike before building (these are unknowns, not assumptions):
 ## 6. Phases (for later, after the investigation is accepted)
 
 0. First slice (section 0, built now).
-1. Rest of the native MVP: XML page source and XPath, binary detection with the install hint and server auto-start, app install/launch/terminate, screenshots, orientation, gestures, `reloadSession`, attach.
+1. Rest of the native MVP: XML page source and XPath, app install/launch/terminate, screenshots, orientation, gestures, `reloadSession`, attach.
 2. Mobile commands: full `mobile:` dispatcher, `mobilecli:` passthrough, clipboard, keyboard, files, location, recording, key codes.
 3. Webviews: contexts from `device.webview.list`, JS execute, navigation, DOM finding.
 4. Testrunner polish: device allocation across workers, optional launcher service, `create-wdio` wizard entry, docs site.

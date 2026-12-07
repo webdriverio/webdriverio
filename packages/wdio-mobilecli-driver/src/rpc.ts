@@ -2,7 +2,7 @@ import logger, { SENSITIVE_DATA_REPLACER } from '@wdio/logger'
 
 import {
     CLOSED_CONNECTION_RETRIES, DEFAULT_HOSTNAME, DEFAULT_PORT, DEFAULT_PROTOCOL, DEFAULT_REQUEST_TIMEOUT,
-    INSTALL_HINT, RPC_ENDPOINT
+    RPC_ENDPOINT, SERVER_HINT
 } from './constants.js'
 import type { Options } from './types.js'
 
@@ -116,7 +116,7 @@ export class RpcClient {
                     { cause: err }
                 )
             }
-            throw new Error(`Could not reach the mobilecli server at ${this.url}. ${INSTALL_HINT}`, { cause: err })
+            throw new ServerUnreachableError(`Could not reach the mobilecli server at ${this.url}. ${SERVER_HINT}`, { cause: err })
         }
 
         /**
@@ -169,6 +169,12 @@ export class RpcClient {
  * agent on the device first.
  */
 export class ConnectionClosedError extends Error {}
+
+/**
+ * Nothing answers at the address of the server: it does not run, or runs
+ * somewhere else.
+ */
+export class ServerUnreachableError extends Error {}
 
 function isClosedConnection (err: unknown) {
     const code = (err as { cause?: { code?: string } })?.cause?.code

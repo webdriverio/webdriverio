@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 
 import logger from '@wdio/logger'
 
-import { ConnectionClosedError, RpcClient, RpcError, getServerUrl } from '../src/rpc.js'
+import { ConnectionClosedError, RpcClient, RpcError, ServerUnreachableError, getServerUrl } from '../src/rpc.js'
 import { mockServer, ServerError } from './__fixtures__/server.js'
 
 vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdio/logger')))
@@ -114,9 +114,11 @@ describe('RpcClient', () => {
         vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
 
         const error = await new RpcClient(URL).call('server.info').catch((err) => err)
+        expect(error).toBeInstanceOf(ServerUnreachableError)
         expect(error.message).toBe(
             'Could not reach the mobilecli server at http://localhost:12000/rpc. ' +
-            'Install mobilecli ("npm install -g mobilecli") and start the server with "mobilecli server start".'
+            'Add "mobilecli" to the services in your config to start the server for the test run, ' +
+            'or start it yourself with "mobilecli server start".'
         )
         expect(error.cause).toEqual(new TypeError('fetch failed'))
     })
