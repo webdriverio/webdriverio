@@ -21,6 +21,24 @@ Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devto
 3. Click it. DevTools captures a snapshot of the failing run, then re-launches just that test.
 4. The **Compare** tab opens with the two runs aligned by command. The point of divergence and the assertion error (**Expected vs Received**) are called out.
 
+## Rerun live or with recorded network
+
+Once a failed run is preserved, the **Compare** tab can rerun the test against that same baseline, as often as you like, in two ways:
+
+- **Rerun live** reruns the test against the real server.
+- **Replay network** reruns it with every `fetch` / `XMLHttpRequest` call answered from the baseline's recording instead of the server. A call is matched by method and URL, and by how many times the test had made it, so the third call to an endpoint gets the third recorded response. Counting starts when the test starts, so requests made by session setup and `before` hooks are left alone. In Firefox page loads and form submits are replayed too.
+
+Compare labels the latest run "live network" or "network replayed". Run both and read them together:
+
+| Rerun live | Replay network | What it tells you |
+|---|---|---|
+| passes | fails | The data the server sent that time caused the failure, and replay reproduces it on demand |
+| fails | passes | Not the data: look at timing, ordering or the app |
+| passes | passes | A timing race the recorded data does not reproduce |
+| fails | fails | Not flaky: the test or the app is broken |
+
+Replay needs WebDriver BiDi, which Chrome, Edge and Firefox provide. In Chrome and Edge page loads, scripts and images always reach the server: ChromeDriver cannot answer a page load held while a click or another WebDriver command waits for it. If the baseline recorded nothing this browser can be served (a server-rendered page in Chrome, or a Safari or Appium session), the rerun does not start and a notice in the dashboard says why. A rerun browser without BiDi logs a warning and lets its requests reach the server.
+
 ## Key Features
 
 - **One-click snapshot + rerun** - Preserve the failing run and re-execute it in a single action, no code changes or full-suite restart.
@@ -29,7 +47,9 @@ Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devto
 - **Assertion diff** - Shows the assertion that broke with Expected vs Received side-by-side.
 - **Pop-out window** - Open the comparison in a separate, themed window for a roomier view.
 - **Flaky-test triage** - See which command differed between a pass and a fail without re-reading logs.
+- **Rerun live or with recorded network** - Rerun against the same baseline with live or recorded API responses, to tell a data cause from a timing or code one.
 
 ## Limitations
 
+- **Replay** serves only calls the page made with `fetch` or `XMLHttpRequest` (and, in Firefox, page loads whose HTML was recorded). A redirect is not replayed itself; the request it leads to is.
 - **Cucumber**: per-step rerun is disabled because Cucumber's `--name` filter targets scenarios, not individual Gherkin steps. Scenario-level Preserve & Rerun still works.
