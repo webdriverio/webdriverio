@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import getPort from 'get-port'
 import logger from '@wdio/logger'
+import { SevereServiceError } from 'webdriverio'
 import { findMobilecli, MobilecliNotFoundError } from '@wdio/mobilecli-driver'
 import type { Capabilities, Options } from '@wdio/types'
 
@@ -69,7 +70,7 @@ const DRIVER = '@wdio/mobilecli-driver'
 const HOME = '/tmp/wdio-mobilecli-abc123'
 const binary = { path: '/project/node_modules/.bin/mobilecli-darwin-arm64', source: 'project' as const, shell: false }
 
-let server: EventEmitter
+let server: EventEmitter & { exitCode: number | null, signalCode: NodeJS.Signals | null, kill: ReturnType<typeof vi.fn> }
 let exitListeners: number
 
 const config = (overrides: Partial<Options.Testrunner> = {}) => ({
@@ -88,7 +89,7 @@ async function prepare (options: ConstructorParameters<typeof MobilecliLauncher>
 beforeEach(() => {
     vi.clearAllMocks()
     exitListeners = process.listenerCount('exit')
-    server = new EventEmitter()
+    server = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null, kill: vi.fn() })
     vi.mocked(getPort).mockResolvedValue(12000)
     vi.mocked(resolveDriver).mockResolvedValue({ entry: '/project/node_modules/@wdio/mobilecli-driver/build/index.js', specifier: DRIVER })
     vi.mocked(findMobilecli).mockResolvedValue(binary)
@@ -172,6 +173,16 @@ describe('onPrepare', () => {
         expect(caps[0]).toEqual(expect.objectContaining({ hostname: '127.0.0.1' }))
     })
 
+    it('stops the run for any error, not only for its own', async () => {
+        vi.mocked(startServer).mockRejectedValueOnce(Object.assign(new Error('EISDIR: illegal operation on a directory, open \'/logs\''), { code: 'EISDIR' }))
+
+        const error = await prepare({}, [{ 'mobilecli:udid': 'emulator-5554' }]).catch((err: Error) => err)
+
+        // WebdriverIO only stops the run for a SevereServiceError of a service
+        expect(error).toBeInstanceOf(SevereServiceError)
+        expect((error as Error).message).toBe('The mobilecli service could not prepare the run: EISDIR: illegal operation on a directory, open \'/logs\'')
+    })
+
     it('fails if the port of args.port is in use', async () => {
         vi.mocked(getPort).mockResolvedValue(12001)
 
@@ -239,25 +250,55 @@ describe('automationProtocol', () => {
         expect(startServer).not.toHaveBeenCalled()
     })
 
-    it('sets the protocol in the arguments of the workers of the sessions for mobilecli if the user agrees', async () => {
+    it('sets the protocol in the arguments of every worker if the user agrees', async () => {
         vi.mocked(canAsk).mockReturnValue(true)
         vi.mocked(askToSetProtocol).mockResolvedValue(true)
-        const conf = config({ automationProtocol: undefined })
-        const caps = [{ 'mobilecli:udid': 'emulator-5554' }, { browserName: 'chrome' }]
+        const caps = [{ 'mobilecli:udid': 'emulator-5554' }, { alwaysMatch: { platformName: 'iOS' } }]
 
-        const launcher = await prepare({}, caps, conf)
+        const launcher = await prepare({}, caps, config({ automationProtocol: undefined }))
 
-        expect(askToSetProtocol).toHaveBeenCalledWith(1)
+        expect(askToSetProtocol).toHaveBeenCalledWith(2)
         expect(caps[0]).toHaveProperty('port', 12000)
-        expect(caps[1]).not.toHaveProperty('port')
 
+        /**
+         * the CLI starts workers at the same time and passes them one
+         * arguments object, so no worker may take the protocol out again
+         */
         const args: Record<string, unknown> = {}
-        launcher.onWorkerStart('0-0', { 'mobilecli:udid': 'emulator-5554' }, [], args)
+        launcher.onWorkerStart('0-0', caps[0], [], args)
+        launcher.onWorkerStart('1-0', caps[1] as WebdriverIO.Capabilities, [], args)
         expect(args.automationProtocol).toBe(DRIVER)
-        launcher.onWorkerStart('1-0', { browserName: 'chrome' }, [], args)
-        expect(args).not.toHaveProperty('automationProtocol')
-        launcher.onWorkerStart('0-1', { alwaysMatch: { 'mobilecli:udid': 'emulator-5554' } } as WebdriverIO.Capabilities, [], args)
-        expect(args.automationProtocol).toBe(DRIVER)
+    })
+
+    it('does not set the protocol for a run that also has capabilities for other drivers', async () => {
+        vi.mocked(canAsk).mockReturnValue(true)
+        vi.mocked(askToSetProtocol).mockResolvedValue(true)
+
+        await expect(prepare({}, [{ 'mobilecli:udid': 'emulator-5554' }, { browserName: 'chrome' }], config({ automationProtocol: undefined })))
+            .rejects.toThrow(
+                'The mobilecli service found 1 capability for mobilecli, but "automationProtocol" is not "@wdio/mobilecli-driver". ' +
+                'The run also has capabilities that do not run on mobilecli, and "automationProtocol" in a config applies to all of them. ' +
+                'Put the capabilities for mobilecli in a config file of their own, with automationProtocol: \'@wdio/mobilecli-driver\'.'
+            )
+        expect(askToSetProtocol).not.toHaveBeenCalled()
+        expect(startServer).not.toHaveBeenCalled()
+    })
+
+    it('sets the protocol on a multi-remote instance next to an instance with its own protocol', async () => {
+        vi.mocked(canAsk).mockReturnValue(true)
+        vi.mocked(askToSetProtocol).mockResolvedValue(true)
+        const caps = {
+            phone: { capabilities: { platformName: 'Android' } },
+            browser: { automationProtocol: 'webdriver', capabilities: { browserName: 'chrome' } }
+        }
+
+        const launcher = await prepare({}, caps, config({ automationProtocol: undefined }))
+
+        expect(caps.phone).toEqual(expect.objectContaining({ automationProtocol: DRIVER, port: 12000 }))
+        expect(caps.browser).not.toHaveProperty('port')
+        const args: Record<string, unknown> = {}
+        launcher.onWorkerStart('0-0', {}, [], args)
+        expect(args).toEqual({})
     })
 
     it('sets the protocol on a multi-remote instance', async () => {
@@ -379,7 +420,7 @@ describe('a shared daemon (isolateDaemon: false)', () => {
 })
 
 describe('a run that is stopped (Ctrl+C)', () => {
-    it('shuts down its devices, stops its daemon and removes its folder when the process exits', async () => {
+    it('stops its server, shuts down its devices, stops its daemon and removes its folder when the process exits', async () => {
         vi.mocked(prepareDevices).mockImplementation(async (_rpc, _targets, _options, booted = []) => {
             booted.push('Pixel_8_API_35')
         })
@@ -389,6 +430,7 @@ describe('a run that is stopped (Ctrl+C)', () => {
         handler()
 
         const env = expect.objectContaining({ MOBILECLI_HOME: HOME })
+        expect(server.kill).toHaveBeenCalled()
         expect(runMobilecliSync).toHaveBeenNthCalledWith(1, binary, ['device', 'shutdown', '--device', 'Pixel_8_API_35'], env, 180_000)
         expect(runMobilecliSync).toHaveBeenNthCalledWith(2, binary, ['daemon', 'stop'], env, 15_000)
         expect(removeDaemonHomeSync).toHaveBeenCalledWith(HOME)

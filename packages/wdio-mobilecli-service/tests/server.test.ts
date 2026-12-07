@@ -116,13 +116,30 @@ describe('startServer', () => {
         await expect(started).rejects.toThrow('Could not start mobilecli (/usr/local/bin/mobilecli): spawn EACCES')
     })
 
-    it('fails if the server does not answer in time', async () => {
+    it('fails and stops the server if it does not answer in time', async () => {
         vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
 
         await expect(startServer(options({ timeout: 250 }))).rejects.toThrow(
             'The mobilecli server did not answer on http://127.0.0.1:12000/ within 250ms. ' +
             'Raise "startTimeout" of the mobilecli service if it needs more time.'
         )
+        // the launcher never gets this server, so startServer stops it
+        expect(killProcess).toHaveBeenCalledWith(server, 15_000)
+    })
+
+    it('fails and stops the server if the log file can not be written', async () => {
+        vi.stubGlobal('fetch', ready())
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-mobilecli-server-'))
+
+        // a folder where the log file should be: opening it fails
+        await expect(startServer(options({ logFile: dir }))).rejects.toThrow(/EISDIR/)
+        expect(killProcess).toHaveBeenCalledWith(server, 15_000)
+
+        // a file where the folder of the log file should be
+        const file = path.join(dir, 'file')
+        fs.writeFileSync(file, '')
+        await expect(startServer(options({ logFile: path.join(file, 'wdio-mobilecli.log') }))).rejects.toThrow(/EEXIST|ENOTDIR/)
+        fs.rmSync(dir, { recursive: true, force: true })
     })
 
     it('writes the output of the server to the log file', async () => {

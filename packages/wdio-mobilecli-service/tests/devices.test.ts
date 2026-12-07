@@ -100,15 +100,40 @@ describe('prepareDevices', () => {
             .rejects.toThrow('The emulator Pixel 8 API 35 (Pixel_8_API_35) is not running. Start it, or set "bootDevices: true" in the options of the mobilecli service.')
     })
 
-    it('fails if a started device does not come online', async () => {
+    it('fails if a started device does not come online, and keeps it for the shutdown', async () => {
         const rpc = createRpc([EMULATOR])
         rpc.call.mockImplementation(async (method: string) => method === 'devices.list' ? { devices: [EMULATOR] } : {})
         const now = vi.spyOn(Date, 'now')
         now.mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValue(200_000)
+        const booted: string[] = []
 
-        await expect(prepareDevices(rpc, [target({ 'mobilecli:udid': EMULATOR.id })], options()))
+        await expect(prepareDevices(rpc, [target({ 'mobilecli:udid': EMULATOR.id })], options(), booted))
             .rejects.toThrow('The emulator Pixel 8 API 35 (Pixel_8_API_35) was started, but did not come online within 180000ms.')
+        expect(booted).toEqual([EMULATOR.id])
         now.mockRestore()
+    })
+
+    it('keeps a device for the shutdown while its boot runs', async () => {
+        const rpc = createRpc([EMULATOR])
+        const booted: string[] = []
+        rpc.call.mockImplementation(async (method: string) => {
+            if (method === 'devices.list') {
+                return { devices: [EMULATOR] }
+            }
+            // the run is stopped (Ctrl+C) or the call fails while the device boots
+            expect(booted).toEqual([EMULATOR.id])
+            throw new Error('socket hang up')
+        })
+
+        await expect(prepareDevices(rpc, [target({ 'mobilecli:udid': EMULATOR.id })], options(), booted)).rejects.toThrow('socket hang up')
+        expect(booted).toEqual([EMULATOR.id])
+    })
+
+    it('does not keep a device that it does not start', async () => {
+        const booted: string[] = []
+        await expect(prepareDevices(createRpc([EMULATOR]), [target({ 'mobilecli:udid': EMULATOR.id })], options({ bootDevices: false }), booted))
+            .rejects.toThrow('is not running')
+        expect(booted).toEqual([])
     })
 
     it('keeps the ids of started devices if a later step fails', async () => {

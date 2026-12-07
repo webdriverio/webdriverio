@@ -66,8 +66,7 @@ export async function prepareDevices (rpc: Rpc, targets: Target[], options: Prep
                 )
             }
             if (device.state !== 'online') {
-                await bootDevice(rpc, device, options)
-                booted.push(device.id)
+                await bootDevice(rpc, device, options, booted)
             }
             ready.set(device.id, device)
         }
@@ -110,9 +109,11 @@ function describe (device: ListedDevice) {
 
 /**
  * Start an emulator or simulator and wait until mobilecli reports it as
- * online. A real device can only be connected by hand.
+ * online. A real device can only be connected by hand. The device goes in
+ * `booted` before the boot starts, so a boot that fails or is stopped on the
+ * way is shut down too.
  */
-async function bootDevice (rpc: Rpc, device: ListedDevice, options: PrepareOptions) {
+async function bootDevice (rpc: Rpc, device: ListedDevice, options: PrepareOptions, booted: string[]) {
     if (device.type === 'real') {
         throw new SevereServiceError(`The device ${describe(device)} is not connected. Connect it and unlock it.`)
     }
@@ -123,6 +124,7 @@ async function bootDevice (rpc: Rpc, device: ListedDevice, options: PrepareOptio
     }
 
     log.info(`Starting the ${device.type} ${describe(device)}${options.headed ? ' with a window' : ''}`)
+    booted.push(device.id)
     await rpc.call('device.boot', { deviceId: device.id, headed: options.headed }, BOOT_TIMEOUT)
 
     const deadline = Date.now() + BOOT_TIMEOUT

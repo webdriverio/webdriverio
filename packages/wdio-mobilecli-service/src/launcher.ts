@@ -7,7 +7,7 @@ import type { Capabilities, Options, Services } from '@wdio/types'
 import type * as MobilecliDriver from '@wdio/mobilecli-driver'
 import type { MobilecliBinary } from '@wdio/mobilecli-driver'
 
-import { findTargets, isMobilecliCapability, listSessions, setConnection, unwrap, type Target } from './capabilities.js'
+import { findTargets, listSessions, setConnection, type Target } from './capabilities.js'
 import {
     BOOT_TIMEOUT, DAEMON_LOG_FILENAME, DEFAULT_ADDRESS, DEFAULT_LOG_FILENAME, DEFAULT_PORT, DEFAULT_SETTINGS, PACKAGE_NAME, STOP_TIMEOUT
 } from './constants.js'
@@ -16,10 +16,11 @@ import {
 } from './daemon.js'
 import { prepareDevices, shutdownDevices, type Rpc } from './devices.js'
 import {
-    askToSetProtocol, canAsk, countCapabilities, getMissingProtocolMessage, isDriverProtocol, resolveDriver, type ResolvedDriver
+    askToSetProtocol, canAsk, countCapabilities, getMissingProtocolMessage, getMixedProtocolMessage, isDriverProtocol, resolveDriver,
+    type ResolvedDriver
 } from './protocol.js'
 import { getClientHostname, startServer, stopServer } from './server.js'
-import { describeExit, runMobilecliSync, type MobilecliProcess } from './run.js'
+import { describeExit, hasExited, runMobilecliSync, type MobilecliProcess } from './run.js'
 import type { MobilecliServiceOptions } from './types.js'
 
 const log = logger(PACKAGE_NAME)
@@ -56,7 +57,23 @@ export default class MobilecliLauncher implements Services.ServiceInstance {
         this._options = { ...DEFAULT_SETTINGS, ...options }
     }
 
+    /**
+     * WebdriverIO only stops the run for a `SevereServiceError` of a
+     * service; for any other error it starts the workers, which then fail
+     * one by one without the server. So every error stops the run.
+     */
     async onPrepare (config: Options.Testrunner = this._config!, capabilities: Capabilities.TestrunnerCapabilities = this._capabilities!) {
+        try {
+            await this._prepare(config, capabilities)
+        } catch (err) {
+            if (err instanceof SevereServiceError) {
+                throw err
+            }
+            throw new SevereServiceError(`The mobilecli service could not prepare the run: ${(err as Error).message}`)
+        }
+    }
+
+    private async _prepare (config: Options.Testrunner, capabilities: Capabilities.TestrunnerCapabilities) {
         if (this._options.args !== undefined && (typeof this._options.args !== 'object' || Array.isArray(this._options.args))) {
             throw new SevereServiceError('The "args" option of the mobilecli service must be an object, e.g. { port: 12000 }.')
         }
@@ -121,19 +138,16 @@ export default class MobilecliLauncher implements Services.ServiceInstance {
     }
 
     /**
-     * The standalone sessions that the user agreed to run on mobilecli get
-     * the driver as `automationProtocol`. A worker reads the config file
-     * again, so a change of the config in `onPrepare` does not reach it, the
-     * arguments of the worker do.
+     * The user agreed to run the standalone sessions on mobilecli, and every
+     * session of the run takes the protocol of the config, so every worker
+     * gets the driver. A worker reads the config file again, so a change of
+     * the config in `onPrepare` does not reach it, its arguments do. The CLI
+     * starts workers at the same time and shares one arguments object
+     * between them, so every worker gets the same value.
      */
-    onWorkerStart (_cid: string, capabilities: WebdriverIO.Capabilities, _specs: string[], args: Record<string, unknown>) {
-        if (!this._protocolForWorkers) {
-            return
-        }
-        if (isMobilecliCapability(unwrap(capabilities), this._config?.automationProtocol)) {
+    onWorkerStart (_cid: string, _capabilities: WebdriverIO.Capabilities, _specs: string[], args: Record<string, unknown>) {
+        if (this._protocolForWorkers) {
             args.automationProtocol = this._protocolForWorkers
-        } else {
-            delete args.automationProtocol
         }
     }
 
@@ -176,6 +190,17 @@ export default class MobilecliLauncher implements Services.ServiceInstance {
             return targets
         }
 
+        /**
+         * The service sets the protocol for the whole run, so it can not do
+         * that if a session that is not for mobilecli takes the protocol of
+         * the config as well.
+         */
+        const otherSessions = sessions.filter((session) => (
+            !targets.includes(session) && (!session.isMultiRemoteInstance || session.options.automationProtocol === undefined)
+        ))
+        if (withoutProtocol.some((target) => !target.isMultiRemoteInstance) && otherSessions.length > 0) {
+            throw new SevereServiceError(getMixedProtocolMessage(withoutProtocol.length))
+        }
         if (!canAsk()) {
             throw new SevereServiceError(getMissingProtocolMessage(withoutProtocol.length))
         }
@@ -232,6 +257,13 @@ export default class MobilecliLauncher implements Services.ServiceInstance {
      * this calls the commands of mobilecli instead of the server.
      */
     private _cleanUpSync () {
+        /**
+         * the server only gets the signal of a terminal, not a signal that
+         * was sent to this process alone, e.g. by a CI job that is cancelled
+         */
+        if (this._server && !hasExited(this._server)) {
+            this._server.kill()
+        }
         const binary = this._binary
         if (!binary) {
             return

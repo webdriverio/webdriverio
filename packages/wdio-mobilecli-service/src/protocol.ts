@@ -107,3 +107,15 @@ export async function askToSetProtocol (count: number, input: NodeJS.ReadableStr
 export function getMissingProtocolMessage (count: number) {
     return `${getProtocolFinding(count)}. Add automationProtocol: '${DRIVER_PACKAGE}' to your config.`
 }
+
+/**
+ * The run also has capabilities that are not for mobilecli. They take the
+ * `automationProtocol` of the config too, so the service can not set it for
+ * the run.
+ */
+export function getMixedProtocolMessage (count: number) {
+    return (
+        `${getProtocolFinding(count)}. The run also has capabilities that do not run on mobilecli, and "automationProtocol" ` +
+        `in a config applies to all of them. Put the capabilities for mobilecli in a config file of their own, with automationProtocol: '${DRIVER_PACKAGE}'.`
+    )
+}

@@ -56,6 +56,8 @@ The mobilecli service found 1 capability for mobilecli, but "automationProtocol"
 
 With yes (or enter), the run uses the driver, and you can add `automationProtocol: '@wdio/mobilecli-driver'` to your config to skip the question next time. With no, the service does not start anything for these capabilities. In CI, or without a terminal, the service does not ask: the run stops with a message that says what to add to your config.
 
+`automationProtocol` in a config applies to every capability in it. So when the run also has capabilities that are not for mobilecli, such as a `browserName` capability, the service does not ask: the run stops, and you put the capabilities for mobilecli in a config file of their own. In a multi-remote config, every instance can have its own `automationProtocol`.
+
 A capability is meant for mobilecli when it has a `mobilecli:` capability, or when `automationProtocol` is not set and the capability has no `browserName` and no `appium:` capabilities. Capabilities for a device cloud (`bstack:options`, `sauce:options`, `tb:options`) are left alone.
 
 If `@wdio/mobilecli-driver` is not installed, the run stops with the command to install it.

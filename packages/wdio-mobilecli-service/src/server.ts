@@ -1,4 +1,3 @@
-import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -97,6 +96,10 @@ export async function startServer (options: StartServerOptions): Promise<Mobilec
     try {
         await writeOutput(child, options.logFile)
         await waitUntilReady(url, options.timeout, stopped, () => output)
+    } catch (err) {
+        // the launcher only gets the server when it is ready, so it would not stop it
+        await killProcess(child, STOP_TIMEOUT)
+        throw err
     } finally {
         child.stdout.off('data', keepOutput)
         child.stderr.off('data', keepOutput)
@@ -134,8 +137,14 @@ async function writeOutput (child: MobilecliProcess, logFile?: string) {
         return
     }
 
+    /**
+     * Open the file before the stream: a file that can not be opened then
+     * fails the start, instead of an `error` event without a listener that
+     * would end the launcher.
+     */
     await fsp.mkdir(path.dirname(logFile), { recursive: true })
-    const stream = fs.createWriteStream(logFile, { flags: 'w' })
+    const stream = (await fsp.open(logFile, 'w')).createWriteStream()
+    stream.on('error', (err) => log.warn(`Could not write the log of the mobilecli server to ${logFile}: ${err.message}`))
     // two sources write to the file, so neither may close it
     child.stdout.pipe(stream, { end: false })
     child.stderr.pipe(stream, { end: false })

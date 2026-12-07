@@ -35,7 +35,7 @@ type MultiRemoteInstance = { capabilities: Capabilities.RequestedStandaloneCapab
 /**
  * the capabilities of a session, without the W3C `alwaysMatch` wrapper
  */
-export function unwrap (capabilities: Capabilities.RequestedStandaloneCapabilities) {
+function unwrap (capabilities: Capabilities.RequestedStandaloneCapabilities) {
     return ('alwaysMatch' in capabilities ? capabilities.alwaysMatch : capabilities) as WebdriverIO.Capabilities & Record<string, unknown>
 }
 

@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { resolveOptionalDependency } from '@wdio/utils/node'
 
 import {
-    askToSetProtocol, canAsk, getMissingProtocolMessage, getProtocolQuestion, isDriverProtocol, resolveDriver
+    askToSetProtocol, canAsk, countCapabilities, getMissingProtocolMessage, getProtocolQuestion, isDriverProtocol, resolveDriver
 } from '../src/protocol.js'
 
 vi.mock('@wdio/utils/node', () => ({
@@ -125,5 +125,10 @@ describe('messages', () => {
             'The mobilecli service found 2 capabilities for mobilecli, but "automationProtocol" is not "@wdio/mobilecli-driver". ' +
             'Add automationProtocol: \'@wdio/mobilecli-driver\' to your config.'
         )
+    })
+
+    it('counts the capabilities', () => {
+        expect(countCapabilities(1)).toBe('1 capability')
+        expect(countCapabilities(3)).toBe('3 capabilities')
     })
 })
