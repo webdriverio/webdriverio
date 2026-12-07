@@ -72,6 +72,13 @@ function walkCode (value: unknown, visit: (node: CodeNode, parent?: CodeNode, ke
     }
 }
 
+function isStaticName (parent: CodeNode | undefined, key: string | undefined): boolean {
+    return key === 'label' || (parent?.computed !== true && (
+        (parent?.type === 'MemberExpression' && key === 'property') ||
+        (key === 'key' && ['Property', 'PropertyDefinition', 'MethodDefinition'].includes(parent?.type ?? ''))
+    ))
+}
+
 function applyCodeEdits (code: string, edits: { start: number, end: number, text: string }[]): string {
     let result = code
     for (const edit of edits.sort((a, b) => b.start - a.start)) {
@@ -96,6 +103,7 @@ export async function rewriteRefs (session: Session, code: string, used: Map<str
     const edits: { start: number, end: number, text: string }[] = []
     let hasArgumentMutation = false
     let hasArgumentRef = false
+    let hasUnrecordableRef = false
     const referencesArgs = (node: CodeNode | undefined): boolean => {
         if (!node) {
             return false
@@ -108,7 +116,14 @@ export async function rewriteRefs (session: Session, code: string, used: Map<str
         }
         return false
     }
-    walkCode(ast, (node) => {
+    walkCode(ast, (node, parent, key) => {
+        // Taking the array itself, rather than reading a member, lets it
+        // escape through aliases or function arguments whose writes aren't
+        // visible in a later ref(args[index]) expression.
+        if (node.type === 'Identifier' && node.name === 'args' && !isStaticName(parent, key) &&
+            (parent?.type !== 'MemberExpression' || key !== 'object')) {
+            hasArgumentMutation = true
+        }
         if ((node.type === 'AssignmentExpression' && referencesArgs(node.left as CodeNode)) ||
             (node.type === 'UpdateExpression' && referencesArgs(node.argument as CodeNode)) ||
             (node.type === 'UnaryExpression' && node.operator === 'delete' && referencesArgs(node.argument as CodeNode))) {
@@ -116,14 +131,21 @@ export async function rewriteRefs (session: Session, code: string, used: Map<str
         }
         if (node.type === 'CallExpression') {
             const callee = node.callee as CodeNode
-            if (callee?.type === 'MemberExpression' && referencesArgs(callee.object as CodeNode) &&
-                ['copyWithin', 'fill', 'pop', 'push', 'reverse', 'shift', 'sort', 'splice', 'unshift'].includes(
-                    String((callee.property as CodeNode)?.name))) {
-                hasArgumentMutation = true
+            if (callee?.type === 'MemberExpression' && referencesArgs(callee.object as CodeNode)) {
+                const property = callee.property as CodeNode
+                const method = callee.computed ? property?.value : property?.name
+                if (typeof method !== 'string' ||
+                    ['copyWithin', 'fill', 'pop', 'push', 'reverse', 'shift', 'sort', 'splice', 'unshift'].includes(method)) {
+                    hasArgumentMutation = true
+                }
             }
         }
     })
-    walkCode(ast, (node) => {
+    walkCode(ast, (node, parent, key) => {
+        if (node.type === 'Identifier' && node.name === 'ref' && !isStaticName(parent, key) &&
+            (parent?.type !== 'CallExpression' || key !== 'callee')) {
+            hasUnrecordableRef = true
+        }
         if (node.type !== 'CallExpression') {
             return
         }
@@ -150,12 +172,13 @@ export async function rewriteRefs (session: Session, code: string, used: Map<str
         const selector = id === undefined ? undefined : selectors.get(id)
         if (selector) {
             edits.push({ start: node.start, end: node.end, text: '$(' + quote(selector) + ')' })
+        } else {
+            hasUnrecordableRef = true
         }
     })
-    // If the script changed an argument, static source indices no longer
-    // identify which ref was actually clicked. Prefer an absent replay step
-    // to one that silently clicks the wrong element.
-    if (hasArgumentRef && hasArgumentMutation) {
+    // An unresolved ref would still depend on the old snapshot on replay.
+    // Even a resolved index can point at the wrong target if args changed.
+    if ((used.size > 0 && (hasUnrecordableRef || edits.length === 0)) || (hasArgumentRef && hasArgumentMutation)) {
         return undefined
     }
     return applyCodeEdits(code, edits)
@@ -171,15 +194,7 @@ function bindRecordedArgs (code: string, binding: string): string {
         if (node.type !== 'Identifier' || node.name !== 'args') {
             return
         }
-        if (parent?.type === 'MemberExpression' && key === 'property' && parent.computed !== true) {
-            return
-        }
-        if ((parent?.type === 'Property' || parent?.type === 'PropertyDefinition') &&
-            key === 'key' && parent.computed !== true) {
-            return
-        }
-        if ((parent?.type === 'MethodDefinition' && key === 'key') ||
-            (parent?.type === 'LabeledStatement' && key === 'label')) {
+        if (isStaticName(parent, key)) {
             return
         }
         const text = parent?.type === 'Property' && key === 'value' && parent.shorthand === true
@@ -289,7 +304,7 @@ export const exec: ActionFn = async (session, args) => {
     if (record && rewritten === undefined) {
         // Execution has already succeeded; explicitly decline to record an
         // unsafe replay instead of returning a misleading code snippet.
-        const notice = 'warn: mutable ref arguments cannot be safely recorded for replay'
+        const notice = 'warn: ref targets cannot be safely recorded for replay'
         lines.push(notice)
         text += `\n${notice}`
     }
@@ -301,7 +316,7 @@ export const exec: ActionFn = async (session, args) => {
         history: rewritten && input
             ? (() => {
                 const binding = `__wdioExecArgs_${session.history.entries.length}`
-                return `const ${binding} = ${input};\n${bindRecordedArgs(rewritten, binding)}`
+                return `let ${binding} = ${input};\n${bindRecordedArgs(rewritten, binding)}`
             })()
             : rewritten
     }
