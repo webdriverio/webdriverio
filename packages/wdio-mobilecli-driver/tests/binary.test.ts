@@ -65,6 +65,14 @@ describe('getBinaryPackage', () => {
     })
 })
 
+/**
+ * These tests look up a macOS or Linux PATH on the files of this machine:
+ * a PATH split by ":", the executable bit and symbolic links. Windows has
+ * none of them, so they only run on macOS and Linux. The Windows layouts
+ * have tests of their own, which run everywhere.
+ */
+const isWindows = process.platform === 'win32'
+
 describe('findMobilecli', () => {
     it('takes the binary of the mobilecli package in the project', async () => {
         const project = createProject()
@@ -111,7 +119,7 @@ describe('findMobilecli', () => {
         )
     })
 
-    it('takes a binary on the PATH', async () => {
+    it.skipIf(isWindows)('takes a binary on the PATH', async () => {
         const project = createProject()
         const binary = writeFile(path.join(root, 'homebrew', 'bin', 'mobilecli'), 'binary', 0o755)
 
@@ -119,7 +127,7 @@ describe('findMobilecli', () => {
             .toEqual({ path: binary, source: 'path', shell: false })
     })
 
-    it('skips a file on the PATH that can not be run', async () => {
+    it.skipIf(isWindows)('skips a file on the PATH that can not be run', async () => {
         const project = createProject()
         writeFile(path.join(root, 'first', 'mobilecli'), 'not executable', 0o644)
         const binary = writeFile(path.join(root, 'second', 'mobilecli'), 'binary', 0o755)
@@ -128,7 +136,7 @@ describe('findMobilecli', () => {
         expect((await findMobilecli({ cwd: project, platform: 'linux', arch: 'x64', env })).path).toBe(binary)
     })
 
-    it('starts the binary, not the script, of a global npm install on macOS and Linux', async () => {
+    it.skipIf(isWindows)('starts the binary, not the script, of a global npm install on macOS and Linux', async () => {
         const project = createProject()
         const globalModules = path.join(root, 'global', 'lib', 'node_modules')
         const script = writeMobilecliPackage(path.join(globalModules, 'mobilecli'))
@@ -170,7 +178,7 @@ describe('findMobilecli', () => {
             .toEqual({ path: binary, source: 'command', shell: false })
     })
 
-    it('looks the command option up on the PATH', async () => {
+    it.skipIf(isWindows)('looks the command option up on the PATH', async () => {
         const project = createProject()
         const binary = writeFile(path.join(root, 'bin', 'mobilecli-nightly'), 'binary', 0o755)
 

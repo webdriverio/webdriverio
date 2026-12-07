@@ -26,6 +26,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+    // also after a failed test, so the mocked temp folder does not reach the next one
+    vi.restoreAllMocks()
     fs.rmSync(root, { recursive: true, force: true })
 })
 
@@ -48,13 +50,13 @@ describe('createDaemonHome', () => {
         fs.rmSync(home, { recursive: true })
     })
 
-    it('uses /tmp if the socket path does not fit in the temp folder', async () => {
+    // the fallback to /tmp is for the unix socket of macOS and Linux
+    it.skipIf(process.platform === 'win32')('uses /tmp if the socket path does not fit in the temp folder', async () => {
         const longTmp = path.join(root, 'x'.repeat(100))
         fs.mkdirSync(longTmp)
-        const tmpdir = vi.spyOn(os, 'tmpdir').mockReturnValue(longTmp)
+        vi.spyOn(os, 'tmpdir').mockReturnValue(longTmp)
 
         const home = await createDaemonHome('darwin')
-        tmpdir.mockRestore()
 
         expect(path.dirname(home)).toBe('/tmp')
         expect(fs.readdirSync(longTmp)).toEqual([])
