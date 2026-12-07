@@ -13,7 +13,8 @@ After your initial test run completes, click on any test case or suite in the De
 - **Live browser preview** - See your application's current state during test execution
 - **Command timeline** - View detailed logs with timestamps for each action
 - **Interactive rerunning** - Click any test or suite to re-execute it instantly
-- **Same dashboard window** - Reruns spawn a fresh test process and stream into the existing dashboard window, without opening new tabs
+- **Same dashboard window** - Reruns stream into the existing dashboard window, without opening new tabs
+- **Reruns reuse a browser** - The first rerun of a spec file starts a browser and keeps it open; every later rerun of that file attaches to it, so it starts no launcher, driver or browser and loads pages from the browser's cache. The browser is reset before each such rerun (extra windows closed, cookies deleted, the last origin's storage cleared, the page left on `about:blank`). Run all, Cucumber, several capabilities and other runners start a fresh test process as before; turn it off with `warmReruns: false`. Stop ends the kept session, and closing the dashboard ends them all
 - **Scrollable history** - Review any point in test execution
 - **Watch mode** - Under `wdio run wdio.conf.ts --watch`, every run after a spec file changes reports to the same dashboard: the rerun attaches to the browser session the last run left open and shows as a fresh run
 
