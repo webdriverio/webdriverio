@@ -104,4 +104,13 @@ export const DEFAULT_SETTINGS = {
 export const DEFAULT_WAIT_TIMEOUT = 5000
 export const DEFAULT_WAIT_INTERVAL = 100
 
-export const INSTALL_HINT = 'Install mobilecli ("npm install -g mobilecli") and start the server with "mobilecli server start".'
+/**
+ * what to do when the mobilecli server can not be reached
+ */
+export const SERVER_HINT = 'Add "mobilecli" to the services in your config to start the server for the test run, or start it yourself with "mobilecli server start".'
+
+/**
+ * the host names of a mobilecli server on this machine, the only server
+ * for which the driver can check that mobilecli is installed
+ */
+export const LOCAL_HOSTNAMES = ['localhost', '127.0.0.1', '::1', '[::1]']

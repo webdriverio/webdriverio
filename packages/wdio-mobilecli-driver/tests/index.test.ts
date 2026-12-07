@@ -2,9 +2,15 @@ import path from 'node:path'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
 import MobilecliDriver from '../src/index.js'
+import { MobilecliNotFoundError, findMobilecli } from '../src/binary.js'
+import type * as Binary from '../src/binary.js'
 import { ANDROID_DEVICE, IOS_DEVICE, getRequests, mockDevices, mockServer } from './__fixtures__/server.js'
 
 vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdio/logger')))
+vi.mock('../src/binary.js', async (importOriginal) => ({
+    ...await importOriginal<typeof Binary>(),
+    findMobilecli: vi.fn().mockResolvedValue({ path: '/usr/local/bin/mobilecli', source: 'path', shell: false })
+}))
 
 interface Client {
     sessionId: string
@@ -262,8 +268,32 @@ describe('MobilecliDriver', () => {
 
             await expect(newSession({ capabilities: {} })).rejects.toThrow(
                 'Could not reach the mobilecli server at http://localhost:12000/rpc. ' +
-                'Install mobilecli ("npm install -g mobilecli") and start the server with "mobilecli server start".'
+                'Add "mobilecli" to the services in your config to start the server for the test run, ' +
+                'or start it yourself with "mobilecli server start".'
             )
+        })
+
+        it('says how to install mobilecli if a server on this machine can not be reached and mobilecli is missing', async () => {
+            vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
+            vi.mocked(findMobilecli).mockRejectedValueOnce(
+                new MobilecliNotFoundError('mobilecli is not installed. Install it in your project with "npm i -D mobilecli".')
+            )
+
+            await expect(newSession({ hostname: '127.0.0.1', capabilities: {} })).rejects.toThrow(
+                'Could not reach the mobilecli server at http://127.0.0.1:12000/rpc. ' +
+                'Add "mobilecli" to the services in your config to start the server for the test run, ' +
+                'or start it yourself with "mobilecli server start". ' +
+                'mobilecli is not installed. Install it in your project with "npm i -D mobilecli".'
+            )
+        })
+
+        it('does not look for mobilecli if the server runs on another machine', async () => {
+            vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
+            vi.mocked(findMobilecli).mockClear()
+
+            await expect(newSession({ hostname: 'device-lab.local', capabilities: {} }))
+                .rejects.toThrow(/^Could not reach the mobilecli server at http:\/\/device-lab\.local:12000\/rpc\. Add "mobilecli"[^.]+\.$/)
+            expect(findMobilecli).not.toHaveBeenCalled()
         })
     })
 

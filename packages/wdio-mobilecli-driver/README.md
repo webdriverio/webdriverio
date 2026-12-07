@@ -11,17 +11,11 @@ For the full guide, see [webdriver.io/docs/mobile-testing/mobilecli](https://web
 
 ## Install
 
-Mobilecli is a separate tool with its own license ([FSL-1.1-ALv2](https://github.com/mobile-next/mobilecli/blob/main/LICENSE)). This package does not install it or depend on it. Install it and start its server before a test run:
-
 ```sh
-npm install -g mobilecli
-mobilecli devices        # the devices that mobilecli sees
-mobilecli server start   # listens on http://localhost:12000
+npm install --save-dev @wdio/mobilecli-driver @wdio/mobilecli-service mobilecli
 ```
 
-```sh
-npm install --save-dev @wdio/mobilecli-driver
-```
+Mobilecli is a separate tool with its own license ([FSL-1.1-ALv2](https://github.com/mobile-next/mobilecli/blob/main/LICENSE)). This package does not install it or depend on it. The [mobilecli service](https://webdriver.io/docs/mobilecli-service) starts its server for every test run, and starts your emulator or simulator when it is not running.
 
 ## Configure
 
@@ -32,8 +26,7 @@ import path from 'node:path'
 export const config: WebdriverIO.Config = {
     // ...
     automationProtocol: '@wdio/mobilecli-driver',
-    hostname: 'localhost',
-    port: 12000,
+    services: ['mobilecli'],
     capabilities: [{
         platformName: 'Android',
         'mobilecli:app': path.resolve(import.meta.dirname, 'apps', 'my-app.apk')
@@ -41,12 +34,15 @@ export const config: WebdriverIO.Config = {
 }
 ```
 
-With more than one device online, add `'mobilecli:udid'` with an id from `mobilecli devices`.
+With more than one device, add `'mobilecli:udid'` with an id from `mobilecli devices --include-offline`.
+
+Without the service, start the server yourself with `mobilecli server start`, and set `hostname: 'localhost'` and `port: 12000` in your config.
 
 ## Docs
 
 - [Quick start](https://webdriver.io/docs/mobile-testing/mobilecli#quick-start)
-- [Configuration](https://webdriver.io/docs/mobile-testing/mobilecli/configuration): the server address, capabilities, apps and settings
+- [Configuration](https://webdriver.io/docs/mobile-testing/mobilecli/configuration): the server, capabilities, apps and settings
+- [Mobilecli service](https://webdriver.io/docs/mobilecli-service): starts the mobilecli server for a test run
 - [Writing tests](https://webdriver.io/docs/mobile-testing/mobilecli/writing-tests): selectors, taps, typing, the keyboard and reading elements
 - [Waiting and timeouts](https://webdriver.io/docs/mobile-testing/mobilecli/waiting)
 - [Supported commands](https://webdriver.io/docs/mobile-testing/mobilecli/commands)

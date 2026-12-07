@@ -6,7 +6,7 @@ description: "Configure the Mobilecli engine: the mobilecli server address, the 
 
 The Mobilecli engine is set up in `wdio.conf.ts` with the `automationProtocol` option, the connection options of WebdriverIO for the mobilecli server, and capabilities with the `mobilecli:` prefix. This page lists every option. For a first run, start with the [quick start](/docs/mobile-testing/mobilecli#quick-start).
 
-The engine needs mobilecli, which you install yourself and start with `mobilecli server start` before a test run. See [Prerequisites](/docs/mobile-testing/mobilecli#prerequisites).
+The engine needs mobilecli, which you install yourself, and its server, which the [mobilecli service](/docs/mobilecli-service) starts for every test run. See [Prerequisites](/docs/mobile-testing/mobilecli#prerequisites).
 
 ```ts title="wdio.conf.ts"
 import path from 'node:path'
@@ -14,8 +14,7 @@ import path from 'node:path'
 export const config: WebdriverIO.Config = {
     // ...
     automationProtocol: '@wdio/mobilecli-driver',
-    hostname: 'localhost',
-    port: 12000,
+    services: ['mobilecli'],
     capabilities: [{
         platformName: 'iOS',
         'mobilecli:udid': '5B9D4A2E-6C3F-4E8A-9B1D-2F7C8E0A4D6B',
@@ -29,7 +28,9 @@ export const config: WebdriverIO.Config = {
 
 ## Server address
 
-The engine sends its commands to the mobilecli server that `mobilecli server start` runs. Run the server on the machine that your emulators, simulators or devices are connected to.
+The engine sends its commands to a mobilecli server on the machine that your emulators, simulators or devices are connected to.
+
+With the [mobilecli service](/docs/mobilecli-service), you leave the address out: the service starts the server on a free port and points your sessions to it. Its options, such as the port and the log file, are on the page of the service.
 
 :::info
 
@@ -37,7 +38,7 @@ Device clouds are not supported yet: support for them is in progress.
 
 :::
 
-The address comes from the connection options of WebdriverIO:
+Without the service, you start the server yourself with `mobilecli server start`, and the address comes from the connection options of WebdriverIO:
 
 | Option | Default | Description |
 |---|---|---|
@@ -48,14 +49,14 @@ The address comes from the connection options of WebdriverIO:
 | `headers` | | Headers sent with every request, for example the `Authorization` header of a proxy in front of the server. |
 | `connectionRetryTimeout` | `120000` | How long one call to the server can take, in ms. |
 
-Set `hostname` and `port` in your config even when they match the defaults, so it is clear where the commands go.
+Without the service, set `hostname` and `port` in your config even when they match the defaults, so it is clear where the commands go.
 
 ## Capabilities
 
 | Capability | Description |
 |---|---|
 | `platformName` | `iOS` or `Android`. Optional: the session takes the platform from the device. If it is set and the device is of the other platform, the session does not start. |
-| `mobilecli:udid` | The id of the device, as listed by `mobilecli devices`. Optional when exactly one device is online. |
+| `mobilecli:udid` | The id of the device, as listed by `mobilecli devices --include-offline`. Optional when exactly one device is online. The mobilecli service starts an emulator or simulator that is not running. |
 | `mobilecli:app` | The app to install and start when the session starts, see [Apps](#apps). Optional. |
 | `mobilecli:options` | The settings of the engine, see [Settings](#settings). Optional. |
 
