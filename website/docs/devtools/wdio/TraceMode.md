@@ -239,7 +239,7 @@ The manifest is format version 2 (`manifestVersion: 2`). Artifact paths are rela
 Assertions surface as first-class action rows in the trace (on by default; set `captureAssertions: false` to opt out):
 
 - **`node:assert`** — captured across all three JavaScript adapters as `assert.<method>` rows. The Python adapter captures Python's own `assert` statement the same way; see the Python tab of [Selenium → Assertions](/docs/devtools/selenium#assertions).
-- **WebdriverIO `expect`** — passing *and* failing `expect(...)` matchers (`expect($el).toHaveText(...)`, `toBeExisting()`, …) appear as `expect.<matcher>` rows carrying the expected value, the element's source location, and a snapshot; the matcher's internal polling commands are suppressed so only the assertion shows.
+- **WebdriverIO `expect`** — passing *and* failing `expect(...)` matchers (`expect($el).toHaveText(...)`, `toBeExisting()`, …) appear as `expect.<matcher>` rows carrying the expected value, the element's source location, and a snapshot; the matcher's internal polling commands are suppressed so only the assertion shows. A failing `expect` on a plain value (`expect(text).toContain('x')`) runs the matcher bundled from Jest, which fires none of WebdriverIO's assertion hooks; it is still a failing `expect.<matcher>` row, placed at the `expect` call with the matcher's message. A passing one is not recorded.
 - **Nightwatch `browser.assert.*` / `browser.verify.*`** — native assertions surface as `assert.<m>` / `verify.<m>` rows.
 
 Passing assertions render green; failing ones render red with the error message.
