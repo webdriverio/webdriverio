@@ -15,6 +15,7 @@ After your initial test run completes, click on any test case or suite in the De
 - **Interactive rerunning** - Click any test or suite to re-execute it instantly
 - **Same dashboard window** - Reruns spawn a fresh test process and stream into the existing dashboard window, without opening new tabs
 - **Scrollable history** - Review any point in test execution
+- **Watch mode** - Under `wdio run wdio.conf.ts --watch`, every run after a spec file changes reports to the same dashboard: the rerun attaches to the browser session the last run left open and shows as a fresh run
 
 ## Demo
 
