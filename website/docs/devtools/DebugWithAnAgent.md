@@ -30,7 +30,7 @@ Run this in your project:
 claude mcp add wdio-mcp -- npx -y @wdio/mcp@latest
 ```
 
-Claude Code starts the server in your project, so it can read every trace under it. Claude Code searches the server's tools itself, so the trace tools are available from the start.
+Claude Code starts the server in your project, so it can read every trace under it. The trace tools stay hidden until the agent calls `enable_tools({ groups: ["traces"] })`, which it does when you ask about a trace, and Claude Code picks up the new tools straight away.
 
 </TabItem>
 <TabItem value="cursor" label="Cursor">
@@ -44,7 +44,7 @@ Add the server to `.cursor/mcp.json` in your project:
       "command": "npx",
       "args": ["-y", "@wdio/mcp@latest"],
       "env": {
-        "WDIO_MCP_TRACING_TOOLS": "1",
+        "WDIO_MCP_TOOLS": "traces",
         "WDIO_MCP_TRACE_ROOTS": "/absolute/path/to/project/test-results"
       }
     }
@@ -52,7 +52,7 @@ Add the server to `.cursor/mcp.json` in your project:
 }
 ```
 
-`WDIO_MCP_TRACING_TOOLS` lists the trace tools from the start. Without it they stay hidden until the agent calls `enable_tools({ groups: ["traces"] })`, which keeps them out of sessions that only drive a browser. Use an absolute path for `WDIO_MCP_TRACE_ROOTS`, since a relative one is resolved from the directory Cursor starts the server in.
+`WDIO_MCP_TOOLS=traces` lists the trace tools from the start and keeps the server's other optional groups hidden. Without it they stay hidden until the agent calls `enable_tools({ groups: ["traces"] })`. Use an absolute path for `WDIO_MCP_TRACE_ROOTS`, since a relative one is resolved from the directory Cursor starts the server in.
 
 </TabItem>
 <TabItem value="vscode" label="VS Code">
@@ -67,7 +67,7 @@ Add the server to `.vscode/mcp.json` in your project, then use it from Copilot's
       "command": "npx",
       "args": ["-y", "@wdio/mcp@latest"],
       "env": {
-        "WDIO_MCP_TRACING_TOOLS": "1",
+        "WDIO_MCP_TOOLS": "traces",
         "WDIO_MCP_TRACE_ROOTS": "${workspaceFolder}"
       }
     }
@@ -81,10 +81,10 @@ Add the server to `.vscode/mcp.json` in your project, then use it from Copilot's
 Every MCP client needs the same three things, written in its own settings file. Most clients, such as Windsurf, Gemini CLI and Claude Desktop, take the `mcpServers` shape shown for Cursor:
 
 - the command `npx -y @wdio/mcp@latest`, run over stdio;
-- `WDIO_MCP_TRACING_TOOLS=1`, so the trace tools are listed from the start;
+- `WDIO_MCP_TOOLS=traces`, so the trace tools are listed from the start;
 - `WDIO_MCP_TRACE_ROOTS` set to the absolute path of the folders your traces are in.
 
-Set `WDIO_MCP_TRACING_TOOLS` even if your agent could call `enable_tools` itself: some clients do not fetch the tool list again when a server changes it, and would never see the trace tools.
+Set `WDIO_MCP_TOOLS=traces` even if your agent could call `enable_tools` itself: some clients, such as Codex, do not fetch the tool list again when a server changes it, and would never see the trace tools.
 
 </TabItem>
 </Tabs>
@@ -183,7 +183,7 @@ Each answer is at most 8000 characters, about 2000 tokens, unless the agent pass
 The tools run on your machine and use no tokens themselves. Your agent's model reads three things:
 
 - **The answers.** A typical investigation calls six to eight tools and reads about 6,000 characters of answers, 1,500 to 2,000 tokens.
-- **The tool definitions.** While the trace tools are listed, their definitions and the server's instructions add about 4,700 tokens to every request (counted with Claude's tokenizer; other models count a little differently). That is why they stay hidden until `enable_tools` asks for them, unless `WDIO_MCP_TRACING_TOOLS` is set.
+- **The tool definitions.** While the trace tools are listed, their definitions and the server's instructions add about 4,700 tokens to every request (counted with Claude's tokenizer; other models count a little differently). That is why they stay hidden until `enable_tools` asks for them, unless `WDIO_MCP_TOOLS` names `traces`.
 - **The conversation so far.** Your client sends the whole conversation again with each tool call, so the input tokens it bills grow with every call. Measured with Claude, an investigation of six to eight calls billed about 40,000 input tokens and 1,500 output tokens, most of the input read from the prompt cache at a fraction of the usual price.
 
 Point the agent at the failed test, as in the examples above, rather than at a whole run: it then opens one trace and needs fewer calls.
@@ -194,7 +194,7 @@ Set these in the server's environment:
 
 | Variable | Default | Effect |
 |---|---|---|
-| `WDIO_MCP_TRACING_TOOLS` | unset | Any value but `0`, `false`, `no` or `off` lists the trace tools from the start. Unset, they wait for `enable_tools({ groups: ["traces"] })`, except in clients such as Claude Code that list every tool. |
+| `WDIO_MCP_TOOLS` | unset | `traces` lists the trace tools from the start; a comma-separated list such as `traces,mocks` lists those groups, and `all` lists every tool. Unset, the trace tools wait for `enable_tools({ groups: ["traces"] })`. |
 | `WDIO_MCP_TRACE_ROOTS` | the server's directory | Comma-separated folders a trace may be read from. A path is checked after resolving symlinks and `..`, so nothing outside them can be read. |
 | `WDIO_MCP_TRACE_HOSTS` | none | Comma-separated hosts a trace URL may be fetched from: an exact name, `*.example.com` for its subdomains, and `:port` for a port other than 443. Only https is fetched, every redirect is checked again, and local and private network addresses are refused. |
 | `WDIO_MCP_TRACE_REDACT` | on | `off` returns typed passwords and credential headers as they were recorded. |
