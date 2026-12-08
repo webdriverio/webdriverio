@@ -224,6 +224,34 @@ describe('WebDriverInterception', () => {
         })
     })
 
+    it('sends a header value that is not ASCII as the UTF-8 string of its bytes', async () => {
+        const browser = getResponseCollectionBrowserMock()
+        const mock = await WebDriverInterception.initiate('http://test.com/foo', {}, browser)
+        mock.respond('mocked')
+        browser.emit('network.responseStarted', {
+            ...getResponseCollectionRequestStub(),
+            response: {
+                status: 200,
+                headers: [
+                    // Chrome reads the UTF-8 bytes of "café" as Latin-1
+                    { name: 'X-Name', value: { type: 'string', value: 'caf\u00C3\u00A9' } },
+                    { name: 'X-Base64', value: { type: 'base64', value: Buffer.from('\u2713\n\u2713').toString('base64') } },
+                    // a Latin-1 "é", which is not UTF-8
+                    { name: 'X-Latin', value: { type: 'string', value: 'caf\u00E9' } }
+                ]
+            } as unknown as local.NetworkResponseData
+        })
+        expect(browser.networkProvideResponse).toHaveBeenCalledWith({
+            request: 'req-123',
+            body: { type: 'string', value: 'mocked' },
+            headers: [
+                { name: 'X-Name', value: { type: 'string', value: 'café' } },
+                { name: 'X-Base64', value: { type: 'string', value: '\u2713, \u2713' } },
+                { name: 'X-Latin', value: { type: 'string', value: 'caf\u00E9' } }
+            ]
+        })
+    })
+
     it('responds with JSON and text without a global Buffer', async () => {
         const browser = getResponseCollectionBrowserMock()
         const mock = await WebDriverInterception.initiate('http://test.com/foo', {}, browser)
