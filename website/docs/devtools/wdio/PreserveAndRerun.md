@@ -27,7 +27,7 @@ Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devto
 - **Command-by-command alignment** - Both runs are laid out side-by-side and aligned by command, so differences stand out instantly.
 - **Failure point highlighted** - Jumps you straight to the command where the two runs diverged.
 - **Assertion diff** - Shows the assertion that broke with Expected vs Received side-by-side.
-- **Network differences** - Below the commands, Compare lists each request whose order, status, response body or presence differs between the two runs. Each request shows the command it finished before, so a response that arrived before a click in one run and after it in the other is marked `order`; click its position to open that command. Requests are matched by method, path and call count, so changing hosts, ports and query strings do not count as differences.
+- **Network differences** - Below the commands, Compare lists both runs' requests and marks each one whose order, status, response body or presence differs between them; with **Differences only** on, it lists only those. Each request shows the command it finished before, so a response that arrived before a click in one run and after it in the other is marked `order`; click its position to open that command. Requests are matched by method, path and call count, so changing hosts, ports and query strings do not count as differences.
 - **Pop-out window** - Open the comparison in a separate, themed window for a roomier view.
 - **Flaky-test triage** - See which command differed between a pass and a fail without re-reading logs.
 
