@@ -115,8 +115,29 @@
         "id": "trace",
         "task": "Record a trace of a failing test so an agent can debug it",
         "query": "trace failing test debug",
-        "pages": ["/docs/devtools/wdio/trace-mode", "/docs/ai-agents"],
+        "pages": ["/docs/devtools/wdio/trace-mode", "/docs/ai-agents", "/docs/devtools/debug-webdriverio-tests"],
         "mustInclude": ["mode: 'trace'"]
+    },
+    {
+        "id": "debug-ci-failure",
+        "task": "Find out why a WebdriverIO test fails only in CI",
+        "query": "test fails only in CI debug",
+        "pages": ["/docs/devtools/debug-webdriverio-tests", "/docs/devtools/wdio/trace-mode"],
+        "mustInclude": ["retain-on-failure", "show-trace"]
+    },
+    {
+        "id": "debug-selenium",
+        "task": "Debug a failing Selenium WebDriver test by seeing the page, network and console at each step",
+        "query": "debug failing selenium test",
+        "pages": ["/docs/devtools/debug-selenium-tests", "/docs/devtools/selenium"],
+        "mustInclude": ["@wdio/selenium-devtools"]
+    },
+    {
+        "id": "debug-nightwatch",
+        "task": "Debug a failing Nightwatch.js test by seeing the page, network and console at each step",
+        "query": "debug failing nightwatch test",
+        "pages": ["/docs/devtools/debug-nightwatch-tests", "/docs/devtools/nightwatch"],
+        "mustInclude": ["@wdio/nightwatch-devtools"]
     },
     {
         "id": "upgrade",
