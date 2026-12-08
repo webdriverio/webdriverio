@@ -1,15 +1,21 @@
 ---
 id: debug-with-an-agent
 title: Debug with a Coding Agent
-description: "Let a coding agent such as Claude Code or Cursor find why a test failed by querying its DevTools trace through the WebdriverIO MCP server, a small piece at a time, with passwords and credential headers masked."
+description: "Let any MCP-capable coding agent, such as Claude Code, Cursor, VS Code with Copilot or Gemini CLI, find why a test failed by querying its DevTools trace through the WebdriverIO MCP server, a small piece at a time, with passwords and credential headers masked."
 ---
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-A [trace](/docs/devtools/wdio/trace-mode) holds everything a failed test did: every command with its arguments and error, the page at each step, the console and the network. That is more than an agent should read at once. The trace tools of the [WebdriverIO MCP server](/docs/mcp) let a coding agent ask for one piece at a time: the errors, one failed command with the test source around it, the console lines and requests around it, and the page as it was at that moment. Each answer is capped in size, so a whole investigation usually costs a few thousand tokens, and typed passwords and credential headers come back masked.
+A [trace](/docs/devtools/wdio/trace-mode) holds everything a failed test did: every command with its arguments and error, the page at each step, the console and the network. That is more than an agent should read at once. The trace tools of the [WebdriverIO MCP server](/docs/mcp) let a coding agent ask for one piece at a time: the errors, one failed command with the test source around it, the console lines and requests around it, and the page as it was at that moment. Each answer is capped in size, and typed passwords and credential headers come back masked.
 
 The tools read traces from every DevTools adapter: WebdriverIO, Selenium (Node.js and Python) and Nightwatch. They need no browser and start no session.
+
+## What you need
+
+- **An MCP client.** The tools are a standard [Model Context Protocol](https://modelcontextprotocol.io) server, so any agent that supports MCP and tool calls can use them, with any model: Claude Code, Cursor, VS Code with Copilot, Windsurf, Gemini CLI, Codex and others. A chat app without MCP support cannot.
+- **No account or API key.** The server runs on your machine from npm and reads trace files from your disk. It calls no service of its own; what it returns goes to your agent's model provider, as everything else in the conversation does.
+- **Traces from trace mode.** The tools read the `trace.zip` files that trace mode writes. Live mode streams to the dashboard and writes no zip, so turn on trace mode where you want to debug failures, usually in CI: see [Record traces](#record-traces).
 
 ## Set up the MCP server
 
@@ -21,10 +27,10 @@ The trace tools ship with `@wdio/mcp`. They read files only under the folders yo
 Run this in your project:
 
 ```sh
-claude mcp add -e WDIO_MCP_TRACE_ROOTS=./test-results wdio-mcp -- npx -y @wdio/mcp@latest
+claude mcp add wdio-mcp -- npx -y @wdio/mcp@latest
 ```
 
-Claude Code searches the server's tools itself, so the trace tools are available from the start.
+Claude Code starts the server in your project, so it can read every trace under it. Claude Code searches the server's tools itself, so the trace tools are available from the start.
 
 </TabItem>
 <TabItem value="cursor" label="Cursor">
@@ -49,13 +55,73 @@ Add the server to `.cursor/mcp.json` in your project:
 `WDIO_MCP_TRACING_TOOLS` lists the trace tools from the start. Without it they stay hidden until the agent calls `enable_tools({ groups: ["traces"] })`, which keeps them out of sessions that only drive a browser. Use an absolute path for `WDIO_MCP_TRACE_ROOTS`, since a relative one is resolved from the directory Cursor starts the server in.
 
 </TabItem>
+<TabItem value="vscode" label="VS Code">
+
+Add the server to `.vscode/mcp.json` in your project, then use it from Copilot's agent mode:
+
+```json title=".vscode/mcp.json"
+{
+  "servers": {
+    "wdio-mcp": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@wdio/mcp@latest"],
+      "env": {
+        "WDIO_MCP_TRACING_TOOLS": "1",
+        "WDIO_MCP_TRACE_ROOTS": "${workspaceFolder}"
+      }
+    }
+  }
+}
+```
+
+</TabItem>
+<TabItem value="other" label="Other clients">
+
+Every MCP client needs the same three things, written in its own settings file. Most clients, such as Windsurf, Gemini CLI and Claude Desktop, take the `mcpServers` shape shown for Cursor:
+
+- the command `npx -y @wdio/mcp@latest`, run over stdio;
+- `WDIO_MCP_TRACING_TOOLS=1`, so the trace tools are listed from the start;
+- `WDIO_MCP_TRACE_ROOTS` set to the absolute path of the folders your traces are in.
+
+Set `WDIO_MCP_TRACING_TOOLS` even if your agent could call `enable_tools` itself: some clients do not fetch the tool list again when a server changes it, and would never see the trace tools.
+
+</TabItem>
 </Tabs>
 
-Other clients work the same way: pass the variables in the server's environment. Every option is listed under [Configuration](#configuration).
+Every option is listed under [Configuration](#configuration).
 
 ## Record traces
 
-The agent reads the traces your tests write in trace mode. Each guide shows the setup for its framework: [WebdriverIO](/docs/devtools/debug-webdriverio-tests), [Selenium](/docs/devtools/debug-selenium-tests) and [Nightwatch](/docs/devtools/debug-nightwatch-tests). With `traceGranularity: 'test'`, every test writes its own zip, so the agent reads only the test that failed.
+The agent reads the traces your tests write in trace mode. Each guide shows the setup for its framework: [WebdriverIO](/docs/devtools/debug-webdriverio-tests), [Selenium](/docs/devtools/debug-selenium-tests) and [Nightwatch](/docs/devtools/debug-nightwatch-tests). In short:
+
+```js title="wdio.conf.js"
+services: [['devtools', { mode: 'trace', traceGranularity: 'test', tracePolicy: 'retain-on-failure' }]]
+```
+
+```js title="Selenium in Node.js"
+DevTools.configure({ mode: 'trace', traceGranularity: 'test', tracePolicy: 'retain-on-failure' })
+```
+
+```sh title="Selenium in Python"
+pytest --devtools-trace tests/
+```
+
+```js title="nightwatch.conf.js"
+globals: nightwatchDevtools({ mode: 'trace' })
+```
+
+With `traceGranularity: 'test'`, every test writes its own zip, so the agent reads only the test that failed, and `retain-on-failure` keeps only the tests that failed. Nightwatch's `describe`/`it` interface writes one trace per session instead, as its guide explains. The guides show how to turn trace mode on only in CI and keep the live dashboard on your machine.
+
+### Traces from CI
+
+The tools read files on your machine, or an https URL that needs no sign-in. A CI artifact usually needs one, so download it first. On GitHub Actions, with the `devtools-traces` artifact the guides upload:
+
+```sh
+gh run download <run-id> --name devtools-traces --dir test-results/ci
+```
+
+Then point the agent at `test-results/ci`. A trace stored where it can be fetched without credentials, such as a pre-signed bucket URL, can be opened by its URL once its host is listed in `WDIO_MCP_TRACE_HOSTS`.
 
 ## Ask about a failure
 
@@ -111,6 +177,16 @@ Every tool but `trace_open` takes the `trace` id that `trace_open` returned. The
 | `trace_transcript` | The trace's `transcript.md`, a page of lines at a time. Larger than the other tools' answers. |
 
 Each answer is at most 8000 characters, about 2000 tokens, unless the agent passes a larger `maxChars`. Long values are cut and say how long they were.
+
+## How many tokens it uses
+
+The tools run on your machine and use no tokens themselves. Your agent's model reads three things:
+
+- **The answers.** A typical investigation calls six to eight tools and reads about 6,000 characters of answers, 1,500 to 2,000 tokens.
+- **The tool definitions.** While the trace tools are listed, their definitions and the server's instructions add about 4,700 tokens to every request (counted with Claude's tokenizer; other models count a little differently). That is why they stay hidden until `enable_tools` asks for them, unless `WDIO_MCP_TRACING_TOOLS` is set.
+- **The conversation so far.** Your client sends the whole conversation again with each tool call, so the input tokens it bills grow with every call. Measured with Claude, an investigation of six to eight calls billed about 40,000 input tokens and 1,500 output tokens, most of the input read from the prompt cache at a fraction of the usual price.
+
+Point the agent at the failed test, as in the examples above, rather than at a whole run: it then opens one trace and needs fewer calls.
 
 ## Configuration
 
