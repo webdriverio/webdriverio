@@ -1,7 +1,7 @@
 import type { URLPattern } from 'urlpattern-polyfill'
 import type { local, remote } from 'webdriver'
 import type { RequestWithOptions, RespondWithOptions } from './types.js'
-import { encodeBase64 } from '../base64.js'
+import { encodeBase64, decodeBase64 } from '../base64.js'
 
 type Overwrite<T> = Omit<T extends RequestWithOptions ? remote.NetworkContinueRequestParameters : remote.NetworkContinueResponseParameters, 'request'>
 
@@ -80,6 +80,47 @@ export function parseOverwrite<
 }
 
 const URL_PATTERN_SYNTAX = /[*:(){}?+\\]/
+
+// they describe the bytes of the body, which `respond()` always replaces
+const BODY_HEADERS = ['content-length', 'content-encoding', 'transfer-encoding']
+
+/**
+ * The headers to answer a fetched response with: its own headers, with a header
+ * of the overwrite replacing every header of the same name (in any case).
+ * Without them the browser answers with no headers at all, so for example the
+ * CORS headers are gone and a cross-origin `fetch()` fails.
+ *
+ * A header the response repeats is sent once, with its values joined by commas:
+ * Chrome reports the values joined by line breaks, and refuses a header value
+ * with a line break, which leaves the request paused. `Set-Cookie`, whose values
+ * cannot be joined, is left out: the browser has stored those cookies already.
+ * @param responseHeaders headers of the fetched response
+ * @param headersOverwrite headers of the overwrite, if any
+ */
+export function mergeResponseHeaders(
+    responseHeaders: remote.NetworkHeader[],
+    headersOverwrite: remote.NetworkHeader[] = []
+): remote.NetworkHeader[] {
+    const replaced = new Set([...BODY_HEADERS, 'set-cookie', ...headersOverwrite.map(({ name }) => name.toLowerCase())])
+    const kept = new Map<string, remote.NetworkHeader>()
+    for (const { name, value } of responseHeaders) {
+        const key = name.toLowerCase()
+        if (replaced.has(key)) {
+            continue
+        }
+        const text = headerText(value)
+        const previous = kept.get(key)
+        kept.set(key, previous
+            ? { name: previous.name, value: { type: 'string', value: `${headerText(previous.value)}, ${text}` } }
+            : { name, value: { type: 'string', value: text } })
+    }
+    return [...kept.values(), ...headersOverwrite]
+}
+
+function headerText(value: remote.NetworkBytesValue) {
+    const text = value.type === 'base64' ? new TextDecoder().decode(decodeBase64(value.value)) : value.value
+    return text.split('\n').map((part) => part.trim()).filter(Boolean).join(', ')
+}
 
 export function getPatternParam(pattern: URLPattern, key: keyof Omit<remote.NetworkUrlPatternPattern, 'type'>) {
     const value = pattern[key]

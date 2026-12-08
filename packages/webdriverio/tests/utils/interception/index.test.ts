@@ -169,6 +169,61 @@ describe('WebDriverInterception', () => {
         expect(first.networkAddDataCollector).toHaveBeenCalledTimes(2)
     })
 
+    describe('the headers of a fetched response', () => {
+        const header = (name: string, value: string) => ({ name, value: { type: 'string' as const, value } })
+        const fetchedResponse = () => ({
+            ...getResponseCollectionRequestStub(),
+            response: {
+                status: 200,
+                headers: [
+                    header('Content-Type', 'application/json'),
+                    header('Access-Control-Allow-Origin', '*'),
+                    header('Content-Length', '15'),
+                    header('Content-Encoding', 'gzip'),
+                    header('Set-Cookie', 'a=1\nb=2'),
+                    header('Cache-Control', 'no-cache\nno-store'),
+                    header('Vary', 'Origin'),
+                    { name: 'vary', value: { type: 'base64' as const, value: Buffer.from('Accept').toString('base64') } }
+                ]
+            } as unknown as local.NetworkResponseData
+        })
+
+        it('keeps the headers of the response, once each, without the ones of the replaced body or the cookies', async () => {
+            const browser = getResponseCollectionBrowserMock()
+            const mock = await WebDriverInterception.initiate('http://test.com/foo', {}, browser)
+            mock.respond({ mocked: true })
+            browser.emit('network.responseStarted', fetchedResponse())
+            expect(browser.networkProvideResponse).toHaveBeenCalledWith({
+                request: 'req-123',
+                body: { type: 'string', value: '{"mocked":true}' },
+                headers: [
+                    header('Content-Type', 'application/json'),
+                    header('Access-Control-Allow-Origin', '*'),
+                    header('Cache-Control', 'no-cache, no-store'),
+                    header('Vary', 'Origin, Accept')
+                ]
+            })
+        })
+
+        it('replaces a header of the response with the one of the same name, in any case', async () => {
+            const browser = getResponseCollectionBrowserMock()
+            const mock = await WebDriverInterception.initiate('http://test.com/foo', {}, browser)
+            mock.respond('plain', { headers: { 'content-type': 'text/plain', 'x-extra': '1' } })
+            browser.emit('network.responseStarted', fetchedResponse())
+            expect(browser.networkProvideResponse).toHaveBeenCalledWith({
+                request: 'req-123',
+                body: { type: 'string', value: 'plain' },
+                headers: [
+                    header('Access-Control-Allow-Origin', '*'),
+                    header('Cache-Control', 'no-cache, no-store'),
+                    header('Vary', 'Origin, Accept'),
+                    header('content-type', 'text/plain'),
+                    header('x-extra', '1')
+                ]
+            })
+        })
+    })
+
     it('responds with JSON and text without a global Buffer', async () => {
         const browser = getResponseCollectionBrowserMock()
         const mock = await WebDriverInterception.initiate('http://test.com/foo', {}, browser)
@@ -682,7 +737,8 @@ describe('WebDriverInterception', () => {
                 method: 'GET',
                 request: 123,
                 headers: [{ name: 'foo', value: { type: 'string', value: 'bar' } }]
-            }
+            },
+            response: { status: 200, headers: [{ name: 'bar', value: { type: 'string', value: 'foo' } }] }
         })
         expect(browser.networkProvideResponse).toHaveBeenCalledTimes(1)
         expect(browser.networkProvideResponse).toHaveBeenCalledWith({
@@ -699,12 +755,14 @@ describe('WebDriverInterception', () => {
                 method: 'GET',
                 request: 123,
                 headers: [{ name: 'foo', value: { type: 'string', value: 'bar' } }]
-            }
+            },
+            response: { status: 200, headers: [{ name: 'bar', value: { type: 'string', value: 'foo' } }] }
         })
         expect(browser.networkProvideResponse).toHaveBeenCalledTimes(1)
         expect(browser.networkProvideResponse).toHaveBeenCalledWith({
             request: 123,
-            body: { type: 'string', value: '{"foo":"bar"}' }
+            body: { type: 'string', value: '{"foo":"bar"}' },
+            headers: [{ name: 'bar', value: { type: 'string', value: 'foo' } }]
         })
         browser.emit('network.responseStarted', {
             isBlocked: true,
@@ -714,7 +772,8 @@ describe('WebDriverInterception', () => {
                 method: 'GET',
                 request: 123,
                 headers: [{ name: 'foo', value: { type: 'string', value: 'bar' } }]
-            }
+            },
+            response: { status: 200, headers: [{ name: 'bar', value: { type: 'string', value: 'foo' } }] }
         })
         expect(browser.networkProvideResponse).toHaveBeenCalledTimes(2)
         expect(browser.networkProvideResponse).toHaveBeenCalledWith({
@@ -742,7 +801,8 @@ describe('WebDriverInterception', () => {
         expect(browser.networkProvideResponse).toHaveBeenCalledTimes(1)
         expect(browser.networkProvideResponse).toHaveBeenCalledWith({
             request: 123,
-            body: { type: 'string', value: 'hello' }
+            body: { type: 'string', value: 'hello' },
+            headers: [{ name: 'bar', value: { type: 'string', value: 'foo' } }]
         })
         expect(mock.getBinaryResponse('123')).toBeNull()
     })
