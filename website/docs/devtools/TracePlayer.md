@@ -45,7 +45,7 @@ npx show-trace a/trace.zip b/trace.zip           # several zips
 
 - Each zip is read once, as the list fills in, and kept for when it is picked.
 - Anything in the folder that is not a `.zip` (screenshots, videos, the artifacts manifest) is skipped. A zip that cannot be opened stays in the list with the reason, and the rest open normally.
-- A zip records no test state, so the outcome is read from the trace itself: **failed** when an action or step in it failed, **passed** when it holds actions and none failed, **unknown** when it holds none. An assertion library that records no row (a jest `expect`, chai) can fail a test whose trace still reads as passed.
+- A zip records no test state, so the outcome is read from the trace itself: **failed** when an action or step in it failed, **passed** when it holds actions and none failed, **unknown** when it holds none. An assertion that records no row (Nightwatch's `expect` API, or an `expect` a spec imports from `@jest/globals` instead of using jest's global one) can fail a test whose trace still reads as passed.
 - One zip opens exactly as before, with no list.
 
 ### Opening a trace someone else recorded
