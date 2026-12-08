@@ -23,7 +23,7 @@ Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devto
 
 ## Replay the recorded network, or rerun live
 
-Preserve & Rerun reruns the failure as it happened: with the network responses the failing run recorded. The **Compare** tab then reruns the test against that same baseline, as often as you like, in two ways:
+Preserve & Rerun reruns the failure as it happened: with the network responses the failing run recorded. Once you have chosen **Rerun live** in Compare, Preserve & Rerun on that test reruns live too, until you choose **Replay network** again. The **Compare** tab then reruns the test against that same baseline, as often as you like, in two ways:
 
 - **Replay network** reruns it with every `fetch` / `XMLHttpRequest` call answered from the baseline's recording instead of the server. A call is matched by method and URL, and by how many times the test had made it, so the third call to an endpoint gets the third recorded response. Counting starts when the test starts, so requests made by session setup and `before` hooks are left alone. In Firefox page loads and form submits are replayed too.
 - **Rerun live** reruns the test against the real server.
