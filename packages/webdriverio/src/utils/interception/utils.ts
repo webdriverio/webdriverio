@@ -133,7 +133,8 @@ function headerBytes(value: remote.NetworkBytesValue) {
         : [...value.value].every((char) => char.charCodeAt(0) <= 0xFF)
             ? value.value
             : String.fromCharCode(...new TextEncoder().encode(value.value))
-    return bytes.split('\n').map((part) => part.trim()).filter(Boolean).join(', ')
+    // only HTTP whitespace: `trim()` would also drop 0xA0, the last byte of a UTF-8 character like `à`
+    return bytes.split('\n').map((part) => part.replace(/^[ \t\r]+|[ \t\r]+$/g, '')).filter(Boolean).join(', ')
 }
 
 function bytesValue(bytes: string): remote.NetworkBytesValue {

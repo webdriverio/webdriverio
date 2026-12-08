@@ -236,6 +236,8 @@ describe('WebDriverInterception', () => {
                     // Chrome reads the UTF-8 bytes of "café" as Latin-1
                     { name: 'X-Name', value: { type: 'string', value: 'caf\u00C3\u00A9' } },
                     { name: 'X-Base64', value: { type: 'base64', value: Buffer.from('\u2713\n\u2713').toString('base64') } },
+                    // the UTF-8 bytes of "à" end with 0xA0, which `trim()` takes for a space
+                    { name: 'X-Trim', value: { type: 'base64', value: Buffer.from(' à\r').toString('base64') } },
                     // a Latin-1 "é", which is not UTF-8
                     { name: 'X-Latin', value: { type: 'string', value: 'caf\u00E9' } }
                 ]
@@ -247,6 +249,7 @@ describe('WebDriverInterception', () => {
             headers: [
                 { name: 'X-Name', value: { type: 'string', value: 'café' } },
                 { name: 'X-Base64', value: { type: 'string', value: '\u2713, \u2713' } },
+                { name: 'X-Trim', value: { type: 'string', value: 'à' } },
                 { name: 'X-Latin', value: { type: 'string', value: 'caf\u00E9' } }
             ]
         })
