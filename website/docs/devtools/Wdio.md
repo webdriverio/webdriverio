@@ -51,6 +51,7 @@ services: [['devtools', options]]
 | `port` | `number` | `3000` (a free port is used if it is taken) | Port the DevTools UI server listens on |
 | `hostname` | `string` | `'localhost'` | Hostname the DevTools UI server binds to |
 | `devtoolsCapabilities` | `Capabilities` | Chrome 1600x1200 | Capabilities used to open the DevTools UI window |
+| `warmReruns` | `boolean` | `true` | Run the dashboard's reruns in a browser session kept open for each spec file ([see Interactive Test Rerunning](/docs/devtools/wdio/interactive-test-rerunning)) |
 | `screencast` | `ScreencastOptions` | - | Session video recording ([see Screencast](/docs/devtools/wdio/screencast)) |
 | `mode` | `'live' \| 'trace'` | `'live'` | `live` opens the DevTools UI; `trace` skips it and writes a portable artifact instead ([see Trace Mode](/docs/devtools/wdio/trace-mode)) |
 | `traceFormat` | `'zip' \| 'ndjson-directory'` | `'zip'` | Trace artifact layout — single archive vs unpacked directory. Only applies when `mode: 'trace'` |
