@@ -47,18 +47,28 @@ class WebDriverError extends Error {
 }
 
 /**
+ * Whether the descriptor of the browser named `name` holds a browser command. An element command
+ * added with the name of a browser command replaces that command in the descriptors of the
+ * browser, so the name alone doesn't tell.
+ */
+function isBrowserCommand (name: string, descriptor: PropertyDescriptor): boolean {
+    return Object.prototype.hasOwnProperty.call(browserCommands, name) &&
+        'value' in descriptor &&
+        unwrapCommand(descriptor.value) === browserCommands[name as keyof typeof browserCommands]
+}
+
+/**
  * The descriptors of an element that `parent` finds: the commands of the browser without the
  * browser-only commands, the element commands (an element of another held browsing context runs
  * the classic element endpoints in its own context), and the `emit` of the parent.
  */
 function elementProperties (parent: WebdriverIO.Browser | WebdriverIO.Element, browser: WebdriverIO.Browser): PropertyDescriptorMap {
-    const browserCommandKeys = Object.keys(browserCommands)
     const propertiesObject: PropertyDescriptorMap = {
         /**
          * filter out browser commands from object
          */
         ...(Object.entries(clone(browser.__propertiesObject__)).reduce((commands, [name, descriptor]) => {
-            if (!browserCommandKeys.includes(name)) {
+            if (!isBrowserCommand(name, descriptor)) {
                 // the browser wrapped its commands: the element wraps the command itself, so its hooks run once
                 if ('value' in descriptor) {
                     descriptor.value = unwrapCommand(descriptor.value)
