@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import { describe, it, expect, afterEach, vi } from 'vitest'
 
 import { SCRIPT_PREFIX, SCRIPT_SUFFIX } from '../../../src/commands/constant.js'
@@ -292,6 +293,48 @@ describe('BiDi blob serialization', () => {
         expect(files[0]).toBeInstanceOf(File)
         expect(files[0].name).toBe('z.txt')
         expect(await files[0].text()).toBe('z')
+    })
+
+    it('returns a Window from another realm without reading its getters', async () => {
+        const frameWindow = runInNewContext(`
+            const frameWindow = Object.create({
+                [Symbol.toStringTag]: 'Window'
+            })
+            Object.defineProperty(frameWindow, 'localStorage', {
+                enumerable: true,
+                get () {
+                    throw new Error('SecurityError: access denied')
+                }
+            })
+            Object.defineProperty(frameWindow, 'context', {
+                enumerable: true,
+                value: 'frame-1'
+            })
+            frameWindow
+        `)
+
+        // A frame's window belongs to another realm, so the local Window
+        // constructor does not match even though it exists.
+        vi.stubGlobal('Window', class Window {})
+        try {
+            const result = await runInBrowser<{ context: string }>(
+                (value) => value,
+                undefined,
+                [frameWindow]
+            )
+            expect(result.context).toBe('frame-1')
+        } finally {
+            vi.unstubAllGlobals()
+        }
+    })
+
+    it('does not treat an object that only brands itself as a Window as a host value', async () => {
+        await expect(runInBrowser(() => ({
+            [Symbol.toStringTag]: 'Window',
+            get localStorage () {
+                throw new Error('SecurityError: access denied')
+            }
+        }))).rejects.toThrow('SecurityError: access denied')
     })
 
     it('keeps own fields on an object that only brands itself as a Blob', async () => {
