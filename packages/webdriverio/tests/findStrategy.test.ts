@@ -463,6 +463,18 @@ describe('selector strategies helper', () => {
         expect(element.value).toBe('.ui-cloud__sec__develop-content__app-grid:nth-child(1)')
     })
 
+    it('keeps the whole value of a directly specified strategy that spans multiple lines', () => {
+        let element = findStrategy('-android uiautomator:new UiSelector()\n    .className("android.widget.Button")\n    .text("OK")')
+        expect(element.using).toBe('-android uiautomator')
+        expect(element.value).toBe('new UiSelector()\n    .className("android.widget.Button")\n    .text("OK")')
+        element = findStrategy('-ios predicate string:type == \'XCUIElementTypeButton\'\n    AND label == \'OK\'')
+        expect(element.using).toBe('-ios predicate string')
+        expect(element.value).toBe('type == \'XCUIElementTypeButton\'\n    AND label == \'OK\'')
+        element = findStrategy('xpath://form[@id="login"]\n    //button[@type="submit"]')
+        expect(element.using).toBe('xpath')
+        expect(element.value).toBe('//form[@id="login"]\n    //button[@type="submit"]')
+    })
+
     it('should allow unsupported selector strategies if w3c is used as we need support it in Appium', () => {
         expect(() => findStrategy('accessibility id:foobar accessibility id'))
             .not.toThrow()
