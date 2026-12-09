@@ -126,7 +126,33 @@ const defineStrategy = function (selector: SelectorStrategy) {
     }
 }
 
-const LOWER_CASE_TRANSLATION = '"ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"'
+const UPPER_CASE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+const LOWER_CASE_LETTERS = 'abcdefghijklmnopqrstuvwxyz'
+
+/**
+ * XPath 1.0 has no `lower-case()`, so `translate()` only folds the letters it
+ * is given. Next to A-Z, add the upper case form of every other letter of the
+ * lower cased query, e.g. `Ü` for `über`, so the page text `ÜBER` matches too.
+ * Letters whose case forms aren't a single character each (e.g. `ß`) are left out.
+ */
+function getLowerCaseTranslation (lowerCaseQuery: string) {
+    let upper = UPPER_CASE_LETTERS
+    let lower = LOWER_CASE_LETTERS
+    for (const char of new Set(lowerCaseQuery)) {
+        const upperChar = char.toUpperCase()
+        if (
+            upperChar === char ||
+            upper.includes(upperChar) ||
+            [...upperChar].length !== 1 ||
+            upperChar.toLowerCase() !== char
+        ) {
+            continue
+        }
+        upper += upperChar
+        lower += char
+    }
+    return `${toXPathStringLiteral(upper)}, ${toXPathStringLiteral(lower)}`
+}
 
 /**
  * XPath approximation of an accessible name lookup.
@@ -371,12 +397,14 @@ export const findStrategy = function (
             )
         }
         const partialNot = ` and not(${`.//${tag || '*'}${conditions.length ? `[${conditions.join(' and ')}]` : ''}`})`
-        const literal = toXPathStringLiteral(insensitive ? query.toLowerCase() : query)
+        const lowerCaseQuery = query.toLowerCase()
+        const literal = toXPathStringLiteral(insensitive ? lowerCaseQuery : query)
+        const lowerCaseTranslation = getLowerCaseTranslation(lowerCaseQuery)
         if (insensitive) {
             conditions.push(
                 partial
-                    ? `contains(translate(., ${LOWER_CASE_TRANSLATION}), ${literal})${partialNot}`
-                    : `normalize-space(translate(text(), ${LOWER_CASE_TRANSLATION})) = ${literal}`)
+                    ? `contains(translate(., ${lowerCaseTranslation}), ${literal})${partialNot}`
+                    : `normalize-space(translate(text(), ${lowerCaseTranslation})) = ${literal}`)
         } else {
             conditions.push(partial ? `contains(., ${literal})${partialNot}` : `normalize-space(text()) = ${literal}`)
         }
@@ -386,7 +414,7 @@ export const findStrategy = function (
             conditions.pop()
             conditions.push(
                 `not(${value})`,
-                insensitive ? `normalize-space(translate(., ${LOWER_CASE_TRANSLATION})) = ${literal}` : `normalize-space() = ${literal}`
+                insensitive ? `normalize-space(translate(., ${lowerCaseTranslation})) = ${literal}` : `normalize-space() = ${literal}`
             )
             value = value + ' | ' + getValue()
         }

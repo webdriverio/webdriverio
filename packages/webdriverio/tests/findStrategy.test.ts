@@ -136,6 +136,16 @@ describe('selector strategies helper', () => {
         expect(element.value).toBe(`.//button[normalize-space(translate(text(), ${translation})) = "save draft"] | .//button[not(.//button[normalize-space(translate(text(), ${translation})) = "save draft"]) and normalize-space(translate(., ${translation})) = "save draft"]`)
     })
 
+    it('should lowercase the non-ASCII letters of a case-insensitive query in the page text', () => {
+        let translation = '"ABCDEFGHIJKLMNOPQRSTUVWXYZÜ", "abcdefghijklmnopqrstuvwxyzü"'
+        let element = findStrategy('div.=ÜBER uns')
+        expect(element.value).toBe(`.//div[normalize-space(translate(text(), ${translation})) = "über uns"] | .//div[not(.//div[normalize-space(translate(text(), ${translation})) = "über uns"]) and normalize-space(translate(., ${translation})) = "über uns"]`)
+
+        translation = '"ABCDEFGHIJKLMNOPQRSTUVWXYZÉ", "abcdefghijklmnopqrstuvwxyzé"'
+        element = findStrategy('p.*=école')
+        expect(element.value).toBe(`.//p[contains(translate(., ${translation}), "école") and not(.//p)]`)
+    })
+
     it('should find an element by tag name + id + similar content', () => {
         let element = findStrategy('h1=Christian')
         expect(element.using).toBe('xpath')
