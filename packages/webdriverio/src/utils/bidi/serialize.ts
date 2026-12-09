@@ -150,6 +150,13 @@ const SERIALIZER_HELPER = `
         if (typeof Window !== 'undefined' && value instanceof Window) {
             return true;
         }
+        // A frame's window belongs to another realm, so 'instanceof Window'
+        // fails. Window is a [Global] interface, so the tag comes from its
+        // realm's prototype. An own tag is user data, as for Blob and FileList.
+        if (__wdioTag(value) === '[object Window]' &&
+            !Object.prototype.hasOwnProperty.call(value, Symbol.toStringTag)) {
+            return true;
+        }
         if (value instanceof Date || value instanceof RegExp) {
             return true;
         }
