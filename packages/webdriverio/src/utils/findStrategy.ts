@@ -397,9 +397,9 @@ export const findStrategy = function (
             )
         }
         const partialNot = ` and not(${`.//${tag || '*'}${conditions.length ? `[${conditions.join(' and ')}]` : ''}`})`
-        const lowerCaseQuery = query.toLowerCase()
-        const literal = toXPathStringLiteral(insensitive ? lowerCaseQuery : query)
-        const lowerCaseTranslation = getLowerCaseTranslation(lowerCaseQuery)
+        const searchQuery = insensitive ? query.toLowerCase() : query
+        const literal = toXPathStringLiteral(searchQuery)
+        const lowerCaseTranslation = insensitive ? getLowerCaseTranslation(searchQuery) : ''
         if (insensitive) {
             conditions.push(
                 partial
