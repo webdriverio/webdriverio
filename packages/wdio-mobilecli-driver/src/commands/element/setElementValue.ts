@@ -1,4 +1,4 @@
-import { act, focusForFill } from '../../screen.js'
+import { act, focusForFill, isPickerWheel, turnPickerWheel, waitForActionable } from '../../screen.js'
 import type { Session, TextOptions } from '../../types.js'
 
 /**
@@ -13,11 +13,20 @@ import type { Session, TextOptions } from '../../types.js'
  * that calls this function, see `getApiCommands`. It is logged and sent to
  * the reporters as `setElementValue`, like a command.
  * Mobilewright: `locator.fill()`. mobilecli: `device.io.fill`
+ *
+ * On an iOS picker wheel it turns the wheel to the text, as `addValue()`
+ * does. mobilecli: `device.io.picker`
  * @param  options  for `setValue(text, { mask: true })`: the text is not
  *                  logged
  */
 export async function setElementValue (session: Session, elementId: string, text: string, options?: TextOptions) {
-    await focusForFill(session, elementId)
+    const node = await waitForActionable(session, elementId)
+    if (isPickerWheel(node)) {
+        await turnPickerWheel(session, node, String(text))
+        return null
+    }
+
+    await focusForFill(session, elementId, node)
     await act(session, 'device.io.fill', { text: String(text) }, undefined, { mask: options?.mask === true })
     return null
 }

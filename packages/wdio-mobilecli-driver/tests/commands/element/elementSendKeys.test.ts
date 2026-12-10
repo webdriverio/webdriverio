@@ -4,8 +4,23 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { elementSendKeys } from '../../../src/commands/element/elementSendKeys.js'
 import { IOS_DEVICE, getRequests, mockServer } from '../../__fixtures__/server.js'
 import { NO_WAIT, createSession, findElementId, getMethods, mockInput } from '../../__fixtures__/session.js'
+import type { TreeNode } from '../../../src/tree.js'
 
 vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdio/logger')))
+
+const PICKER_WHEEL: TreeNode = {
+    ref: '@e9',
+    type: 'PickerWheel',
+    value: 'Select an item...',
+    rect: { x: 9, y: 621, width: 384, height: 291 }
+}
+
+function mockPickerWheel () {
+    return mockServer({
+        'device.dump.ui': () => ({ elements: [PICKER_WHEEL] }),
+        'device.io.picker': () => undefined
+    })
+}
 
 afterEach(() => {
     vi.useRealTimers()
@@ -80,5 +95,19 @@ describe('elementSendKeys', () => {
 
         await expect(elementSendKeys(session, input, 'Hello')).rejects.toThrow(expect.objectContaining({ name: 'MobilecliTimeoutError' }))
         expect(getMethods(fetchMock)).toEqual(['dump.ui'])
+    })
+
+    it('turns an iOS picker wheel to the text instead of typing, as XCUITest does', async () => {
+        const session = createSession()
+        const fetchMock = mockPickerWheel()
+        const wheel = await findElementId(session, 'class name', 'XCUIElementTypePickerWheel')
+
+        expect(await elementSendKeys(session, wheel, 'webdriver.io is awesome')).toBe(null)
+
+        expect(getMethods(fetchMock)).not.toContain('io.tap')
+        expect(getRequests(fetchMock).at(-1)).toEqual({
+            method: 'device.io.picker',
+            params: { deviceId: IOS_DEVICE.id, x: 201, y: 767, value: 'webdriver.io is awesome' }
+        })
     })
 })
