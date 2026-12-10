@@ -37,6 +37,10 @@ Compare highlights the button the latest run came from. Run both and read them t
 | passes | passes | A timing race the recorded data does not reproduce |
 | fails | fails | Not flaky: the test or the app is broken |
 
+Compare reads the pair for you: once the latest replayed and the latest live rerun have both finished, the reading appears under **Latest run**, for example "Failed when replayed, passed live: the recorded data caused it." After only one of them, it names the rerun to try next. Only reruns started from the dashboard count: a run started from a terminal records nothing, and neither does a rerun started while that test is still running.
+
+In a replayed rerun, Compare's network section marks each request answered from the recording as **replayed**, and the Network tab's request details say it was served from the baseline's recording. An unmarked request reached the server. Nightwatch marks them only with its `bidi: true` option, since without it its network rows do not come from WebDriver BiDi.
+
 Replay needs WebDriver BiDi, which Chrome, Edge and Firefox provide. In Chrome and Edge page loads, scripts and images always reach the server: ChromeDriver cannot answer a page load held while a click or another WebDriver command waits for it. If the baseline recorded nothing this browser can be served (a server-rendered page in Chrome, or a Safari or Appium session), Preserve & Rerun reruns live instead and **Replay network** does not rerun, and a notice in the dashboard says why. A rerun browser without BiDi logs a warning and lets its requests reach the server.
 
 ## Key Features
