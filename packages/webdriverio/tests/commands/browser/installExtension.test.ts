@@ -81,6 +81,73 @@ describe('installExtension', () => {
         })
     })
 
+    it('sends the Firefox private browsing flag only when it is requested', async () => {
+        const browser = await bidiBrowser()
+
+        await browser.installExtension('./dist', { allowPrivateBrowsing: true })
+
+        expect(browser.webExtensionInstall).toHaveBeenLastCalledWith({
+            extensionData: {
+                type: 'path',
+                path: path.resolve('./dist')
+            },
+            'moz:allowPrivateBrowsing': true
+        })
+
+        await browser.installExtension({ base64: 'Ynl0ZXM=', allowPrivateBrowsing: false })
+
+        expect(browser.webExtensionInstall).toHaveBeenLastCalledWith({
+            extensionData: {
+                type: 'base64',
+                value: 'Ynl0ZXM='
+            },
+            'moz:allowPrivateBrowsing': false
+        })
+    })
+
+    it('omits the Firefox private browsing flag when it is not specified', async () => {
+        const browser = await bidiBrowser()
+
+        await browser.installExtension('./dist')
+
+        expect(browser.webExtensionInstall).toHaveBeenLastCalledWith({
+            extensionData: {
+                type: 'path',
+                path: path.resolve('./dist')
+            }
+        })
+    })
+
+    it('passes allowPrivateBrowsing to Firefox installAddOn only when specified', async () => {
+        const browser = await remote({
+            baseUrl: 'http://foobar.com',
+            capabilities: {
+                browserName: 'firefox',
+                keepBrowserName: true
+            }
+        })
+        vi.mocked(fetch).mockClear()
+
+        await browser.installAddOn('Ynl0ZXM=', true, true)
+
+        const [requestUrl, request] = vi.mocked(fetch).mock.calls.at(-1)!
+        expect((requestUrl as URL).pathname).toBe('/session/foobar-123/moz/addon/install')
+        expect(JSON.parse((request as { body: string }).body)).toEqual({
+            addon: 'Ynl0ZXM=',
+            temporary: true,
+            allowPrivateBrowsing: true
+        })
+
+        vi.mocked(fetch).mockClear()
+        await browser.installAddOn('Ynl0ZXM=', true)
+
+        const [, requestWithoutFlag] = vi.mocked(fetch).mock.calls.at(-1)!
+        expect(JSON.parse((requestWithoutFlag as { body: string }).body)).toEqual({
+            addon: 'Ynl0ZXM=',
+            temporary: true
+        })
+    })
+
     it.each(['.zip', '.xpi', '.crx', '.ZIP'])('maps a %s archive to archivePath', async (ext) => {
         const browser = await bidiBrowser()
         const relative = `./ext${ext}`

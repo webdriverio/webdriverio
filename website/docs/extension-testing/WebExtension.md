@@ -140,6 +140,19 @@ The session has to speak WebDriver BiDi. A classic session throws `installExtens
 
 `uninstallExtension` takes the id string `installExtension` returned.
 
+### Firefox private browsing
+
+Firefox can enable an installed extension in private browsing windows. For `installAddOn`, pass `true` as the third argument. For `installExtension`, pass `{ allowPrivateBrowsing: true }` as the second argument, or include it in the `{ base64 }` object:
+
+```js
+await browser.installAddOn(extension.toString('base64'), true, true)
+
+const id = await browser.installExtension('./dist', { allowPrivateBrowsing: true })
+const idFromBytes = await browser.installExtension({ base64, allowPrivateBrowsing: true })
+```
+
+WebdriverIO only sends the Firefox `allowPrivateBrowsing` / `moz:allowPrivateBrowsing` parameter when you specify it, so drivers and Firefox versions that do not support it do not reject the request.
+
 ### Chromium
 
 Chrome and Edge implement `webExtension.install` and leave it switched off until you start the browser with `--enable-unsafe-extension-debugging` and `--remote-debugging-pipe`. Chrome 136 and newer also require `--user-data-dir` whenever `--remote-debugging-pipe` is set. Without those arguments the command fails with `unknown error - Method not available`.
