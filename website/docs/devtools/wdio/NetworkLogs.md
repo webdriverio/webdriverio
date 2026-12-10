@@ -14,6 +14,12 @@ Monitor and inspect all network activity during your tests. DevTools captures ev
 
 This is invaluable for debugging API issues, identifying slow requests, validating data payloads, and understanding your application's network behavior during tests.
 
+## Requests still waiting
+
+A request is listed when the browser sends it, and its row is completed when the answer arrives. A request still waiting when the test ends, such as a slow API the test timed out on, stays in the list with no status, in the dashboard and in a reopened trace, so the trace shows it was sent. A request the browser gave up on is listed as failed with its error, which a request still waiting never has.
+
+On Nightwatch without its `bidi` option, the Chrome performance log lists a request once a read of the log shows it start, and completes its row on the read that shows it finish. Where only the page's own Resource Timing fills the tab (see below), a request appears once it finishes.
+
 ## Without WebDriver BiDi
 
 Safari and every session Appium serves (Safari on iOS, Chrome on Android) expose no WebDriver BiDi, so there the Network tab is filled by the page itself, through the same injected collector that records the DOM. It uses two sources of the page's own:
