@@ -3,7 +3,7 @@ import { ELEMENT_KEY } from 'webdriver'
 
 import { PACKAGE_NAME, SUPPORTED_STRATEGIES } from './constants.js'
 import { ElementError, type Observation } from './elements.js'
-import { findNodes, isNodeEnabled, isNodeVisible, isSupportedStrategy, type DumpResult, type TreeNode } from './tree.js'
+import { findNodes, isNodeEnabled, isNodeVisible, toTreeSelector, type DumpResult, type TreeNode } from './tree.js'
 import type { Session } from './types.js'
 
 const log = logger(PACKAGE_NAME)
@@ -84,16 +84,18 @@ export async function act (
  *   needs a new look every time.
  * @return the element references, in the order of the UI tree
  */
-export async function findElementReferences (session: Session, using: string, value: string) {
-    if (!isSupportedStrategy(using)) {
+export async function findElementReferences (session: Session, requestedUsing: string, requestedValue: string) {
+    const selector = toTreeSelector(requestedUsing, requestedValue, session.device.platform)
+    if (!selector) {
         const error = new Error(
-            `The selector "${value}" uses the strategy "${using}", which ${PACKAGE_NAME} does not support. ` +
-            `Supported are: ${SUPPORTED_STRATEGIES.join(', ')}.`
+            `The selector "${requestedValue}" uses the strategy "${requestedUsing}", which ${PACKAGE_NAME} does not support. ` +
+            `Supported are: ${SUPPORTED_STRATEGIES.join(', ')}, and a css selector that is only a class, such as "android.webkit.WebView".`
         )
         error.name = 'invalid selector'
         throw error
     }
 
+    const { using, value } = selector
     const key = JSON.stringify([using, value])
     const platform = session.device.platform
     const { screenFreshTime, maxSearchesPerScreen, stabilityWindow } = session.settings

@@ -10,12 +10,12 @@ Sources read: mobilecli at HEAD `1103a33` (CHANGELOG 1.0.23), WebdriverIO `main`
 
 Decisions:
 - Shape: a driver package `@wdio/mobilecli-driver` in `packages/wdio-mobilecli-driver`, loaded through `automationProtocol`.
-- Selectors v1: portable set (`~accessibility id`, `id=`, class name, XPath). Appium-engine selectors throw "not supported".
+- Selectors v1: portable set (`~accessibility id`, `id=`, class name, XPath), plus a css selector that is only a class (`android.webkit.WebView`, PR 9), because WebdriverIO sends such a class as css. Appium-engine selectors throw "not supported".
 - Binary: the user installs mobilecli. The driver owns finding it (`findMobilecli` in `src/binary.ts`: the `command` option, the `mobilecli` package of the project, `mobilecli` on the PATH) and the install hint. No dependency on mobilecli in WDIO. Decided on 2026-12-06: the check lives in the driver, not in the service.
 - Server: `@wdio/mobilecli-service` (`packages/wdio-mobilecli-service`, PR 8) starts and stops `mobilecli server start` for a test run, like `@wdio/appium-service` does for Appium. It checks that `@wdio/mobilecli-driver` is installed and that `automationProtocol` is set to it (it asks in a terminal and sets it for the run, and fails in CI), takes the binary from `findMobilecli` of the driver, gives the run its own daemon folder (`MOBILECLI_HOME`), boots the emulators and simulators of `mobilecli:udid`, installs the iOS agent, and undoes all of it at the end, also after Ctrl+C. No minimum mobilecli version yet.
 - Start small. First slice: connect to an already running device, find an element, click/tap, set a value, get text, get the source (the original mobilecli dump, no XML yet), assert on text, disconnect. Plus a README, and how to develop and test it.
 
-Section 0 is what gets built now. Sections 1 to 6 are the investigation and stay as the reference.
+Section 0 is what gets built now. Sections 1 to 6 are the investigation and stay as the reference. Section 7 is the test plan: which end-to-end tests prove the driver, and where they come from.
 
 ## 0. First slice: what gets built now
 
@@ -143,6 +143,8 @@ Decision: the core is not changed for this. A fallback like the one of services 
 | 6 | `mobilecli/06-docs-example` | `README.md`, `AGENTS.md` (develop and test), the testrunner example | example runs end to end with `wdio run` |
 | 7 | `mobilecli/07-api-support` | The Mobilecli engine name and its support on the API pages | docs generation |
 | 8 | `mobilecli/08-service` | `@wdio/mobilecli-service` (launcher only), `findMobilecli` in the driver and its export with the `RpcClient` for the service, the install hint when a local server can not be reached, docs of the service and the guide pages | unit tests of both packages, `wdio run` with `services: ['mobilecli']` on an Android emulator that the service boots, the question for `automationProtocol` in a terminal, the error in CI, Ctrl+C cleanup |
+| 9 | `mobilecli/09-class-selector` | A `css selector` that is only a class (`android.webkit.WebView`, `button`) is found as a class, as Appium's UiAutomator2 and XCUITest drivers do. WebdriverIO sends a class it does not know the start of as a css selector. Found by the tab bar spec of the test plan (section 7) | unit tests, `tab.bar.navigation.spec.ts` on Appium and on the driver |
+| 10 | `mobilecli/10-webviews` | Webviews, as Mobilewright supports them. Investigation first | |
 
 Later slices (section 6) continue the same way: one small PR at a time into the integration branch.
 
@@ -327,3 +329,45 @@ To verify in a spike before building (these are unknowns, not assumptions):
 2. Mobile commands: full `mobile:` dispatcher, `mobilecli:` passthrough, clipboard, keyboard, files, location, recording, key codes.
 3. Webviews: contexts from `device.webview.list`, JS execute, navigation, DOM finding.
 4. Testrunner polish: device allocation across workers, optional launcher service, `create-wdio` wizard entry, docs site.
+
+## 7. Test plan: what we test, where the tests come from
+
+The driver is proven with end-to-end tests in a separate test project, `wdio-mobilecli` (in `mobile-next/`, next to the mobilewright and mobilecli sources, not part of this repo). Each test exists three times, with the same steps on the same app, the WebdriverIO native demo app:
+
+| Side | Spec | Run |
+|---|---|---|
+| mobilewright, the reference on mobilecli | `mobilewright/specs/<name>.spec.ts` | `pnpm run mobilewright:<platform>` |
+| Appium, the reference for WebdriverIO | `driver/specs/<name>.spec.ts` | `pnpm run appium:<platform>` |
+| `@wdio/mobilecli-driver` | the same `driver/specs/<name>.spec.ts` | `pnpm run driver:<platform>` (own server), `pnpm run service:<platform>` (`@wdio/mobilecli-service`) |
+
+The rules for a test pair are in the `parity-test` skill of the test project. Its `compare-speed` skill measures the three sides against each other.
+
+### Where the tests come from
+
+1. **`webdriverio/appium-boilerplate`** (`tests/specs/app.*.spec.ts`): the reference Appium suite of WebdriverIO, written for the same demo app. A spec is migrated, not copied:
+   - it keeps its steps and its screen objects, which become page objects per side: `driver/pageobjects` for WebdriverIO, `mobilewright/pageobjects` for mobilewright, each in the style of its own API
+   - the XPath and Appium-only selectors (`//*[@name="..."]`, UiSelector, iOS predicates) become `~accessibility id`, `id=` or a class, which both Appium and the driver find
+   - the mobilewright side is written first, the WebdriverIO side does the same steps
+2. **mobilewright `e2e/src/conformance`**: locator and assertion checks against the mobile-next Playground app. Later, because it needs a second app in the test project.
+
+### How a spec is migrated
+
+1. Write the mobilewright test with its page objects. It must pass: it proves that the steps are right for the app.
+2. Write the WebdriverIO test with the same steps and run it on Appium. It must pass: it proves that the test is right for WebdriverIO.
+3. Run the same WebdriverIO test on the driver. A step that fails with `The command "<name>" is not supported` names the next command to build in the driver. The test is not changed to get around it.
+4. Build that command in the driver (its own small PR, with unit tests), run the three sides again, and compare their speed.
+
+### The specs, in order
+
+| # | Boilerplate spec | Tests | Needs in the driver | Phase |
+|---|---|---|---|---|
+| 1 | `app.tab.bar.navigation` | 6 | click, wait. The webview test only checks that the native WebView is shown; loading the website is in #7 | 0 |
+| 2 | `app.login` (login and sign up) | 2 | `scrollIntoView` next to what `login.spec.ts` uses | 0, 1 |
+| 3 | `app.forms` | 5 | switch, picker, native alerts, `scrollIntoView` | 1, 2 |
+| 4 | `app.swipe` | 3 | gestures, `execute('mobile: ...')` | 1, 2 |
+| 5 | `app.drag.and.drop` | 1 | actions (`dragAndDrop`) | 1 |
+| 6 | `app.deep.link.navigation` | 6 | `url` or `mobile: deepLink` | 1, 2 |
+| 7 | `app.webview`, `app.webview.xpath` | 4 | contexts, finding in the DOM | 3 |
+| - | `app.biometric.login` | 3 | not migrated: mobilecli has no biometrics (section 5) | - |
+
+`login.spec.ts` and `session.spec.ts` of the test project were written before this plan and stay.

@@ -34,13 +34,23 @@ Mobilecli has no element search of its own. The engine reads the UI tree of the 
 | `~login` (accessibility id) | The accessibility identifier, or the label of an element without one. | The `content-desc`. |
 | `id=login` | The same as `~login`. | The `resource-id`: the whole id (`com.example:id/login`) or only its name (`login`). |
 | `XCUIElementTypeButton`, `android.widget.Button` (class name) | The element type. | The class. |
+| `android.webkit.WebView`, `button` (css selector that is only a class) | `XCUIElementType` and the tag: `button` is `XCUIElementTypeButton`. | The whole class. |
 
 They match the same attributes as in Appium, so a selector that works with Appium finds the same element here. Prefer `~` with an accessibility id: it works on both platforms and survives changes to the layout.
 
-More selectors are added in the next releases. Until then, any other selector, such as XPath, CSS, `-ios predicate string`, `-ios class chain` or `-android uiautomator`, fails with an `invalid selector` error that lists the supported ones:
+```ts
+await $('~login').click()                              // accessibility id
+await $('id=login').click()                            // id
+await $('android.widget.Button').click()               // class name
+await $('android.webkit.WebView').waitForDisplayed()   // class name, sent as a css selector
+```
+
+WebdriverIO sends a class as a class name only if it starts with `android.widget`, `android.view` or `XCUIElementType`. Any other class, such as `android.webkit.WebView`, goes out as a css selector. Appium finds that css selector as a class, and so does the engine. See [Class Name](/docs/selectors#class-name).
+
+More selectors are added in the next releases. Until then, any other selector, such as XPath, other CSS (`#login`, `[text="Login"]`), `-ios predicate string`, `-ios class chain` or `-android uiautomator`, fails with an `invalid selector` error that lists the supported ones:
 
 ```
-The selector "//android.widget.Button" uses the strategy "xpath", which @wdio/mobilecli-driver does not support. Supported are: accessibility id, id, class name.
+The selector "//android.widget.Button" uses the strategy "xpath", which @wdio/mobilecli-driver does not support. Supported are: accessibility id, id, class name, and a css selector that is only a class, such as "android.webkit.WebView".
 ```
 
 :::warning

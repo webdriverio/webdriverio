@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { findNodes, getNodeText, getNodeValue, isSupportedStrategy, type TreeNode } from '../src/tree.js'
+import { findNodes, getNodeText, getNodeValue, isSupportedStrategy, toTreeSelector, type TreeNode } from '../src/tree.js'
 import { ANDROID_TREE, IOS_TREE } from './__fixtures__/trees.js'
 
 const refs = (...args: Parameters<typeof findNodes>) => findNodes(...args).map((node) => node.ref)
@@ -13,6 +13,46 @@ describe('isSupportedStrategy', () => {
         expect(isSupportedStrategy('xpath')).toBe(false)
         expect(isSupportedStrategy('css selector')).toBe(false)
         expect(isSupportedStrategy('-ios predicate string')).toBe(false)
+    })
+})
+
+describe('toTreeSelector', () => {
+    it('keeps a selector of a strategy that the tree supports', () => {
+        expect(toTreeSelector('accessibility id', 'Login', 'ios')).toEqual({ using: 'accessibility id', value: 'Login' })
+        expect(toTreeSelector('class name', 'android.widget.Button', 'android')).toEqual({ using: 'class name', value: 'android.widget.Button' })
+    })
+
+    it('takes a css selector on Android as the whole class, as UiAutomator2 of Appium does', () => {
+        expect(toTreeSelector('css selector', 'android.webkit.WebView', 'android')).toEqual({ using: 'class name', value: 'android.webkit.WebView' })
+        expect(toTreeSelector('css selector', ' android.webkit.WebView ', 'android')).toEqual({ using: 'class name', value: 'android.webkit.WebView' })
+        expect(toTreeSelector('css selector', 'WebView', 'android')).toEqual({ using: 'class name', value: 'WebView' })
+    })
+
+    it('takes a css selector on iOS as an XCUIElementType, as XCUITest of Appium does', () => {
+        expect(toTreeSelector('css selector', 'XCUIElementTypeWebView', 'ios')).toEqual({ using: 'class name', value: 'XCUIElementTypeWebView' })
+        expect(toTreeSelector('css selector', 'button', 'ios')).toEqual({ using: 'class name', value: 'XCUIElementTypeButton' })
+        expect(toTreeSelector('css selector', 'WebView', 'ios')).toEqual({ using: 'class name', value: 'XCUIElementTypeWebView' })
+    })
+
+    it('does not take a css selector with classes on iOS, as XCUITest of Appium does not', () => {
+        expect(toTreeSelector('css selector', 'android.webkit.WebView', 'ios')).toBeUndefined()
+    })
+
+    it.each([
+        '#login',
+        '.button',
+        '[text="Login"]',
+        'button:enabled',
+        'android.widget.LinearLayout > android.widget.Button',
+        '*'
+    ])('does not take the css selector "%s", which is more than a class', (css) => {
+        expect(toTreeSelector('css selector', css, 'android')).toBeUndefined()
+        expect(toTreeSelector('css selector', css, 'ios')).toBeUndefined()
+    })
+
+    it('does not take other strategies', () => {
+        expect(toTreeSelector('xpath', '//android.widget.Button', 'android')).toBeUndefined()
+        expect(toTreeSelector('-ios predicate string', 'label == "Login"', 'ios')).toBeUndefined()
     })
 })
 

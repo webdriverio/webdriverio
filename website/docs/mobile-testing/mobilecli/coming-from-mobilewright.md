@@ -62,6 +62,6 @@ See [Settings](/docs/mobile-testing/mobilecli/configuration#settings) for every 
 ## What else changes
 
 - **Configuration.** The device, the app and the timeouts go in `wdio.conf.ts`, see [Configuration](/docs/mobile-testing/mobilecli/configuration). The app of `mobilecli:app` is installed and started when the session starts.
-- **Selectors.** Use `~` for an accessibility id, `id=` for an id, or a class name, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).
+- **Selectors.** Use `~` for an accessibility id, `id=` for an id, or a class name such as `android.webkit.WebView` (`getByType('android.webkit.WebView')` in Mobilewright), see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).
 - **Devices.** Only local devices are supported. Support for device clouds is in progress.
 - **The rest of WebdriverIO.** The [testrunner](/docs/testrunner), [page objects](/docs/pageobjects) and [retries](/docs/retry) work as with any other protocol.

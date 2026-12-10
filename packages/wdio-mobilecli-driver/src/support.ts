@@ -40,8 +40,8 @@ export const SUPPORTED_PROTOCOL_COMMANDS: readonly string[] = [
  * supported commands. A command in `SUPPORTED_COMMANDS` has its note there.
  */
 export const PROTOCOL_COMMAND_NOTES: Readonly<Record<string, string>> = {
-    findElement: 'Only the strategies `accessibility id`, `id` and `class name`, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
-    findElements: 'Only the strategies `accessibility id`, `id` and `class name`, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
+    findElement: 'Only the strategies `accessibility id`, `id`, `class name`, and a `css selector` that is only a class, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
+    findElements: 'Only the strategies `accessibility id`, `id`, `class name`, and a `css selector` that is only a class, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
     getElementProperty: 'Only the property `value`, other properties fail.',
     getTimeouts: 'Returns only `implicit`.',
     setTimeouts: 'Only `implicit` has an effect, see [Timeouts](/docs/mobile-testing/mobilecli/waiting#timeouts). `pageLoad` and `script` are ignored.'
@@ -80,13 +80,13 @@ export const SUPPORTED_COMMANDS: readonly SupportedCommand[] = [
         scope: 'browser',
         command: '$',
         usage: '$(selector)',
-        note: 'Accessibility id (`~`), id (`id=`) and class name, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).'
+        note: 'Accessibility id (`~`), id (`id=`), class name (`android.widget.Button`) and a class sent as a css selector (`android.webkit.WebView`), see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).'
     },
     {
         scope: 'browser',
         command: '$$',
         usage: '$$(selector)',
-        note: 'Accessibility id (`~`), id (`id=`) and class name, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).'
+        note: 'Accessibility id (`~`), id (`id=`), class name (`android.widget.Button`) and a class sent as a css selector (`android.webkit.WebView`), see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).'
     },
     {
         scope: 'element',
