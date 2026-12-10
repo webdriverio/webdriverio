@@ -287,9 +287,11 @@ In Node.js, set standard input to `'ignore'` and keep the output on the terminal
 ```js title="run-e2e.mjs"
 import { spawn } from 'node:child_process'
 
-spawn('npx', ['wdio', 'run', 'wdio.conf.js', '--spec', './test/specs/smoke.e2e.js'], {
-    stdio: ['ignore', 'inherit', 'inherit']
+const child = spawn('npx', ['wdio', 'run', 'wdio.conf.js', '--spec', './test/specs/smoke.e2e.js'], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+    shell: process.platform === 'win32'
 })
+child.on('exit', (code) => process.exit(code ?? 1))
 ```
 
 With execa, use `{ stdin: 'ignore', stdout: 'inherit', stderr: 'inherit' }`.
