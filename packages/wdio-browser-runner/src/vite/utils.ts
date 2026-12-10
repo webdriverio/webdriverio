@@ -7,7 +7,7 @@ import { resolve } from 'import-meta-resolve'
 import type { InlineConfig } from 'vite'
 
 import { WDIO_EVENT_NAME } from '../constants.js'
-import { MOCHA_VARIABELS } from '../constants.js'
+import { FAVICON, MOCHA_VARIABELS } from '../constants.js'
 import type { Environment, FrameworkPreset } from '../types.js'
 
 const log = logger('@wdio/browser-runner')
@@ -41,7 +41,7 @@ export async function getTemplate(options: WebdriverIO.BrowserRunnerOptions, env
     <html>
         <head>
             <title>WebdriverIO Browser Test</title>
-            <link rel="icon" type="image/x-icon" href="https://webdriver.io/img/favicon.png">
+            <link rel="icon" type="image/png" href="${FAVICON}">
             ${usesTailwindCSS ? /*html*/'<link rel="stylesheet" href="/node_modules/tailwindcss/tailwind.css">' : ''}
             <script type="module">
                 const alias = ${JSON.stringify(alias)}
