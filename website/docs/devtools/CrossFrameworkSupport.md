@@ -42,6 +42,7 @@ The Python adapter (see the **Python** tabs on the [Selenium](/docs/devtools/sel
 | Failed command in the Errors tab, with the browser's message | ✓ | ✓ | ✓ | ✓ |
 | Run, Rerun and Run all from the dashboard | ◐ ²² | ◐ ²² | ◐ ²² | ✓ |
 | Preserve & Rerun (compare a failed run with its rerun) | ✓ | ✓ | ✓ | ✓ |
+| Replay a failed run with its recorded network responses (WebDriver BiDi) | ✓ | ✓ | ✓ | ✓ |
 | Dashboard window opens by itself in live mode, and can be turned off | ◐ ²³ | ✓ ²⁴ | ◐ ²⁵ | ✓ ²⁶ |
 | Turn off per-command screenshots (`captureScreenshots`) | ✕ ²⁷ | ✓ | ✕ ²⁸ | ✕ ²⁹ |
 | Force the test browser headless (`headless`) | ✕ ³⁰ | ◐ ³¹ | ✕ ³⁰ | ✕ ³⁰ |
