@@ -7,6 +7,7 @@ import { describe, it, vi, expect, beforeAll, afterAll } from 'vitest'
 import { resolve } from 'import-meta-resolve'
 
 import { getTemplate, userfriendlyImport, getErrorTemplate, getFilesFromDirectory } from '../../src/vite/utils.js'
+import { FAVICON } from '../../src/constants.js'
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url))
 
@@ -48,8 +49,26 @@ if (os.platform() !== 'win32') {
             const p: any = { env: { some: 'env' }, cwd: () => '/some/cwd' }
             expect(await getTemplate({ preset: 'lit' }, { config: {} } as any, '/spec.js', p)).toMatchSnapshot()
         })
+
+        it('loads nothing from another host', async () => {
+            vi.mocked(resolve).mockResolvedValue('file:///foo/bar/vue')
+            const p: any = { env: {}, cwd: () => '/some/cwd' }
+            const template = await getTemplate({ preset: 'lit' }, { config: {} } as any, '/spec.js', p)
+            expect(template).not.toMatch(/\b(?:href|src)=["']?(?:https?:)?\/\//i)
+            expect(template).toContain(`<link rel="icon" type="image/png" href="${FAVICON}">`)
+        })
     })
 }
+
+describe('FAVICON', () => {
+    it('is an inline PNG', () => {
+        const [header, data] = FAVICON.split(',')
+        expect(header).toBe('data:image/png;base64')
+        const png = Buffer.from(data, 'base64')
+        expect(png.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+        expect(png.toString('base64')).toBe(data)
+    })
+})
 
 describe('userfriendlyImport', () => {
     it('returns nothing if pkg is empty', async () => {
