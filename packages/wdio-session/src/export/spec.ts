@@ -607,7 +607,7 @@ function dedupeDeclarations (steps: string[]): string[] {
             }
 
             if (!parts.length) {
-                edits.push({ start: node.start, end: node.end, text: inSingleStatement ? ';' : '' })
+                edits.push({ start: node.start, end: node.end, text: ';' })
                 continue
             }
 

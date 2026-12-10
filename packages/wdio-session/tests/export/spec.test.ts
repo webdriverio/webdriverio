@@ -401,4 +401,14 @@ describe('generateSpec', () => {
         const results = await runSpec(spec.contents, { browser: {}, $: () => {}, expect: () => {} })
         expect(results).toEqual([2, 20, 4, 40, 1, 100])
     })
+
+    it('keeps a semicolon when dropping an empty repeated var so following bracket/paren lines do not join', async () => {
+        const [spec] = generateSpec([
+            step({ n: 1, kind: 'exec', code: 'var a = 1\nvar a;\n[1, 2].forEach((n) => results.push(n))' }),
+            step({ n: 2, kind: 'exec', code: 'var b = 3' }),
+            step({ n: 3, kind: 'exec', code: 'var b;\n(results.push(b))' })
+        ], { title: 'empty-var-asi' })
+        const results = await runSpec(spec.contents, { browser: {}, $: () => {}, expect: () => {} })
+        expect(results).toEqual([1, 2, 3])
+    })
 })
