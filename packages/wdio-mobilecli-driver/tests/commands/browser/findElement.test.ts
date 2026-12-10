@@ -74,6 +74,24 @@ describe('findElement', () => {
         expect(await findElement(session, 'accessibility id', 'Settings')).toEqual(expect.objectContaining({ error: 'no such element' }))
     })
 
+    it('finds a class that WebdriverIO sends as css selector, as Appium does', async () => {
+        const session = createSession(ANDROID_DEVICE)
+        mockScreen(ANDROID_TREE)
+
+        const element = await findElement(session, 'css selector', 'android.widget.EditText') as Reference
+
+        expect(session.elements.resolve(element[ELEMENT_KEY], ANDROID_TREE, 'android').ref).toBe('@e3')
+    })
+
+    it('finds an iOS element by a css selector of its type', async () => {
+        const session = createSession()
+        mockScreen(IOS_TREE)
+
+        const element = await findElement(session, 'css selector', 'button') as Reference
+
+        expect(session.elements.resolve(element[ELEMENT_KEY], IOS_TREE, 'ios').ref).toBe('@e4')
+    })
+
     it.each([
         ['xpath', '//XCUIElementTypeButton'],
         ['css selector', '.button'],
@@ -85,7 +103,7 @@ describe('findElement', () => {
         await expect(findElement(createSession(), using, value)).rejects.toThrow(expect.objectContaining({
             name: 'invalid selector',
             message: `The selector "${value}" uses the strategy "${using}", which @wdio/mobilecli-driver does not support. ` +
-                'Supported are: accessibility id, id, class name.'
+                'Supported are: accessibility id, id, class name, and a css selector that is only a class, such as "android.webkit.WebView".'
         }))
         expect(fetchMock).not.toHaveBeenCalled()
     })

@@ -7,7 +7,7 @@ This package is the Mobilecli engine of WebdriverIO. It runs your tests on mobil
 
 For the full guide, see [webdriver.io/docs/mobile-testing/mobilecli](https://webdriver.io/docs/mobile-testing/mobilecli).
 
-**Beta:** the engine runs on local emulators, simulators and devices only, support for device clouds is in progress. It finds elements by accessibility id, id and class name, and taps, types, reads text and closes the keyboard. More selectors and commands are added during the beta. See [Supported commands](https://webdriver.io/docs/mobile-testing/mobilecli/commands).
+**Beta:** the engine runs on local emulators, simulators and devices only, support for device clouds is in progress. It finds elements by accessibility id, id, class name, and a css selector that is only a class (such as `android.webkit.WebView`), and taps, types, reads text and closes the keyboard. More selectors and commands are added during the beta. See [Supported commands](https://webdriver.io/docs/mobile-testing/mobilecli/commands).
 
 ## Install
 

@@ -26,7 +26,7 @@ These work with [Appium](/docs/appium) and are not built for the Mobilecli engin
 
 | Area | Examples |
 |---|---|
-| Selectors | XPath, `-ios predicate string`, `-ios class chain`, `-android uiautomator`, chained `$('~list').$('~item')` |
+| Selectors | XPath, other CSS (`#login`, `[text="Login"]`), `-ios predicate string`, `-ios class chain`, `-android uiautomator`, chained `$('~list').$('~item')` |
 | Gestures | `swipe()`, `scrollIntoView()`, `longPress()`, `pinch()`, `zoom()`, `dragAndDrop()`, `click()` and `tap()` with options, `browser.tap({ x, y })` |
 | Screen | `takeScreenshot()`, `saveScreenshot()`, orientation |
 | Apps during a test | `launchApp()`, `closeApp()`, installing or stopping an app. To start an app, use [`mobilecli:app`](/docs/mobile-testing/mobilecli/configuration#apps). |
