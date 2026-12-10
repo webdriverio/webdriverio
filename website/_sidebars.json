@@ -158,6 +158,21 @@
                 "type": "doc",
                 "id": "flutter-testing/introduction"
               }
+            },
+            {
+              "type": "category",
+              "label": "Mobilecli Engine (beta)",
+              "items": [
+                "mobile-testing/mobilecli/configuration",
+                "mobile-testing/mobilecli/writing-tests",
+                "mobile-testing/mobilecli/waiting",
+                "mobile-testing/mobilecli/commands",
+                "mobile-testing/mobilecli/coming-from-mobilewright"
+              ],
+              "link": {
+                "type": "doc",
+                "id": "mobile-testing/mobilecli"
+              }
             }
           ]
         },

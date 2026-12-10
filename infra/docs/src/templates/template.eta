@@ -198,7 +198,7 @@ const ext = it.path.extname(filename).slice(1);
 <% it.throwsTags.forEach(function(throwsTag) { %>- **<%= throwsTag.type %>**: <%= throwsTag.description %><% }) %>
 <% } %>
 
-<% if (it.support) { %>
+<% if (it.support || it.mobilecli) { %>
 <%= sectionHeading %> Support
 
 <% if (Array.isArray(it.support) && it.support.length) { %>
@@ -214,7 +214,7 @@ const ext = it.path.extname(filename).slice(1);
 Refer to the official [Appium driver documentation](https://appium.io/docs/en/latest/ecosystem/) to see which driver versions support this command.
 
 :::
-<% } else if (!Array.isArray(it.support) && Object.keys(it.support).length) { %>
+<% } else if (it.support && !Array.isArray(it.support) && Object.keys(it.support).length) { %>
 <% Object.keys(it.support).forEach(function(platform) { %>
 ![Support for <%= Object.keys(it.support[platform]).map(function(driver) {
     return driver + " (" + it.support[platform][driver] + ")";
@@ -222,5 +222,16 @@ Refer to the official [Appium driver documentation](https://appium.io/docs/en/la
 <% }) %>
 
 <%= supportList(it.support) %>
+<% } %>
+
+<%
+/**
+ * Eta drops the newline after a tag, so the line ends with two newlines of
+ * its own. They keep it apart from the --- that comes after each command
+ * on a protocol page. Without them, Markdown reads the line as a heading.
+ */
+%>
+<% if (it.mobilecli) { %>
+**[Mobilecli engine](/docs/mobile-testing/mobilecli/commands) (beta):** <%= it.mobilecli.supported ? 'supported.' : 'not supported yet. Run tests that use this command with [Appium](/docs/appium).' %><%= (it.mobilecli.note ? ' ' + it.mobilecli.note : '') + '\n\n' %>
 <% } %>
 <% } %>

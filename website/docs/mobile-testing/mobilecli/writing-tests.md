@@ -1,0 +1,141 @@
+---
+id: writing-tests
+title: Writing Tests
+description: "Find, tap, type into and read elements with the Mobilecli engine: the supported selectors, the keyboard and the page source of @wdio/mobilecli-driver."
+---
+
+WebdriverIO now also runs your tests through [mobilecli](https://github.com/mobile-next/mobilecli), the tool that Mobilewright uses to drive devices. What changes is the protocol, not the API: you write tests with the same WebdriverIO API as for Appium, with `$`, `$$`, element commands and `expect` matchers. The Mobilewright API itself, such as `locator.tap()` or `locator.fill()`, is not supported. The engine is there to make mobile testing easier when you do not want to set up Appium, while your tests stay the same. If you know Mobilewright, [Coming from Mobilewright](/docs/mobile-testing/mobilecli/coming-from-mobilewright) shows where each part of its API is in WebdriverIO.
+
+This page covers what is specific to the engine: which selectors it supports, how it taps and types, and what to do about the on-screen keyboard.
+
+```ts title="test/specs/login.e2e.ts"
+import { browser, expect, $ } from '@wdio/globals'
+
+describe('Login', () => {
+    it('logs in with valid credentials', async () => {
+        await $('~Login').click()
+        await $('~input-email').setValue('test@webdriver.io')
+        await $('~input-password').setValue('Test1234!', { mask: true })
+        if (await browser.isKeyboardShown()) {
+            await browser.hideKeyboard()
+        }
+        await $('~button-LOGIN').click()
+        await expect($('~You are logged in!')).toHaveText('You are logged in!')
+    })
+})
+```
+
+## Selectors
+
+Mobilecli has no element search of its own. The engine reads the UI tree of the screen and matches the selector itself. `$` and `$$` support these selectors today:
+
+| Selector | iOS | Android |
+|---|---|---|
+| `~login` (accessibility id) | The accessibility identifier, or the label of an element without one. | The `content-desc`. |
+| `id=login` | The same as `~login`. | The `resource-id`: the whole id (`com.example:id/login`) or only its name (`login`). |
+| `XCUIElementTypeButton`, `android.widget.Button` (class name) | The element type. | The class. |
+| `android.webkit.WebView`, `button` (css selector that is only a class) | `XCUIElementType` and the tag: `button` is `XCUIElementTypeButton`. | The whole class. |
+
+They match the same attributes as in Appium, so a selector that works with Appium finds the same element here. Prefer `~` with an accessibility id: it works on both platforms and survives changes to the layout.
+
+```ts
+await $('~login').click()                              // accessibility id
+await $('id=login').click()                            // id
+await $('android.widget.Button').click()               // class name
+await $('android.webkit.WebView').waitForDisplayed()   // class name, sent as a css selector
+```
+
+WebdriverIO sends a class as a class name only if it starts with `android.widget`, `android.view` or `XCUIElementType`. Any other class, such as `android.webkit.WebView`, goes out as a css selector. Appium finds that css selector as a class, and so does the engine. See [Class Name](/docs/selectors#class-name).
+
+More selectors are added in the next releases. Until then, any other selector, such as XPath, other CSS (`#login`, `[text="Login"]`), `-ios predicate string`, `-ios class chain` or `-android uiautomator`, fails with an `invalid selector` error that lists the supported ones:
+
+```
+The selector "//android.widget.Button" uses the strategy "xpath", which @wdio/mobilecli-driver does not support. Supported are: accessibility id, id, class name, and a css selector that is only a class, such as "android.webkit.WebView".
+```
+
+:::warning
+Chained selectors like `$('~list').$('~item')` are not supported yet.
+:::
+
+Mobilecli leaves elements out of the UI tree that have no label, text or id and can not be used. Such an element can not be found. Give the elements that your tests use an accessibility id.
+
+## Tap
+
+Mobilecli has no click. `click()` and `tap()` do the same thing: a tap in the middle of the element.
+
+```ts
+await $('~button-LOGIN').click()
+await $('~button-LOGIN').tap()
+```
+
+Before the tap, the engine waits until the element is visible, enabled and no longer moving, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting).
+
+:::info
+An element that is not on the screen is not scrolled to. `click()` and `tap()` with options (a place in the element, a button, a duration) and `browser.tap({ x, y })` are not supported yet.
+:::
+
+## Type and clear
+
+| Command | What happens |
+|---|---|
+| `$('~input-email').setValue('test@webdriver.io')` | Replaces what is in the field with the text. |
+| `$('~input-email').addValue('.nl')` | Adds the text to what is in the field. |
+| `$('~input-email').clearValue()` | Empties the field, and fails if the field still has a value after that. |
+
+Mobilecli types into the field that has the focus, so the engine taps the element first. An element that already has the focus is not tapped again: `addValue()` then adds the text where the cursor is. On iOS a tap on a field that has the focus would open the edit menu and lose the text. Only `string` and `number` values are supported.
+
+With `{ mask: true }`, the text is replaced with `**MASKED**` in the logs and in the events for reporters, as with every protocol. Mobilecli still gets the real text:
+
+```ts
+await $('~input-password').setValue(process.env.PASSWORD!, { mask: true })
+```
+
+## The keyboard
+
+Typing opens the on-screen keyboard, and it stays open. Mobilecli leaves the keyboard out of the UI tree, so the engine can not see that an element is behind it: a tap on that element hits the keyboard. Close the keyboard before you tap an element that it may cover:
+
+```ts
+if (await browser.isKeyboardShown()) {
+    await browser.hideKeyboard()
+}
+await $('~button-LOGIN').click()
+```
+
+`hideKeyboard()` takes no strategy: mobilecli decides how it closes the keyboard. It does nothing if no keyboard is open, and fails if the keyboard stays open. On a real iOS device it only works in an app that can be debugged.
+
+## Read an element
+
+| Command | Returns |
+|---|---|
+| `getText()` | The text of the element. If it has none, its label (the `content-desc` on Android). If it has none either, its value. |
+| `getValue()` | The value of the element, for example what is typed in a field. An empty string if it has none. |
+| `isDisplayed()` | Whether the element is on the screen and visible. `false` for an element that is not there. |
+| `isEnabled()` | Whether the element is enabled. `false` for an element that is not there. |
+
+:::info
+`getText()` can return something else than with Appium, which returns the value before the label on iOS and never the `content-desc` on Android. Check `getText()` assertions when you move a suite from Appium.
+:::
+
+The matchers of `expect` that use these commands work too:
+
+```ts
+await expect($('~You are logged in!')).toHaveText('You are logged in!')
+await expect($('~button-LOGIN')).toBeDisplayed()
+await expect($('~button-LOGIN')).toBeEnabled()
+```
+
+## Page source
+
+`browser.getPageSource()` returns the UI tree as mobilecli gives it, as a JSON string. It is not the XML that Appium returns:
+
+```ts
+const { elements } = JSON.parse(await browser.getPageSource())
+// [{ type: 'Button', label: 'General', name: 'com.apple.settings.general', rect: { x: 16, y: 293, width: 370, height: 52 }, children: [...] }, ...]
+```
+
+Use it to find the labels and ids of the elements on a screen while you write a test.
+
+## Next steps
+
+- [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting): what each command waits for, and how long.
+- [Supported commands](/docs/mobile-testing/mobilecli/commands): every command that works today.

@@ -358,6 +358,28 @@ For hybrid mobile testing, it's important that the automation server is in the c
 
 For native mobile testing, there is no switching between contexts, as you have to use mobile strategies and use the underlying device automation technology directly. This is especially useful when a test needs some fine-grained control over finding elements.
 
+The strategies below are for [Appium](/docs/appium). The [Mobilecli engine](#mobilecli-engine) supports a part of them.
+
+### Mobilecli Engine <span className="badge badge--warning">Beta</span> {#mobilecli-engine}
+
+The [Mobilecli engine](/docs/mobile-testing/mobilecli) runs your tests on Android and iOS through [mobilecli](https://github.com/mobile-next/mobilecli) instead of Appium. It matches the selectors itself, on the same attributes as Appium, so a supported selector finds the same element with both. These selectors work with the engine today:
+
+| Selector | Example | Mobilecli engine |
+|---|---|---|
+| [Accessibility ID](#accessibility-id) | `$('~login')` | ✅ Supported |
+| [ID](#id-attribute) | `$('id=login')` | ✅ Supported |
+| [Class Name](#class-name) | `$('android.widget.Button')`, `$('XCUIElementTypeButton')` | ✅ Supported |
+| A [class name](#class-name) that WebdriverIO sends as a css selector | `$('android.webkit.WebView')`, `$('button')` on iOS | ✅ Supported |
+| [Android UiAutomator](#android-uiautomator) | `$('android=new UiSelector().text("Cancel")')` | ❌ Not supported yet |
+| [iOS XCUITest predicate strings and class chains](#ios-xcuitest-predicate-strings-and-class-chains) | `$('-ios predicate string:name == "Allow"')` | ❌ Not supported yet |
+| [xPath](#xpath) | `$('//android.widget.Button')` | ❌ Not supported yet |
+| Other [CSS](#css-query-selector) | `$('#login')`, `$('[text="Login"]')` | ❌ Not supported yet |
+| [Chain Selectors](#chain-selectors) | `$('~list').$('~item')` | ❌ Not supported yet |
+| [Android DataMatcher, ViewMatcher](#android-datamatcher-and-viewmatcher-espresso-only) and [View Tag](#android-view-tag-espresso-only) | `$('-android viewtag:tag_identifier')` | ❌ Not supported, Espresso only |
+| [iOS UIAutomation](#ios-uiautomation) | `$('ios=...')` | ❌ Not supported |
+
+An unsupported selector fails with an `invalid selector` error that lists the supported ones. See [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors) of the Mobilecli engine for what each selector matches on iOS and Android.
+
 ### Android UiAutomator
 
 Android’s UI Automator framework provides a number of ways to find elements. You can use the [UI Automator API](https://developer.android.com/tools/testing-support-library/index.html#uia-apis), in particular the [UiSelector class](https://developer.android.com/reference/androidx/test/uiautomator/UiSelector) to locate elements. In Appium you send the Java code, as a string, to the server, which executes it in the application’s environment, returning the element or elements.
@@ -461,6 +483,15 @@ await $('UIATextField').click()
 await $('android.widget.DatePicker').click()
 // Youi.tv example
 await $('CYIPushButtonView').click()
+```
+
+WebdriverIO sends a selector as a class name only if it starts with `UIA`, `XCUIElementType`, `android.widget`, `android.view` or `CYI`. Any other class, such as `android.webkit.WebView`, goes out as a css selector. Appium finds that css selector as a class: the UiAutomator2 driver takes the whole selector as the class, and the XCUITest driver turns a tag such as `button` into `XCUIElementTypeButton`. The [Mobilecli engine](#mobilecli-engine) does the same.
+
+```js
+// Android example, sent as a css selector and found as a class
+await $('android.webkit.WebView').waitForDisplayed()
+// iOS example, found as XCUIElementTypeButton
+await $('button').click()
 ```
 
 ## Chain Selectors
