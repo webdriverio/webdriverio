@@ -21,6 +21,7 @@ Pass options the way each adapter takes them:
 | `hostname` | `string` | `'localhost'` | Hostname the server binds to. Live mode only. |
 | `screencast` | `ScreencastOptions` | `{ enabled: false }` | Continuous session video (`.webm`). Live mode only — for trace mode use `video`. Includes `maxBufferFrames` (default `2000`), the cap on frames held in memory. See [Screencast](/docs/devtools/wdio/screencast). |
 | `devtoolsCapabilities` | `Capabilities` | Chrome 1600×1200 | Capabilities used to open the DevTools UI window. WebdriverIO, live mode only. |
+| `recordOrder` | `boolean` | `false` | Record the order in which each page saw its `fetch`/XHR answers, timers, animation frames and input events, kept with a preserved test in live mode. WebdriverIO also places each test command in that order, at one extra page call per command; Selenium and Nightwatch record the page's events only. Not in the Python adapter. [Recording the order of page events](/docs/devtools/wdio/preserve-and-rerun#recording-the-order-of-page-events) |
 
 ## Masking options
 

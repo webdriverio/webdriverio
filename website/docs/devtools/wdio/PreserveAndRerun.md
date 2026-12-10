@@ -33,3 +33,17 @@ Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devto
 ## Limitations
 
 - **Cucumber**: per-step rerun is disabled because Cucumber's `--name` filter targets scenarios, not individual Gherkin steps. Scenario-level Preserve & Rerun still works.
+
+## Recording the order of page events
+
+A replayed rerun answers each request with the body it had in the preserved run, but not in the same order. A test that fails only when the same responses arrive in a different order, a timing flake, still passes or fails at random when replayed. `recordOrder: true` records that order, so the preserved run keeps it next to its recorded responses.
+
+With the option on, each page numbers the events that reach it from outside, in the order it saw them:
+
+- a `fetch` or `XMLHttpRequest` answered, or failed;
+- a `setTimeout` or `setInterval` callback, and an animation frame;
+- a click, key press, input, change or form submit dispatched by the browser (events a page script creates itself are left out).
+
+The WebdriverIO service also records where each test command fell in that order: before each command it reads the page's position, which costs one page call per command. Selenium (Node.js) and Nightwatch record the page's events only. The Python adapter does not record the order.
+
+The order is kept only in live mode, with the test Preserve & Rerun preserves. Compare does not show it, reruns do not replay it in that order, and trace files do not include it. With the option off, the default, nothing is recorded and no extra calls are made.
