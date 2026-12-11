@@ -182,7 +182,6 @@ export const multiRemote = async function (
     params: Capabilities.RequestedMultiRemoteCapabilities,
     { automationProtocol }: { automationProtocol?: string } = {}
 ): Promise<WebdriverIO.MultiRemoteBrowser> {
-    const multibrowser = new MultiRemote()
     const browserNames = Object.keys(params)
 
     /**
@@ -215,6 +214,48 @@ export const multiRemote = async function (
         await Promise.allSettled(orphaned.map((instance) => instance.deleteSession()))
         throw err
     }
+    return composeMultiRemote(sessions, automationProtocol)
+}
+
+/**
+ * Creates a multi-remote browser from sessions that are already running, e.g. to
+ * reuse them in a later test run. When attaching fails, the sessions stay open:
+ * they belong to the caller.
+ *
+ * @param params attach options of each instance, by instance name
+ * @param automationProtocol
+ * @return multi-remote browser with the attached instances in the order of `params`
+ */
+export const attachMultiRemote = async function (
+    params: Record<string, AttachOptions>,
+    { automationProtocol }: { automationProtocol?: string } = {}
+): Promise<WebdriverIO.MultiRemoteBrowser> {
+    const browserNames = Object.keys(params)
+    const results = await Promise.allSettled(browserNames.map((browserName) => attach(params[browserName])))
+    const failure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
+    if (failure) {
+        /**
+         * nothing references the attached instances once this rejects, so
+         * close their BiDi sockets; their sessions stay open
+         */
+        for (const result of results) {
+            if (result.status === 'fulfilled') {
+                (result.value as { _bidiHandler?: WebDriverTypes.BidiHandler })._bidiHandler?.close()
+            }
+        }
+        throw failure.reason
+    }
+    const sessions = browserNames.map((browserName, i) => (
+        [browserName, (results[i] as PromiseFulfilledResult<WebdriverIO.Browser>).value] as const
+    ))
+    return composeMultiRemote(sessions, automationProtocol)
+}
+
+async function composeMultiRemote (
+    sessions: (readonly [string, WebdriverIO.Browser])[],
+    automationProtocol?: string
+): Promise<WebdriverIO.MultiRemoteBrowser> {
+    const multibrowser = new MultiRemote()
     for (const [browserName, instance] of sessions) {
         await multibrowser.addInstance(browserName, instance)
     }
@@ -223,7 +264,7 @@ export const multiRemote = async function (
      * use attachToSession capability to wrap instances around blank pod
      */
     const prototype = getPrototype('browser')
-    const firstBrowser = multibrowser.instances.get(browserNames[0])
+    const firstBrowser = sessions[0]?.[1]
     const sessionParams = isStub(automationProtocol) || !firstBrowser ? undefined : {
         sessionId: '',
         logLevel: firstBrowser.options.logLevel
