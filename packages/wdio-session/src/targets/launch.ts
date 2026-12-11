@@ -102,7 +102,8 @@ export async function launch (plan: OpenPlan, opts: LaunchOptions = {}): Promise
             }
             const caps = plan.capabilities as Record<string, { debuggerAddress?: string } | undefined>
             const debuggerAddress = caps['goog:chromeOptions']?.debuggerAddress ?? caps['ms:edgeOptions']?.debuggerAddress
-            if (debuggerAddress) {
+            // a remote driver resolves the debugger address on its own host, not this one
+            if (debuggerAddress && !plan.remote.hostname) {
                 await waitForDebugger(debuggerAddress, DEBUGGER_WAIT_TIMEOUT_MS)
             }
             browser = await (await import('webdriverio')).remote({

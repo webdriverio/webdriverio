@@ -192,6 +192,16 @@ describe('debugger wait', () => {
         expect(remote).not.toHaveBeenCalled()
     })
 
+    it('does not poll this machine for the debugger when the driver runs on a remote host', async () => {
+        fetchMock.mockResolvedValue({ ok: true })
+        const plan = await buildPlan({ target: 'chrome', attach: '9222', hostname: 'grid.local', port: 4444 }, attachCtx)
+        const launched = await launch(plan)
+
+        expect(fetchMock).not.toHaveBeenCalled()
+        expect(remote).toHaveBeenCalledTimes(1)
+        await launched.cleanup()
+    })
+
     it('does not poll the debugger endpoint for a non-attach plan', async () => {
         const plan = await buildPlan({ target: 'chrome' }, attachCtx)
         const launched = await launch(plan)
