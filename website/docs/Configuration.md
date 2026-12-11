@@ -520,7 +520,7 @@ Selector providers that `wdio session` uses to build element selectors. The test
 
 `candidates` and `locator` run in the page, so they must be self-contained: no closures over outer variables and no imports. Generator methods and methods with computed names are rejected when the session opens. A `candidates` function may return a promise; one that takes longer than 2 seconds contributes no candidates.
 
-A `name:arg` selector resolves through the provider's `locator` via `custom$`, so only a provider with a `locator` accepts that form. Provider names must be unique across `snapshots`, `services` and `--selector-provider`.
+A `name:arg` selector resolves through the provider's `locator` via `custom$`, so only a provider with a `locator` accepts that form. Every other selector a `candidates` function returns must be CSS that matches exactly one element; the page checks it with `querySelectorAll`, so WebdriverIO selectors such as `aria/Save` or XPath are dropped. Return those through `name:arg` and a `locator` instead. Provider names must be unique across `snapshots`, `services` and `--selector-provider`.
 
 ```js
 snapshots: [

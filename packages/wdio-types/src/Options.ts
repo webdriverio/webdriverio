@@ -330,7 +330,8 @@ export interface Testrunner extends Hooks, WebdriverIO, WebdriverIO.HookFunction
      * (a default export that is a function is called with the options), or an inline
      * provider object. Services listed in `services` are also checked for a
      * `<package>/selector-provider` export. `candidates` and `locator` run in the page
-     * and must be self-contained.
+     * and must be self-contained. `candidates` returns CSS selectors that match one element,
+     * or `name:arg` selectors resolved by `locator`; other forms (`aria/…`, XPath) are dropped.
      *
      * e.g. `snapshots: [{ name: 'e2e', attributes: ['data-e2e'] }]`
      */
