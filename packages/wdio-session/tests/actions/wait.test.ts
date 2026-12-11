@@ -171,6 +171,18 @@ describe('wait', () => {
         expect(result.code).toBe('await browser.custom$(\'ui5\', "x").waitForDisplayed()')
     })
 
+    it('rejects a provider selector that matches more than one element', async () => {
+        const browser = {
+            custom$: async () => ({ waitForDisplayed: async () => {} }),
+            custom$$: () => ({ getElements: async () => [{}, {}] }),
+            $: () => { throw new Error('a provider selector must not use $') }
+        }
+        const session = { browser, cmd: () => 'wdio session snapshot', plan: { selectorProviders: [{ name: 'ui5', locator: '() => null' }] } } as unknown as Session
+        const pending = wait(session, { target: 'ui5:x', $cwd: '/' })
+        await expect(pending).rejects.toThrow('2 elements match "ui5:x"')
+        await expect(pending).rejects.toMatchObject({ code: 'USAGE' })
+    })
+
     it('pauses for a short number of milliseconds and refuses a long sleep', async () => {
         vi.useFakeTimers()
         const pending = wait({ browser: {} } as unknown as Session, { target: '40', $cwd: '/' })

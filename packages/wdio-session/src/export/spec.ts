@@ -400,10 +400,10 @@ export function generateSpec (entries: HistoryEntry[], opts: ExportOptions): Gen
         ...pages.map((page) => `import ${page}Page from './pageobjects/${page}.page.ts'`)
     ]
     const instances = pages.map((page) => `const ${pageInstanceName(page)} = new ${page}Page()`)
-    // a block keeps a step's own `let $$` or `const $$` from clashing with the `var $$` copy
     const registrations = (opts.selectorProviders ?? []).flatMap(({ name, locator }) => locator
         ? [`browser.addLocatorStrategy(${JSON.stringify(name)}, function () { return ${functionExpression(locator)}.apply(this, arguments) });`]
         : [])
+    // a block keeps a step's own `let $$` or `const $$` from clashing with the `var $$` copy
     const body = [
         ...instances,
         ...registrations,
