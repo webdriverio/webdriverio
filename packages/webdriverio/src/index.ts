@@ -230,8 +230,23 @@ export const attachMultiRemote = async function (
     params: Record<string, AttachOptions>,
     { automationProtocol }: { automationProtocol?: string } = {}
 ): Promise<WebdriverIO.MultiRemoteBrowser> {
-    const sessions = await Promise.all(Object.entries(params).map(
-        async ([browserName, attachOptions]) => [browserName, await attach(attachOptions)] as const
+    const browserNames = Object.keys(params)
+    const results = await Promise.allSettled(browserNames.map((browserName) => attach(params[browserName])))
+    const failure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
+    if (failure) {
+        /**
+         * nothing references the attached instances once this rejects, so
+         * close their BiDi sockets; their sessions stay open
+         */
+        for (const result of results) {
+            if (result.status === 'fulfilled') {
+                (result.value as { _bidiHandler?: WebDriverTypes.BidiHandler })._bidiHandler?.close()
+            }
+        }
+        throw failure.reason
+    }
+    const sessions = browserNames.map((browserName, i) => (
+        [browserName, (results[i] as PromiseFulfilledResult<WebdriverIO.Browser>).value] as const
     ))
     return composeMultiRemote(sessions, automationProtocol)
 }

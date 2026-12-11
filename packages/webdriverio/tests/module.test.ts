@@ -447,6 +447,36 @@ describe('WebdriverIO module interface', () => {
                 .toEqual(['session-a', 'session-b', ''])
             expect(calls[2][1]).toEqual(expect.any(Function))
         })
+
+        it('closes the BiDi socket of attached instances, not their sessions, if one instance fails to attach', async () => {
+            const bidiHandler = { waitForConnected: vi.fn().mockResolvedValue(true), close: vi.fn() }
+            const deleteSession = vi.fn()
+            const original = vi.mocked(WebDriver.attachToSession).getMockImplementation()
+            vi.mocked(WebDriver.attachToSession).mockImplementation(((params: { sessionId: string }) => {
+                if (params.sessionId === 'session-b') {
+                    throw new Error('session-b is gone')
+                }
+                return {
+                    sessionId: params.sessionId,
+                    options: {},
+                    strategies: new Map(),
+                    capabilities: { webSocketUrl: 'ws://' },
+                    on: vi.fn(),
+                    deleteSession,
+                    _bidiHandler: bidiHandler
+                }
+            }) as never)
+            try {
+                await expect(attachMultiRemote({
+                    browserA: { sessionId: 'session-a', capabilities: { browserName: 'chrome' } },
+                    browserB: { sessionId: 'session-b', capabilities: { browserName: 'firefox' } }
+                })).rejects.toThrow('session-b is gone')
+            } finally {
+                vi.mocked(WebDriver.attachToSession).mockImplementation(original!)
+            }
+            expect(bidiHandler.close).toHaveBeenCalledTimes(1)
+            expect(deleteSession).toHaveBeenCalledTimes(0)
+        })
     })
 
     describe('attach', () => {
