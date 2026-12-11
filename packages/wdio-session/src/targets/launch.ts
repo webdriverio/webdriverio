@@ -58,13 +58,17 @@ const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
 
 async function acquireDisplay (): Promise<Cleanup | undefined> {
     await stopping?.catch(() => undefined)
-    sharedDisplay ??= startSharedDisplay().catch((err) => {
-        sharedDisplay = undefined
+    const pending = sharedDisplay ??= startSharedDisplay().catch((err) => {
+        if (sharedDisplay === pending) {
+            sharedDisplay = undefined
+        }
         throw err
     })
-    const display = await sharedDisplay
+    const display = await pending
     if (!display) {
-        sharedDisplay = undefined
+        if (sharedDisplay === pending) {
+            sharedDisplay = undefined
+        }
         return undefined
     }
     display.users++
@@ -144,7 +148,7 @@ export async function launch (plan: OpenPlan, opts: LaunchOptions = {}): Promise
             const caps = plan.capabilities as Record<string, { debuggerAddress?: string } | undefined>
             const debuggerAddress = caps['goog:chromeOptions']?.debuggerAddress ?? caps['ms:edgeOptions']?.debuggerAddress
             // a remote driver resolves the debugger address on its own host, not this one
-            const drivesRemoteHost = !!plan.remote.hostname && !LOOPBACK_HOSTS.has(plan.remote.hostname)
+            const drivesRemoteHost = !!plan.remote.hostname && !LOOPBACK_HOSTS.has(plan.remote.hostname.toLowerCase())
             if (debuggerAddress && !drivesRemoteHost) {
                 await waitForDebugger(debuggerAddress, DEBUGGER_WAIT_TIMEOUT_MS)
             }
