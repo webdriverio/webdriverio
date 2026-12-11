@@ -46,7 +46,9 @@ The Python adapter (see the **Python** tabs on the [Selenium](/docs/devtools/sel
 | Preserve & Rerun (compare a failed run with its rerun) | ✓ | ✓ | ✓ | ✓ |
 | Reruns reuse an open browser session | ◐ ²³ | ✕ ²⁴ | ✕ ²⁴ | ✕ ²⁴ |
 | Replay a failed run with its recorded network responses (WebDriver BiDi) | ✓ | ✓ | ✓ | ✓ |
-| Record the order of page events and test commands (`recordOrder`) | ✓ | ◐ ²⁵ | ◐ ²⁵ | ✕ ²⁶ |
+| Record the order of page events and test commands (`recordOrder`) | ✓ | ✓ | ✓ | ✓ |
+| Replay network in the recorded order (`recordOrder`) | ✓ | ✓ | ✓ | ✓ |
+| Strict replay: report where a replay left its recording | ✓ | ✕ ²⁵ | ✕ ²⁵ | ✕ ²⁶ |
 | Dashboard window opens by itself in live mode, and can be turned off | ◐ ²⁷ | ✓ ²⁸ | ◐ ²⁹ | ✓ ³⁰ |
 | Turn off per-command screenshots (`captureScreenshots`) | ✕ ³¹ | ✓ | ✕ ³² | ✕ ³³ |
 | Force the test browser headless (`headless`) | ✕ ³⁴ | ◐ ³⁵ | ✕ ³⁴ | ✕ ³⁴ |
@@ -106,9 +108,9 @@ The Python adapter (see the **Python** tabs on the [Selenium](/docs/devtools/sel
 
 ²⁴ Every rerun starts the test command, its driver and a new browser.
 
-²⁵ Records the order of the page's own events; test commands are not yet placed in it.
+²⁵ Replays in order without the strict checks: only the WebdriverIO service sends a strict replay report to the backend so far.
 
-²⁶ Not recorded: the Python collector source carries no `recordOrder` switch.
+²⁶ Replays in order without the strict checks: the Python scheduler does not mirror them yet.
 
 ²⁷ The service always opens the dashboard in live mode; `devtoolsCapabilities` picks its browser but cannot skip it.
 

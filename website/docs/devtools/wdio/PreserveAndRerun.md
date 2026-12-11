@@ -36,7 +36,7 @@ Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devto
 
 ## Recording the order of page events
 
-A replayed rerun answers each request with the body it had in the preserved run, but not in the same order. A test that fails only when the same responses arrive in a different order, a timing flake, still passes or fails at random when replayed. `recordOrder: true` records that order, so the preserved run keeps it next to its recorded responses.
+A replayed rerun answers each request with the body it had in the preserved run. A test that fails only when the same responses arrive in a different order, a timing flake, would still pass or fail at random if the replay ignored that order. `recordOrder: true` records it, and Replay network then repeats it.
 
 With the option on, each page numbers the events that reach it from outside, in the order it saw them:
 
@@ -44,6 +44,16 @@ With the option on, each page numbers the events that reach it from outside, in 
 - a `setTimeout` or `setInterval` callback, and an animation frame;
 - a click, key press, input, change or form submit dispatched by the browser (events a page script creates itself are left out).
 
-The WebdriverIO service also records where each test command fell in that order: before each command it reads the page's position, which costs one page call per command. Selenium (Node.js) and Nightwatch record the page's events only. The Python adapter does not record the order.
+Each test command is placed in that order too: before it runs, the adapter reads the page's position, which costs one page call per command. Every adapter records it: WebdriverIO, Selenium (Node.js) and Nightwatch with `recordOrder: true`, and the Python adapter with `record_order` (see [Selenium](/docs/devtools/selenium)). The order is kept with the test Preserve & Rerun preserves, and trace files carry it as `trace.order`. With the option off, the default, nothing is recorded and no extra calls are made.
 
-The order is kept only in live mode, with the test Preserve & Rerun preserves. Compare does not show it, reruns do not replay it in that order, and trace files do not include it. With the option off, the default, nothing is recorded and no extra calls are made.
+### Replaying in the recorded order
+
+When the preserved run recorded its order, Replay network replays that order as well as the bodies. Each `fetch` or `XMLHttpRequest` answer, timer and animation frame is held, then released one at a time in the order the preserved run's page saw it, before the test command that came after it in that run. The page's clock moves only to each released event's recorded time, and `Math.random` is seeded. A failure caused by the order things happened in, such as one answer arriving before another or after a click, then fails on every replay.
+
+What the replay cannot follow, such as a request the page never makes or a timer it never sets, is skipped and logged, and the test's own assertions decide the result. Only the top frame is ordered, and a held timer the replay has not released 5 seconds after it was due runs on its own, so a script waiting on it cannot hang.
+
+### Replay strict
+
+Replay strict (WebdriverIO) replays in order and also checks each step against the recording: what the page looked like before each released event and each command, what the page did between events (requests made, timers and frames asked for or cleared), and that each released event reached the page. At the first difference, Compare shows where it happened, for example "The page after answer GET /settings differs from the recording", in place of the pass or fail. Past that point the replay no longer stands for the recorded run. Use it to tell a test or app that changed since the recording from a failure the recording explains.
+
+Recording what strict mode compares costs one hash of the page's DOM per event and per command, taken again only after the DOM changed, and a short list of what the page did between events.
