@@ -1,12 +1,12 @@
 ---
 id: writing-tests
 title: Writing Tests
-description: "Find, tap, type into and read elements with the Mobilecli engine: the supported selectors, the keyboard and the page source of @wdio/mobilecli-driver."
+description: "Find, tap, type into and read elements with the Mobilecli engine: the supported selectors, iOS picker wheels, the keyboard and the page source of @wdio/mobilecli-driver."
 ---
 
 WebdriverIO now also runs your tests through [mobilecli](https://github.com/mobile-next/mobilecli), the tool that Mobilewright uses to drive devices. What changes is the protocol, not the API: you write tests with the same WebdriverIO API as for Appium, with `$`, `$$`, element commands and `expect` matchers. The Mobilewright API itself, such as `locator.tap()` or `locator.fill()`, is not supported. The engine is there to make mobile testing easier when you do not want to set up Appium, while your tests stay the same. If you know Mobilewright, [Coming from Mobilewright](/docs/mobile-testing/mobilecli/coming-from-mobilewright) shows where each part of its API is in WebdriverIO.
 
-This page covers what is specific to the engine: which selectors it supports, how it taps and types, and what to do about the on-screen keyboard.
+This page covers what is specific to the engine: which selectors it supports, how it taps and types, how it turns an iOS picker wheel, and what to do about the on-screen keyboard.
 
 ```ts title="test/specs/login.e2e.ts"
 import { browser, expect, $ } from '@wdio/globals'
@@ -82,12 +82,53 @@ An element that is not on the screen is not scrolled to. `click()` and `tap()` w
 | `$('~input-email').addValue('.nl')` | Adds the text to what is in the field. |
 | `$('~input-email').clearValue()` | Empties the field, and fails if the field still has a value after that. |
 
-Mobilecli types into the field that has the focus, so the engine taps the element first. An element that already has the focus is not tapped again: `addValue()` then adds the text where the cursor is. On iOS a tap on a field that has the focus would open the edit menu and lose the text. Only `string` and `number` values are supported.
+Mobilecli types into the field that has the focus, so the engine taps the element first. An element that already has the focus is not tapped again: `addValue()` then adds the text where the cursor is. On iOS a tap on a field that has the focus would open the edit menu and lose the text. Only `string` and `number` values are supported. On an iOS picker wheel `setValue()` and `addValue()` turn the wheel instead, see [iOS picker wheels](#ios-picker-wheels).
 
 With `{ mask: true }`, the text is replaced with `**MASKED**` in the logs and in the events for reporters, as with every protocol. Mobilecli still gets the real text:
 
 ```ts
 await $('~input-password').setValue(process.env.PASSWORD!, { mask: true })
+```
+
+## iOS picker wheels
+
+Typing does not move a picker wheel on iOS. On an element of type `XCUIElementTypePickerWheel`, `setValue()` and `addValue()` turn the wheel to the value that you pass, as Appium does. The engine does not tap the wheel and does not open the keyboard.
+
+```ts
+await $('~Dropdown').click()
+await $('XCUIElementTypePickerWheel').setValue('Appium is awesome')
+await $('~done_button').click()
+```
+
+The value is the text of a row of the wheel, as it is shown on the screen. If the wheel has no row with that text, the command fails.
+
+A date picker has a wheel per column. `$$('XCUIElementTypePickerWheel')` finds them from left to right, so you set each wheel on its own:
+
+```ts
+const [month, day, year] = await $$('XCUIElementTypePickerWheel')
+await month.setValue('March')
+await day.setValue('14')
+await year.setValue('2027')
+```
+
+### Android dropdowns
+
+Android has no picker wheels: `setValue()` on a dropdown does not select a value. A dropdown on Android is a list. Tap the dropdown to open it, then tap the item. For a test that runs on both platforms, check the platform first:
+
+```ts
+await $('~Dropdown').click()
+if (browser.isIOS) {
+    await $('XCUIElementTypePickerWheel').setValue('Appium is awesome')
+    await $('~done_button').click()
+} else {
+    const item = await $$('android.widget.CheckedTextView').find(
+        async (option) => (await option.getText()) === 'Appium is awesome'
+    )
+    if (!item) {
+        throw new Error('The dropdown has no item "Appium is awesome"')
+    }
+    await item.click()
+}
 ```
 
 ## The keyboard

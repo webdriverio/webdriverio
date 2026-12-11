@@ -102,12 +102,12 @@ export const SUPPORTED_COMMANDS: readonly SupportedCommand[] = [
     {
         scope: 'element',
         command: 'setValue',
-        note: '`string` and `number` values. `{ mask: true }` works.'
+        note: '`string` and `number` values. `{ mask: true }` works. On an iOS picker wheel it turns the wheel to the value, see [iOS picker wheels](/docs/mobile-testing/mobilecli/writing-tests#ios-picker-wheels).'
     },
     {
         scope: 'element',
         command: 'addValue',
-        note: '`string` and `number` values. `{ mask: true }` works.'
+        note: '`string` and `number` values. `{ mask: true }` works. On an iOS picker wheel it turns the wheel to the value, see [iOS picker wheels](/docs/mobile-testing/mobilecli/writing-tests#ios-picker-wheels).'
     },
     {
         scope: 'element',

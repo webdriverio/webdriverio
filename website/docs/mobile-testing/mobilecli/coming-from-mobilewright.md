@@ -29,6 +29,7 @@ describe('Login', () => {
 | `locator.fill(text)` | `$(selector).setValue(text)` | `device.io.tap`, `device.io.fill` |
 | `locator.clear()` | `$(selector).clearValue()` | `device.io.tap`, `device.io.fill` with no text |
 | | `$(selector).addValue(text)` | `device.io.tap`, `device.io.text` |
+| | `$(selector).setValue(text)`, `addValue(text)` on an iOS picker wheel | `device.io.picker` |
 | `locator.getText()`, `getValue()` | `$(selector).getText()`, `getValue()` | `device.dump.ui` |
 | `locator.isVisible()`, `isEnabled()` | `$(selector).isDisplayed()`, `isEnabled()` | `device.dump.ui` |
 | `screen.keyboard.hide()`, `isVisible()` | `browser.hideKeyboard()`, `isKeyboardShown()` | `device.io.keyboard.hide`, `device.io.keyboard.status` |
