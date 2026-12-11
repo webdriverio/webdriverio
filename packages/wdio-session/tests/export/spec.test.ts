@@ -288,6 +288,24 @@ describe('generateSpec', () => {
 describe('selector providers', () => {
     it('registers a loaded provider locator before the steps', () => {
         const [spec] = generateSpec([step({ code: "await browser.custom$('ui5', 'x').click()" })], { title: 't', selectorProviders: [{ name: 'ui5', locator: '() => null' }] })
-        expect(spec.contents).toContain('browser.addLocatorStrategy("ui5", function () { return (() => null).apply(this, arguments) });')
+        expect(spec.contents).toContain('if (!browser.strategies.has("ui5")) browser.addLocatorStrategy("ui5", function () { return (() => null).apply(this, arguments) });')
+    })
+
+    it('registers a provider locator again without throwing, as a mocha retry or a second spec in the same browser does', () => {
+        const [spec] = generateSpec([step({ code: "await browser.custom$('ui5', 'x').click()" })], { title: 't', selectorProviders: [{ name: 'ui5', locator: '() => null' }] })
+        const registration = spec.contents.split('\n').find((line) => line.includes('addLocatorStrategy'))!
+        const strategies = new Map<string, unknown>()
+        const browser = {
+            strategies,
+            addLocatorStrategy (name: string, fn: unknown) {
+                if (strategies.has(name)) {
+                    throw new Error(`Strategy ${name} already exists`)
+                }
+                strategies.set(name, fn)
+            }
+        }
+        new Function('browser', registration)(browser)
+        new Function('browser', registration)(browser)
+        expect([...strategies.keys()]).toEqual(['ui5'])
     })
 })
