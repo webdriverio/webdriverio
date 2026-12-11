@@ -76,6 +76,47 @@ describe('in-process launch', () => {
         expect(stop).toHaveBeenCalledTimes(1)
     })
 
+    it('retries the display server after a failed start', async () => {
+        const stop = vi.fn()
+        startDisplayDaemonFromConfig.mockReset()
+        startDisplayDaemonFromConfig.mockRejectedValueOnce(new Error('no display'))
+        startDisplayDaemonFromConfig.mockResolvedValue({ stop })
+        const plan = await buildPlan({ target: 'chrome' }, ctx)
+        plan.display = true
+
+        await expect(launch(plan)).rejects.toThrow('no display')
+        const launched = await launch(plan)
+
+        expect(startDisplayDaemonFromConfig).toHaveBeenCalledTimes(2)
+        await launched.cleanup()
+        expect(stop).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for the display server to stop before starting a new one', async () => {
+        let finishStop: () => void = () => {}
+        const stopFirst = vi.fn(() => new Promise<void>((resolve) => { finishStop = () => resolve() }))
+        const stopSecond = vi.fn()
+        startDisplayDaemonFromConfig.mockReset()
+        startDisplayDaemonFromConfig.mockResolvedValueOnce({ stop: stopFirst }).mockResolvedValueOnce({ stop: stopSecond })
+        const plan = await buildPlan({ target: 'chrome' }, ctx)
+        plan.display = true
+        const first = await launch(plan)
+
+        const releasing = first.cleanup()
+        await vi.waitFor(() => expect(stopFirst).toHaveBeenCalledTimes(1))
+        const second = launch(plan)
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        expect(startDisplayDaemonFromConfig).toHaveBeenCalledTimes(1)
+
+        finishStop()
+        await releasing
+        const launched = await second
+
+        expect(startDisplayDaemonFromConfig).toHaveBeenCalledTimes(2)
+        await launched.cleanup()
+        expect(stopSecond).toHaveBeenCalledTimes(1)
+    })
+
     it('passes remoteOptions to remote()', async () => {
         const plan = await buildPlan({ target: 'chrome', hostname: 'grid.local', port: 4444 }, ctx)
         const beforeCommand = vi.fn()
@@ -208,14 +249,21 @@ describe('debugger wait', () => {
         expect(remote).not.toHaveBeenCalled()
     })
 
-    it('does not poll this machine for the debugger when the driver runs on a remote host', async () => {
+    it('polls the debugger only when the driver runs on this machine', async () => {
         fetchMock.mockResolvedValue({ ok: true })
-        const plan = await buildPlan({ target: 'chrome', attach: '9222', hostname: 'grid.local', port: 4444 }, attachCtx)
-        const launched = await launch(plan)
+        const remotePlan = await buildPlan({ target: 'chrome', attach: '9222', hostname: 'grid.local', port: 4444 }, attachCtx)
+        const launched = await launch(remotePlan)
 
         expect(fetchMock).not.toHaveBeenCalled()
         expect(remote).toHaveBeenCalledTimes(1)
         await launched.cleanup()
+
+        const localPlan = await buildPlan({ target: 'chrome', attach: '9222', hostname: 'localhost', port: 4444 }, attachCtx)
+        const localLaunched = await launch(localPlan)
+
+        expect(fetchMock).toHaveBeenCalledWith('http://localhost:9222/json/version', expect.anything())
+        expect(remote).toHaveBeenCalledTimes(2)
+        await localLaunched.cleanup()
     })
 
     it('does not poll the debugger endpoint for a non-attach plan', async () => {
