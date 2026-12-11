@@ -384,6 +384,15 @@
             "devtools/getting-started",
             {
               "type": "category",
+              "label": "Debug Failing Tests",
+              "items": [
+                "devtools/debug-webdriverio-tests",
+                "devtools/debug-selenium-tests",
+                "devtools/debug-nightwatch-tests"
+              ]
+            },
+            {
+              "type": "category",
               "label": "Live Mode",
               "items": [
                 "devtools/dashboard",
