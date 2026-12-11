@@ -33,3 +33,21 @@ Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devto
 ## Limitations
 
 - **Cucumber**: per-step rerun is disabled because Cucumber's `--name` filter targets scenarios, not individual Gherkin steps. Scenario-level Preserve & Rerun still works.
+
+## Recording the order of page events
+
+A replayed rerun answers each request with the body it had in the preserved run. A test that fails only when the same responses arrive in a different order, a timing flake, would still pass or fail at random if the replay ignored that order. `recordOrder: true` records it, and Replay network then repeats it.
+
+With the option on, each page numbers the events that reach it from outside, in the order it saw them:
+
+- a `fetch` or `XMLHttpRequest` answered, or failed;
+- a `setTimeout` or `setInterval` callback, and an animation frame;
+- a click, key press, input, change or form submit dispatched by the browser (events a page script creates itself are left out).
+
+Each test command is placed in that order too: before it runs, the adapter reads the page's position, which costs one page call per command. Every adapter records it: WebdriverIO, Selenium (Node.js) and Nightwatch with `recordOrder: true`, and the Python adapter with `record_order` (see [Selenium](/docs/devtools/selenium)). The order is kept with the test Preserve & Rerun preserves, and trace files carry it as `trace.order`. With the option off, the default, nothing is recorded and no extra calls are made.
+
+### Replaying in the recorded order
+
+When the preserved run recorded its order, Replay network replays that order as well as the bodies. Each `fetch` or `XMLHttpRequest` answer, timer and animation frame is held, then released one at a time in the order the preserved run's page saw it, before the test command that came after it in that run. The page's clock moves only to each released event's recorded time, and `Math.random` is seeded. A failure caused by the order things happened in, such as one answer arriving before another or after a click, then fails on every replay.
+
+What the replay cannot follow, such as a request the page never makes or a timer it never sets, is skipped and logged, and the test's own assertions decide the result. Only the top frame is ordered, and a held timer the replay has not released 5 seconds after it was due runs on its own, so a script waiting on it cannot hang.
