@@ -45,6 +45,40 @@ export interface LaunchOptions {
 
 type Cleanup = () => Promise<unknown> | unknown
 
+interface SharedDisplay {
+    stop: () => Promise<void>
+    users: number
+}
+
+// DISPLAY is process-wide, so every launch in this process shares one display server.
+let sharedDisplay: Promise<SharedDisplay | undefined> | undefined
+
+async function acquireDisplay (): Promise<Cleanup | undefined> {
+    sharedDisplay ??= startSharedDisplay()
+    const display = await sharedDisplay
+    if (!display) {
+        sharedDisplay = undefined
+        return undefined
+    }
+    display.users++
+    return async () => {
+        if (--display.users > 0) {
+            return
+        }
+        sharedDisplay = undefined
+        await display.stop()
+    }
+}
+
+async function startSharedDisplay (): Promise<SharedDisplay | undefined> {
+    const daemon = await startDisplayDaemonFromConfig({ displayServer: 'auto' } as WebdriverIO.Config)
+    if (!daemon) {
+        return undefined
+    }
+    log.info(`Started display server (DISPLAY=${process.env.DISPLAY || ''}, WAYLAND_DISPLAY=${process.env.WAYLAND_DISPLAY || ''})`)
+    return { stop: () => daemon.stop(), users: 0 }
+}
+
 /**
  * Start everything the plan needs (display server, Appium, drivers) and
  * create the WebdriverIO browser object. The caller owns the returned
@@ -65,10 +99,9 @@ export async function launch (plan: OpenPlan, opts: LaunchOptions = {}): Promise
 
     try {
         if (plan.display) {
-            const daemon = await startDisplayDaemonFromConfig({ displayServer: 'auto' } as WebdriverIO.Config)
-            if (daemon) {
-                log.info(`Started display server (DISPLAY=${process.env.DISPLAY || ''}, WAYLAND_DISPLAY=${process.env.WAYLAND_DISPLAY || ''})`)
-                cleanups.push(() => daemon.stop())
+            const release = await acquireDisplay()
+            if (release) {
+                cleanups.push(release)
             }
         }
 

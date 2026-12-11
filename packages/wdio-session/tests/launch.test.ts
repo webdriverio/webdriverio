@@ -60,6 +60,22 @@ describe('in-process launch', () => {
         remote.mockResolvedValue(browser)
     })
 
+    it('shares one display server between launches and stops it after the last session ends', async () => {
+        const stop = vi.fn()
+        startDisplayDaemonFromConfig.mockReset()
+        startDisplayDaemonFromConfig.mockResolvedValue({ stop })
+        const plan = await buildPlan({ target: 'chrome' }, ctx)
+        plan.display = true
+        const first = await launch(plan)
+        const second = await launch(plan)
+
+        expect(startDisplayDaemonFromConfig).toHaveBeenCalledTimes(1)
+        await first.cleanup()
+        expect(stop).not.toHaveBeenCalled()
+        await second.cleanup()
+        expect(stop).toHaveBeenCalledTimes(1)
+    })
+
     it('passes remoteOptions to remote()', async () => {
         const plan = await buildPlan({ target: 'chrome', hostname: 'grid.local', port: 4444 }, ctx)
         const beforeCommand = vi.fn()
