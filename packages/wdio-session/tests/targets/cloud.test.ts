@@ -238,6 +238,20 @@ describe('markCloudResult', () => {
         expect(body).toContain('test%5Bstatus_message%5D=boom')
     })
 
+    it('aborts a stalled mark request so the session can shut down', async () => {
+        const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+        fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+            if (init.signal?.aborted) {
+                throw init.signal.reason
+            }
+            return new Response(null, { status: 200 })
+        })
+        const bs = await plan({ target: 'chrome', provider: 'browserstack' })
+
+        await expect(markCloudResult(bs, browser, { passed: true })).rejects.toMatchObject({ code: 'INTERNAL' })
+        timeout.mockRestore()
+    })
+
     it('refuses to mark a Sauce Labs session on a user-supplied host and sends no credentials', async () => {
         const sauce = await plan({ target: 'chrome', provider: 'saucelabs' })
         const proxied = { ...sauce, remote: { ...sauce.remote, hostname: 'ondemand.proxy.example.com' } }

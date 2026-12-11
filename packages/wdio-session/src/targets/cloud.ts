@@ -36,6 +36,7 @@ interface MarkSession {
     app: boolean
     browser: WebdriverIO.Browser
     result: SessionResult
+    signal: AbortSignal
 }
 
 interface Provider {
@@ -68,12 +69,13 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
             fileField: 'file',
             appUrl: (body) => String(body.app_url || '')
         }),
-        markResult: ({ id, user, key, app, result }) => fetch(
+        markResult: ({ id, user, key, app, result, signal }) => fetch(
             `${app ? 'https://api-cloud.browserstack.com/app-automate' : 'https://api.browserstack.com/automate'}/sessions/${id}.json`,
             {
                 method: 'PUT',
                 headers: { Authorization: basicAuth(user, key), 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: statusOf(result.passed), ...(result.reason ? { reason: result.reason } : {}) })
+                body: JSON.stringify({ status: statusOf(result.passed), ...(result.reason ? { reason: result.reason } : {}) }),
+                signal
             }
         )
     },
@@ -96,7 +98,7 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
                 return item?.id ? `storage:${item.id}` : ''
             }
         }),
-        markResult: ({ id, user, key, hostname, result }) => {
+        markResult: ({ id, user, key, hostname, result, signal }) => {
             const region = /^ondemand\.(.+\.saucelabs\.com)$/.exec(hostname)?.[1]
             if (!region) {
                 throw new SessionError('NOT_SUPPORTED', `Sauce Labs result marking needs the Sauce Labs hub host (ondemand.<region>.saucelabs.com), not ${hostname}.`)
@@ -106,7 +108,8 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
                 {
                     method: 'PUT',
                     headers: { Authorization: basicAuth(user, key), 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ passed: result.passed })
+                    body: JSON.stringify({ passed: result.passed }),
+                    signal
                 }
             )
         }
@@ -126,13 +129,14 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
             fileField: 'file',
             appUrl: (body) => String(body.app_url || '')
         }),
-        markResult: ({ id, user, key, result }) => fetch(`https://api.testingbot.com/v1/tests/${id}`, {
+        markResult: ({ id, user, key, result, signal }) => fetch(`https://api.testingbot.com/v1/tests/${id}`, {
             method: 'PUT',
             headers: { Authorization: basicAuth(user, key) },
             body: new URLSearchParams({
                 'test[success]': result.passed ? '1' : '0',
                 ...(result.reason ? { 'test[status_message]': result.reason } : {})
-            })
+            }),
+            signal
         })
     },
     testmu: {
@@ -156,7 +160,7 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
             fields: { name: filename },
             appUrl: (body) => String(body.app_url || '')
         }),
-        markResult: async ({ id, user, key, mobile, browser, result }) => {
+        markResult: async ({ id, user, key, mobile, browser, result, signal }) => {
             if (mobile) {
                 await browser.execute(`lambda-status=${statusOf(result.passed)}`)
                 return undefined
@@ -164,7 +168,8 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
             return fetch(`https://api.lambdatest.com/automation/api/v1/sessions/${id}`, {
                 method: 'PATCH',
                 headers: { Authorization: basicAuth(user, key), 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status_ind: statusOf(result.passed) })
+                body: JSON.stringify({ status_ind: statusOf(result.passed) }),
+                signal
             })
         }
     }
@@ -411,6 +416,8 @@ export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: N
     }
 }
 
+const MARK_RESULT_TIMEOUT_MS = 15_000
+
 export async function markCloudResult (plan: OpenPlan, browser: WebdriverIO.Browser, result: SessionResult) {
     const provider = providerOf(plan.provider)
     const session: MarkSession = {
@@ -421,7 +428,8 @@ export async function markCloudResult (plan: OpenPlan, browser: WebdriverIO.Brow
         mobile: isMobilePlan(plan),
         app: plan.applies.includes('M'),
         browser,
-        result
+        result,
+        signal: AbortSignal.timeout(MARK_RESULT_TIMEOUT_MS)
     }
     let response: Response | undefined
     try {
