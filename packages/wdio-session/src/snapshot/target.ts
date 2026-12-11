@@ -32,17 +32,22 @@ export function scopeOf (session: Session): WebdriverIO.Browser {
 }
 
 /**
+ * Variable name for the held browsing context when an earlier step declared
+ * one, or `browser` on the top-level page.
+ */
+export function scopeTarget (session: Session) {
+    const held = session.get?.<WebdriverIO.BrowsingContext>('activeContext')
+    const name = held && session.get<{ names: Record<string, string> }>('contextVars')?.names[held.contextId]
+    return name || 'browser'
+}
+
+/**
  * Code that queries the held frame through the variable an earlier step
  * declared for it, e.g. `frame.$('…')`.
  */
-function heldName (session: Session) {
-    const held = session.get?.<WebdriverIO.BrowsingContext>('activeContext')
-    return held && session.get<{ names: Record<string, string> }>('contextVars')?.names[held.contextId]
-}
-
-function inScope (session: Session, code: string) {
-    const name = heldName(session)
-    return name ? `${name}.${code}` : code
+export function inScope (session: Session, code: string) {
+    const target = scopeTarget(session)
+    return target === 'browser' ? code : `${target}.${code}`
 }
 
 export function providerNames (plan?: OpenPlan) {
@@ -61,7 +66,7 @@ export function providerCode (selector: string, names: string[], receiver: strin
  * The code that finds a selector again, so a replay runs the provider's locator for a provider selector.
  */
 function selectorCode (session: Session, selector: string) {
-    return providerCode(selector, providerNames(session.plan), heldName(session) ?? 'browser') ?? inScope(session, `$(${quote(selector)})`)
+    return providerCode(selector, providerNames(session.plan), scopeTarget(session)) ?? inScope(session, `$(${quote(selector)})`)
 }
 
 /**
