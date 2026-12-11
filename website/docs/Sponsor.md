@@ -138,6 +138,15 @@ Become a [Silver Sponsor](https://opencollective.com/webdriverio/contribute/silv
     width="200"
 />
 
+<ImageSwitcher
+    lightImageSrc="/img/sponsors/testrelic_black.svg"
+    darkImageSrc="/img/sponsors/testrelic_white.svg"
+    alt="Testrelic AI"
+    target="_blank"
+    link="https://testrelic.ai/"
+    width="200"
+/>
+
 Become a [Bronze Sponsor](https://opencollective.com/webdriverio/contribute/bronze-sponsor-69224/checkout?interval=month&amount=100&contributeAs=me).
 
 <br />

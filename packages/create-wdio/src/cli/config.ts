@@ -65,9 +65,9 @@ export async function handler(argv: ConfigCommandArguments, runConfigCmd = runCo
         console.error(`Error: ${err.message}\nRun "wdio config --help" for all flags.`)
         return process.exit(2)
     }
-    await withSigintExit(() => runConfigCmd(parsedAnswers, argv.npmTag, argv.yes))
+    const created = await withSigintExit(() => runConfigCmd(parsedAnswers, argv.npmTag, argv.yes))
     return {
-        success: true,
+        success: created !== false,
         parsedAnswers,
         installedPackages: parsedAnswers.packagesToInstall.map((pkg) => pkg.split('--')[0])
     }
