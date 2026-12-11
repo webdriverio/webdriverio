@@ -85,6 +85,12 @@ describe('resolveTarget', () => {
         expect(calls).toEqual(['ui5:{"id":"x"}'])
     })
 
+    it('rejects a provider selector that matches more than one element', async () => {
+        const browser = { custom$$: () => ({ getElements: async () => [{ elementId: '1' }, { elementId: '2' }] }) }
+        const session = { browser, cmd: () => 'wdio session snapshot', plan: { selectorProviders: [{ name: 'ui5', locator: '() => null' }] } } as unknown as Session
+        await expect(resolveTarget(session, 'ui5:{"id":"x"}')).rejects.toThrow('2 elements match')
+    })
+
     it('finds a typed provider selector with custom$$ and any other with $', async () => {
         const element = { elementId: '1' }
         const browser = {

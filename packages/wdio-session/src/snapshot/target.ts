@@ -70,6 +70,17 @@ function selectorCode (session: Session, selector: string) {
 }
 
 /**
+ * Provider locators have no strict mode, so an ambiguous match is rejected here.
+ */
+export async function providerElements (session: Session, selector: string, names: string[]) {
+    const elements = await queryAll(scopeOf(session), selector, names).getElements()
+    if (elements.length > 1) {
+        throw usage(`${elements.length} elements match ${JSON.stringify(selector)}.`, `Use a ref from \`${session.cmd('snapshot', undefined, 'wdio session snapshot')}\` or a narrower selector.`)
+    }
+    return elements
+}
+
+/**
  * The element of a ref or selector, without computing a selector for the
  * recorded code, e.g. for the scope of a snapshot.
  */
@@ -117,7 +128,7 @@ export async function resolveTarget (session: Session, target: unknown): Promise
     let element: WebdriverIO.Element | undefined
     try {
         element = providerCode(target, names, 'browser')
-            ? (await queryAll(scopeOf(session), target, names).getElements())[0]
+            ? (await providerElements(session, target, names))[0]
             : await scopeOf(session).$(target).getElement()
     } catch (err) {
         if ((err as Error).name === 'StrictSelectorError') {

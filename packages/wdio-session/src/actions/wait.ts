@@ -3,7 +3,7 @@ import { parseProviderSelector, refId } from '@wdio/snapshot'
 import { inflightCount } from '../daemon/capture.js'
 import { SessionError, usage } from '../errors.js'
 import { quote } from '../quote.js'
-import { inScope, providerCode, providerNames, resolveTarget, scopeOf, scopeTarget } from '../snapshot/target.js'
+import { inScope, providerCode, providerElements, providerNames, resolveTarget, scopeOf, scopeTarget } from '../snapshot/target.js'
 import type { ActionFn, ActionOutcome, Session } from '../session.js'
 
 const DEFAULT_LIMIT = 10_000
@@ -160,7 +160,7 @@ async function waiter (session: Session, target: string) {
     const names = providerNames(session.plan)
     const provider = parseProviderSelector(target, names)
     const element = provider
-        ? await scopeOf(session).custom$(provider.name, provider.arg)
+        ? (await providerElements(session, target, names))[0] ?? await scopeOf(session).custom$(provider.name, provider.arg)
         : await scopeOf(session).$(target).getElement()
     return { element, code: providerCode(target, names, scopeTarget(session)) ?? inScope(session, `$(${quote(target)})`), label: JSON.stringify(target) }
 }

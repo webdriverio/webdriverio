@@ -162,6 +162,7 @@ describe('wait', () => {
         const calls: unknown[][] = []
         const browser = {
             custom$: async (...args: unknown[]) => (calls.push(args), { waitForDisplayed: async () => {} }),
+            custom$$: () => ({ getElements: async () => [] }),
             $: () => { throw new Error('a provider selector must not use $') }
         }
         const session = { browser, plan: { selectorProviders: [{ name: 'ui5', locator: '() => null' }] } } as unknown as Session
