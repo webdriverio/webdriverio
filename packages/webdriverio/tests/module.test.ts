@@ -6,7 +6,7 @@ import logger from '@wdio/logger'
 import { validateConfig } from '@wdio/config'
 
 import detectBackend from '../src/utils/detectBackend.js'
-import { remote, multiRemote, attach, Key, SevereServiceError, deviceDescriptorsSource } from '../src/index.js'
+import { remote, multiRemote, attachMultiRemote, attach, Key, SevereServiceError, deviceDescriptorsSource } from '../src/index.js'
 import { registerSessionManager } from '../src/session/index.js'
 import type * as DriverModule from '../src/utils/driver.js'
 
@@ -98,6 +98,7 @@ describe('WebdriverIO module interface', () => {
         expect(typeof remote).toBe('function')
         expect(typeof attach).toBe('function')
         expect(typeof multiRemote).toBe('function')
+        expect(typeof attachMultiRemote).toBe('function')
         expect(typeof Key).toBe('object')
         expect(typeof SevereServiceError).toBe('function')
         expect(deviceDescriptorsSource['iPhone 15'].viewport).toEqual({ width: 393, height: 659 })
@@ -430,6 +431,21 @@ describe('WebdriverIO module interface', () => {
                 driver.strategies.delete('test-strat')
                 expect(error.message).toBe('Strategy test-strat already exists')
             }
+        })
+    })
+
+    describe('attachMultiRemote', () => {
+        it('attaches every instance to its session instead of starting new ones', async () => {
+            await attachMultiRemote({
+                browserA: { sessionId: 'session-a', logLevel: 'error', capabilities: { browserName: 'chrome' } },
+                browserB: { sessionId: 'session-b', capabilities: { browserName: 'firefox' } }
+            })
+
+            expect(WebDriver.newSession).toHaveBeenCalledTimes(0)
+            const calls = vi.mocked(WebDriver.attachToSession).mock.calls
+            expect(calls.map(([params]) => (params as { sessionId: string }).sessionId))
+                .toEqual(['session-a', 'session-b', ''])
+            expect(calls[2][1]).toEqual(expect.any(Function))
         })
     })
 
