@@ -1,9 +1,9 @@
-import { refId } from '@wdio/snapshot'
+import { parseProviderSelector, refId } from '@wdio/snapshot'
 
 import { inflightCount } from '../daemon/capture.js'
 import { SessionError, usage } from '../errors.js'
 import { quote } from '../quote.js'
-import { inScope, resolveTarget, scopeOf, scopeTarget } from '../snapshot/target.js'
+import { inScope, providerCode, providerElements, providerNames, resolveTarget, scopeOf, scopeTarget } from '../snapshot/target.js'
 import type { ActionFn, ActionOutcome, Session } from '../session.js'
 
 const DEFAULT_LIMIT = 10_000
@@ -157,8 +157,12 @@ async function waiter (session: Session, target: string) {
         const resolved = await resolveTarget(session, target)
         return resolved
     }
-    const element = await scopeOf(session).$(target).getElement()
-    return { element, code: inScope(session, `$(${quote(target)})`), label: JSON.stringify(target) }
+    const names = providerNames(session.plan)
+    const provider = parseProviderSelector(target, names)
+    const element = provider
+        ? (await providerElements(session, target, names))[0] ?? await scopeOf(session).custom$(provider.name, provider.arg)
+        : await scopeOf(session).$(target).getElement()
+    return { element, code: providerCode(target, names, scopeTarget(session)) ?? inScope(session, `$(${quote(target)})`), label: JSON.stringify(target) }
 }
 
 export const wait: ActionFn = async (session, args) => {

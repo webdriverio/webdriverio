@@ -32,7 +32,8 @@ export const exportSpec: ActionFn = async (session, args) => {
         pageObjects: Boolean(args.pageObjects),
         baseUrl: session.plan.remote.baseUrl,
         cwd,
-        outDir: path.dirname(out)
+        outDir: path.dirname(out),
+        selectorProviders: session.plan.selectorProviders
     })
     const written: string[] = []
     for (const file of files) {
