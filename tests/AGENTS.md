@@ -51,6 +51,10 @@ CLI / specs: `mochaSpecGrouping`, `mochaSpecFiltering`, `mochaHooksTestrunner`, 
 `runSpecsWithFlagDirectPath`, `runSpecsWithFlagNoArg`, `headlessFlag`,
 `cliExcludeParamValidation*`, `cliSpecsWithWildCard*`, `cliExclude*WithWildCard*`
 
+Vitest framework: `vitestTestrunner`, `vitestTestNamePattern`, `vitestBail`, `vitestShard`,
+`vitestRetry`, `vitestSpecFileRetries`, `vitestShuffle`, `vitestUnsupported`, `vitestSkipIf`,
+`vitestExpectPoll`
+
 Plugins: `customService`, `customCJSService`, `customReporterString`,
 `customReporterObject`, `reporterTestrunner`, `sharedStoreServiceTest`
 
