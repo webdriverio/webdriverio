@@ -70,7 +70,7 @@ describe('collectScript', () => {
 
     it('parses the same options and role table in the page', () => {
         const script = collectScript({ counter: 2, all: true, boxes: false, assignRefs: 'ephemeral', viewport: true })
-        const literal = /JSON\.parse\((".*")\)\)$/.exec(script)![1]
+        const literal = script.slice(script.lastIndexOf('JSON.parse(') + 'JSON.parse('.length, -2)
         const parsed = JSON.parse(JSON.parse(literal))
         expect(parsed).toMatchObject({ counter: 2, all: true, assignRefs: 'ephemeral', viewport: true })
         expect(parsed.roles).toEqual(JSON.parse(JSON.stringify(roleTable())))
@@ -123,7 +123,7 @@ describe('selector providers in the collector', () => {
         const script = collectScript({ counter: 2, all: false, boxes: false, assignRefs: 'ephemeral' }, [])
         expect(script).toBe(collectScript({ counter: 2, all: false, boxes: false, assignRefs: 'ephemeral' }))
         expect(script).toContain(`(${collectInPage.toString()})(JSON.parse(`)
-        const literal = /JSON\.parse\((".*")\)\)$/.exec(script)![1]
+        const literal = script.slice(script.lastIndexOf('JSON.parse(') + 'JSON.parse('.length, -2)
         expect(JSON.parse(JSON.parse(literal))).not.toHaveProperty('providerAttributes')
     })
 })
