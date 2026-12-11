@@ -284,3 +284,10 @@ describe('generateSpec', () => {
         expect(spec.contents).not.toContain("from './helpers/login.ts'")
     })
 })
+
+describe('selector providers', () => {
+    it('registers a loaded provider locator before the steps', () => {
+        const [spec] = generateSpec([step({ code: "await browser.custom$('ui5', 'x').click()" })], { title: 't', selectorProviders: [{ name: 'ui5', locator: '() => null' }] })
+        expect(spec.contents).toContain('browser.addLocatorStrategy("ui5", function () { return (() => null).apply(this, arguments) });')
+    })
+})

@@ -1,6 +1,7 @@
 import path from 'node:path'
 
 import * as acorn from 'acorn'
+import { functionExpression, type SerializedSelectorProvider } from '@wdio/snapshot'
 
 import type { HistoryEntry } from '../types.js'
 import { SessionError } from '../errors.js'
@@ -19,6 +20,10 @@ export interface ExportOptions {
      */
     cwd?: string
     outDir?: string
+    /**
+     * registered at the top of the spec, since the test runner does not load a session's selector providers
+     */
+    selectorProviders?: SerializedSelectorProvider[]
 }
 
 export interface GeneratedFile {
@@ -396,8 +401,12 @@ export function generateSpec (entries: HistoryEntry[], opts: ExportOptions): Gen
     ]
     const instances = pages.map((page) => `const ${pageInstanceName(page)} = new ${page}Page()`)
     // a block keeps a step's own `let $$` or `const $$` from clashing with the `var $$` copy
+    const registrations = (opts.selectorProviders ?? []).flatMap(({ name, locator }) => locator
+        ? [`browser.addLocatorStrategy(${JSON.stringify(name)}, function () { return ${functionExpression(locator)}.apply(this, arguments) });`]
+        : [])
     const body = [
         ...instances,
+        ...registrations,
         // the semicolon stops a first step that starts with `(` or `[` from continuing this line
         ...(mutableDollarDollar ? [`var $$ = ${dollarDollarAlias};`] : []),
         ...(mutableDollarDollar && declaresDollarDollar ? [`{\n${indent(rendered.join('\n\n'), 4)}\n}`] : rendered)
