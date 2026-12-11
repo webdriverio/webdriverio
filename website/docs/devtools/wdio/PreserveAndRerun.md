@@ -51,9 +51,3 @@ Each test command is placed in that order too: before it runs, the adapter reads
 When the preserved run recorded its order, Replay network replays that order as well as the bodies. Each `fetch` or `XMLHttpRequest` answer, timer and animation frame is held, then released one at a time in the order the preserved run's page saw it, before the test command that came after it in that run. The page's clock moves only to each released event's recorded time, and `Math.random` is seeded. A failure caused by the order things happened in, such as one answer arriving before another or after a click, then fails on every replay.
 
 What the replay cannot follow, such as a request the page never makes or a timer it never sets, is skipped and logged, and the test's own assertions decide the result. Only the top frame is ordered, and a held timer the replay has not released 5 seconds after it was due runs on its own, so a script waiting on it cannot hang.
-
-### Replay strict
-
-Replay strict (WebdriverIO) replays in order and also checks each step against the recording: what the page looked like before each released event and each command, what the page did between events (requests made, timers and frames asked for or cleared), and that each released event reached the page. At the first difference, Compare shows where it happened, for example "The page after answer GET /settings differs from the recording", in place of the pass or fail. Past that point the replay no longer stands for the recorded run. Use it to tell a test or app that changed since the recording from a failure the recording explains.
-
-Recording what strict mode compares costs one hash of the page's DOM per event and per command, taken again only after the DOM changed, and a short list of what the page did between events.

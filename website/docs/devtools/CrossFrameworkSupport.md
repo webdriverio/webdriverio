@@ -48,15 +48,14 @@ The Python adapter (see the **Python** tabs on the [Selenium](/docs/devtools/sel
 | Replay a failed run with its recorded network responses (WebDriver BiDi) | ✓ | ✓ | ✓ | ✓ |
 | Record the order of page events and test commands (`recordOrder`) | ✓ | ✓ | ✓ | ✓ |
 | Replay network in the recorded order (`recordOrder`) | ✓ | ✓ | ✓ | ✓ |
-| Strict replay: report where a replay left its recording | ✓ | ✕ ²⁵ | ✕ ²⁵ | ✕ ²⁶ |
-| Dashboard window opens by itself in live mode, and can be turned off | ◐ ²⁷ | ✓ ²⁸ | ◐ ²⁹ | ✓ ³⁰ |
-| Turn off per-command screenshots (`captureScreenshots`) | ✕ ³¹ | ✓ | ✕ ³² | ✕ ³³ |
-| Force the test browser headless (`headless`) | ✕ ³⁴ | ◐ ³⁵ | ✕ ³⁴ | ✕ ³⁴ |
-| Safari kept frontmost so input lands (live mode) | ◐ ³⁶ | ✓ ³⁷ | ◐ ³⁶ | ◐ ³⁶ |
-| Unpacked trace output (`traceFormat: 'ndjson-directory'`) | ✓ | ✓ | ✓ | ✕ ³⁸ |
-| Artifacts manifest for CI and reporters (`emitArtifactsManifest`) | ✓ | ✓ | ◐ ³⁹ | ✕ ⁴⁰ |
-| Prints where each kept trace was written | ✓ ⁴¹ | ◐ ⁴² | ◐ ⁴² | ◐ ⁴³ |
-| Network without BiDi (Safari, Appium mobile browsers) | ◐ ⁴⁴ | ◐ ⁴⁴ | ◐ ⁴⁴ | ◐ ⁴⁴ |
+| Dashboard window opens by itself in live mode, and can be turned off | ◐ ²⁵ | ✓ ²⁶ | ◐ ²⁷ | ✓ ²⁸ |
+| Turn off per-command screenshots (`captureScreenshots`) | ✕ ²⁹ | ✓ | ✕ ³⁰ | ✕ ³¹ |
+| Force the test browser headless (`headless`) | ✕ ³² | ◐ ³³ | ✕ ³² | ✕ ³² |
+| Safari kept frontmost so input lands (live mode) | ◐ ³⁴ | ✓ ³⁵ | ◐ ³⁴ | ◐ ³⁴ |
+| Unpacked trace output (`traceFormat: 'ndjson-directory'`) | ✓ | ✓ | ✓ | ✕ ³⁶ |
+| Artifacts manifest for CI and reporters (`emitArtifactsManifest`) | ✓ | ✓ | ◐ ³⁷ | ✕ ³⁸ |
+| Prints where each kept trace was written | ✓ ³⁹ | ◐ ⁴⁰ | ◐ ⁴⁰ | ◐ ⁴¹ |
+| Network without BiDi (Safari, Appium mobile browsers) | ◐ ⁴² | ◐ ⁴² | ◐ ⁴² | ◐ ⁴² |
 
 ✓ supported. ◐ partial. ✕ not supported. A number points to its note below the table. Each supported cell is backed by the cross-adapter conformance suite, a named test or a manual check, listed in [the feature list](https://github.com/webdriverio/devtools/blob/main/packages/conformance/src/features.ts).
 
@@ -108,44 +107,40 @@ The Python adapter (see the **Python** tabs on the [Selenium](/docs/devtools/sel
 
 ²⁴ Every rerun starts the test command, its driver and a new browser.
 
-²⁵ Replays in order without the strict checks: only the WebdriverIO service sends a strict replay report to the backend so far.
+²⁵ The service always opens the dashboard in live mode; `devtoolsCapabilities` picks its browser but cannot skip it.
 
-²⁶ Replays in order without the strict checks: the Python scheduler does not mirror them yet.
+²⁶ Turn it off with `openUi: false`.
 
-²⁷ The service always opens the dashboard in live mode; `devtoolsCapabilities` picks its browser but cannot skip it.
+²⁷ Nightwatch always opens the dashboard in live mode.
 
-²⁸ Turn it off with `openUi: false`.
+²⁸ Turn it off with `DEVTOOLS_OPEN=0`.
 
-²⁹ Nightwatch always opens the dashboard in live mode.
+²⁹ No option: every command row takes a screenshot, except on Appium, where only native sessions in live mode do.
 
-³⁰ Turn it off with `DEVTOOLS_OPEN=0`.
+³⁰ No option: every command row takes a screenshot.
 
-³¹ No option: every command row takes a screenshot, except on Appium, where only native sessions in live mode do.
+³¹ No option: in live mode every command row takes a screenshot; in trace mode every row of a page-changing command does.
 
-³² No option: every command row takes a screenshot.
+³² No option: set headless in the browser capabilities, as for any run.
 
-³³ No option: in live mode every command row takes a screenshot; in trace mode every row of a page-changing command does.
+³³ The option adds `--headless=old` to `goog:chromeOptions` only, so other browsers stay headed; set their own headless capability.
 
-³⁴ No option: set headless in the browser capabilities, as for any run.
+³⁴ Brings Safari to the front once after the session starts (live mode, local macOS), so a click issued after another window took the front can still land nowhere.
 
-³⁵ The option adds `--headless=old` to `goog:chromeOptions` only, so other browsers stay headed; set their own headless capability.
+³⁵ Brings Safari to the front before each element click, type, clear and submit.
 
-³⁶ Brings Safari to the front once after the session starts (live mode, local macOS), so a click issued after another window took the front can still land nowhere.
+³⁶ The Python adapter has no option for it and sends no format in its export request, so the backend writes a zip.
 
-³⁷ Brings Safari to the front before each element click, type, clear and submit.
+³⁷ Nightwatch has no live Allure signal to turn the manifest on by itself, so it stays opt-in.
 
-³⁸ The Python adapter has no option for it and sends no format in its export request, so the backend writes a zip.
+³⁸ The Python adapter writes no artifacts manifest.
 
-³⁹ Nightwatch has no live Allure signal to turn the manifest on by itself, so it stays opt-in.
+³⁹ Printed to stdout whatever the `logLevel`.
 
-⁴⁰ The Python adapter writes no artifacts manifest.
+⁴⁰ Logs the path at info level through the adapter's logger rather than printing it, so a run that hides info messages does not show it.
 
-⁴¹ Printed to stdout whatever the `logLevel`.
+⁴¹ Logs the path (the folder, for per-test traces) at info level through Python's `logging`, which hides info messages unless the run enables them (`--log-cli-level=INFO` under pytest).
 
-⁴² Logs the path at info level through the adapter's logger rather than printing it, so a run that hides info messages does not show it.
-
-⁴³ Logs the path (the folder, for per-test traces) at info level through Python's `logging`, which hides info messages unless the run enables them (`--log-cli-level=INFO` under pytest).
-
-⁴⁴ Fetch and XHR calls carry headers and bodies; every other load comes from the page's Resource Timing buffer, with timing and size but no headers or body, and no status on Safari.
+⁴² Fetch and XHR calls carry headers and bodies; every other load comes from the page's Resource Timing buffer, with timing and size but no headers or body, and no status on Safari.
 
 <!-- capability-matrix:cross-framework:end -->
