@@ -65,7 +65,7 @@ export function providerCode (selector: string, names: string[], receiver: strin
 /**
  * The code that finds a selector again, so a replay runs the provider's locator for a provider selector.
  */
-function selectorCode (session: Session, selector: string) {
+export function selectorCode (session: Session, selector: string) {
     return providerCode(selector, providerNames(session.plan), scopeTarget(session)) ?? inScope(session, `$(${quote(selector)})`)
 }
 
