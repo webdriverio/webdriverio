@@ -12,8 +12,8 @@ export const config: WebdriverIO.Config = {
         reporters: ['default', ['junit', { outputFile: JUNIT_FILE }]]
     },
     onPrepare: () => removeJunit(JUNIT_FILE),
-    onComplete: () => checkJunit(JUNIT_FILE, [
+    onComplete: process.env.CI ? () => checkJunit(JUNIT_FILE, [
         'user contexts > alpha sees only its own storage key',
         'user contexts > beta sees only its own storage key'
-    ])
+    ]) : undefined
 }

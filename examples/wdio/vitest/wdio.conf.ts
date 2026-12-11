@@ -40,7 +40,7 @@ export const config: WebdriverIO.Config = {
     }],
     reporters: [['junit', { outputDir: RESULTS_DIR }]],
     onPrepare: () => removeJunit(VITEST_JUNIT_FILE),
-    onComplete: () => checkJunit(VITEST_JUNIT_FILE, EXPECTED_TESTCASES),
+    onComplete: process.env.CI ? () => checkJunit(VITEST_JUNIT_FILE, EXPECTED_TESTCASES) : undefined,
     vitestOpts: {
         parallelMode: 'contexts',
         maxParallelContexts: 3,
