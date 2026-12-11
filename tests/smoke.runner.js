@@ -1543,13 +1543,17 @@ const sigintGracefulShutdown = async () => {
         stdio: ['ignore', 'pipe', 'pipe']
     })
     let output = ''
+    let watchdogFired = false
     const killGroup = () => {
         try {
             process.kill(-child.pid, 'SIGKILL')
         } catch {}
     }
-    const timer = setTimeout(killGroup, 30000)
-    const exited = new Promise((resolve) => child.on('exit', resolve))
+    const timer = setTimeout(() => {
+        watchdogFired = true
+        killGroup()
+    }, 30000)
+    const exited = new Promise((resolve) => child.on('exit', (code, signal) => resolve(signal)))
     const ready = new Promise((resolve) => {
         const onData = (chunk) => {
             output += chunk.toString()
@@ -1562,10 +1566,12 @@ const sigintGracefulShutdown = async () => {
     })
     await Promise.race([ready, exited])
     child.kill('SIGINT')
-    await exited
+    const signal = await exited
     clearTimeout(timer)
     killGroup()
     assert.ok(output.includes('SIGINT_SMOKE_READY'), `the spec never started:\n${output}`)
+    assert.ok(!watchdogFired, `the launcher did not exit after SIGINT and was force-killed:\n${output}`)
+    assert.strictEqual(signal, null, `create-wdio was terminated by ${signal} instead of exiting:\n${output}`)
     assert.ok(output.includes('Ending WebDriver sessions gracefully'), `expected the graceful shutdown message, got:\n${output}`)
     assert.ok(!output.includes('Goodbye'), `create-wdio exited the process on SIGINT:\n${output}`)
 }
