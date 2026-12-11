@@ -402,7 +402,7 @@ export function generateSpec (entries: HistoryEntry[], opts: ExportOptions): Gen
     const instances = pages.map((page) => `const ${pageInstanceName(page)} = new ${page}Page()`)
     // a retry or a later spec in the same browser runs this again, and addLocatorStrategy throws on a name it already has
     const registrations = (opts.selectorProviders ?? []).flatMap(({ name, locator }) => locator
-        ? [`if (!browser.strategies.has(${JSON.stringify(name)})) browser.addLocatorStrategy(${JSON.stringify(name)}, function () { return ${functionExpression(locator)}.apply(this, arguments) });`]
+        ? [`browser.strategies.delete(${JSON.stringify(name)}); browser.addLocatorStrategy(${JSON.stringify(name)}, function () { return ${functionExpression(locator)}.apply(this, arguments) });`]
         : [])
     // a block keeps a step's own `let $$` or `const $$` from clashing with the `var $$` copy
     const body = [
