@@ -10,8 +10,8 @@ import { spawnSync } from 'node:child_process'
 
 const e2eDir = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..')
 const { status, stdout, stderr } = spawnSync(
-    'npx',
-    ['wdio', './browser-runner/wdio.conf.js', '--spec', 'uncaughtError.check.ts'],
+    'pnpm',
+    ['exec', 'wdio', './browser-runner/wdio.conf.js', '--spec', 'uncaughtError.check.ts'],
     { cwd: e2eDir, encoding: 'utf8', shell: process.platform === 'win32' }
 )
 const output = `${stdout}\n${stderr}`
