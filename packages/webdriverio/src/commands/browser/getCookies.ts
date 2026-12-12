@@ -69,26 +69,29 @@ export async function getCookies(
         }, filter)
     }
 
-    let url: URL
-    try {
-        url = new URL(await this.getUrl())
-        if (url.origin === 'null') {
+    const explicitPartition = sourceOrigin === null || !!sourceOrigin
+    if (!explicitPartition) {
+        try {
+            const url = new URL(await this.getUrl())
+            if (url.origin === 'null') {
+                return getCookiesClassic.call(this, filter)
+            }
+            sourceOrigin = url.origin
+        } catch {
             return getCookiesClassic.call(this, filter)
         }
-    } catch {
-        return getCookiesClassic.call(this, filter)
     }
 
-    // In some cases, the forced origin in BiDi does not allow to find back the cookies, so by using null we can bypass the partition and filter by name only.
-    const params: remote.StorageGetCookiesParameters = sourceOrigin === null
-        ? {}
-        : { partition: getCookiePartition(sourceOrigin || url.origin) }
+    // null intentionally omits the storage partition, regardless of the current page.
+    const params: remote.StorageGetCookiesParameters = typeof sourceOrigin === 'string'
+        ? { partition: getCookiePartition(sourceOrigin) }
+        : {}
 
     if (typeof filter !== 'undefined') {
         params.filter = filter
     }
 
-    return readBidiCookies(this, params, filter)
+    return readBidiCookies(this, params, filter, explicitPartition)
 }
 
 async function getWindowCookies(
@@ -119,8 +122,8 @@ async function readBidiCookies (
     try {
         const { cookies } = await browser.storageGetCookies(params)
         /**
-         * A context partition already names the right tab. An empty result is
-         * authoritative. The classic fallback would read the focused window.
+         * A context or explicit partition is authoritative. The Classic fallback
+         * would read the focused window and could use a different partition.
          */
         if (cookies.length === 0 && !isolated) {
             log.debug('BiDi getCookies returned empty, falling back to classic')
