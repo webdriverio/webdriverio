@@ -79,6 +79,27 @@ describe('utils', () => {
             .toEqual({ script: '<minified function> [64 bytes]' })
     })
 
+    describe('transformCommandLogResult without Buffer', () => {
+        beforeEach(() => {
+            vi.stubGlobal('Buffer', undefined)
+        })
+
+        afterEach(() => {
+            vi.unstubAllGlobals()
+        })
+
+        it.each([
+            ['return (function example() { return "hello" })()', 'example(...) [48 bytes]'],
+            ['return (async function example() { return "é中😀" })()', 'example(...) [58 bytes]'],
+            ['!function(){return "é中😀"}()', '<minified function> [33 bytes]'],
+            ['return (function example() { return "\ud800" })()', 'example(...) [46 bytes]'],
+        ])('logs the UTF-8 byte length of %s', (script, expected) => {
+            const result = { script, args: ['argument'] }
+            expect(transformCommandLogResult(result)).toEqual({ ...result, script: expected })
+            expect(result.script).toBe(script)
+        })
+    })
+
     describe('overwriteElementCommands', () => {
         it('should overwrite command', function () {
             const context = {}
