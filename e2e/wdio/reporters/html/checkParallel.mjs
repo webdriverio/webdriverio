@@ -29,7 +29,7 @@ const RUNS = {
 
 function check (framework, { tokens, metrics: expectedMetrics }) {
     const errors = []
-    const { status } = spawnSync('npx', ['wdio', 'run', './wdio/reporters/html/wdio.parallel.conf.ts'], {
+    const { status } = spawnSync('pnpm', ['exec', 'wdio', 'run', './wdio/reporters/html/wdio.parallel.conf.ts'], {
         cwd: e2eDir,
         stdio: 'inherit',
         env: { ...process.env, HTML_PARALLEL_FRAMEWORK: framework },
