@@ -117,6 +117,48 @@ describe('in-process launch', () => {
         expect(stopSecond).toHaveBeenCalledTimes(1)
     })
 
+    it('releases its display reference once when cleanup runs twice', async () => {
+        const stop = vi.fn()
+        startDisplayDaemonFromConfig.mockReset()
+        startDisplayDaemonFromConfig.mockResolvedValue({ stop })
+        const plan = await buildPlan({ target: 'chrome' }, ctx)
+        plan.display = true
+        const first = await launch(plan)
+        const second = await launch(plan)
+
+        await first.cleanup()
+        await first.cleanup()
+        expect(stop).not.toHaveBeenCalled()
+        await second.cleanup()
+        expect(stop).toHaveBeenCalledTimes(1)
+    })
+
+    it('shares one in-flight display start between concurrent launches', async () => {
+        const stop = vi.fn()
+        startDisplayDaemonFromConfig.mockReset()
+        startDisplayDaemonFromConfig.mockResolvedValue({ stop })
+        const plan = await buildPlan({ target: 'chrome' }, ctx)
+        plan.display = true
+        const launched = await Promise.all([launch(plan), launch(plan)])
+
+        expect(startDisplayDaemonFromConfig).toHaveBeenCalledTimes(1)
+        await Promise.all(launched.map((session) => session.cleanup()))
+        expect(stop).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not cache a null display start', async () => {
+        startDisplayDaemonFromConfig.mockReset()
+        startDisplayDaemonFromConfig.mockResolvedValue(null)
+        const plan = await buildPlan({ target: 'chrome' }, ctx)
+        plan.display = true
+        const first = await launch(plan)
+        const second = await launch(plan)
+
+        expect(startDisplayDaemonFromConfig).toHaveBeenCalledTimes(2)
+        await first.cleanup()
+        await second.cleanup()
+    })
+
     it('passes remoteOptions to remote()', async () => {
         const plan = await buildPlan({ target: 'chrome', hostname: 'grid.local', port: 4444 }, ctx)
         const beforeCommand = vi.fn()
