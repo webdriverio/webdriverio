@@ -29,6 +29,19 @@ describe('execute test', () => {
         }))
     })
 
+    it('should load an element argument that was not awaited', async () => {
+        const browser = await remote({
+            baseUrl: 'http://foobar.com',
+            capabilities: {
+                browserName: 'foobar'
+            }
+        })
+
+        await browser.$('#foo').execute((elem, other) => [elem, other], browser.$('#bar'))
+        const args = JSON.parse(vi.mocked(fetch).mock.calls.at(-1)![1]?.body as string).args
+        expect(args).toEqual([{ [ELEMENT_KEY]: 'some-elem-123' }, { [ELEMENT_KEY]: 'some-elem-123' }])
+    })
+
     it('should wait for element to exist', async () => {
         const browser = await remote({
             baseUrl: 'http://foobar.com',
