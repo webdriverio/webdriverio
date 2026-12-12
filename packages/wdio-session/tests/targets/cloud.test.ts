@@ -252,6 +252,15 @@ describe('markCloudResult', () => {
         timeout.mockRestore()
     })
 
+    it('aborts a stalled TestMu lambda-status executor so the session can shut down', async () => {
+        const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+        browser.execute = vi.fn(() => new Promise<never>(() => {}))
+        const lt = await plan({ target: 'android', provider: 'testmu', package: 'com.example', device: 'Pixel 8' })
+
+        await expect(markCloudResult(lt, browser, { passed: true })).rejects.toMatchObject({ code: 'INTERNAL' })
+        timeout.mockRestore()
+    })
+
     it('refuses to mark a Sauce Labs session on a user-supplied host and sends no credentials', async () => {
         const sauce = await plan({ target: 'chrome', provider: 'saucelabs' })
         const proxied = { ...sauce, remote: { ...sauce.remote, hostname: 'ondemand.proxy.example.com' } }

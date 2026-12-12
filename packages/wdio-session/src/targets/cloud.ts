@@ -162,7 +162,7 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
         }),
         markResult: async ({ id, user, key, mobile, browser, result, signal }) => {
             if (mobile) {
-                await browser.execute(`lambda-status=${statusOf(result.passed)}`)
+                await untilAborted(() => browser.execute(`lambda-status=${statusOf(result.passed)}`), signal)
                 return undefined
             }
             return fetch(`https://api.lambdatest.com/automation/api/v1/sessions/${id}`, {
@@ -173,6 +173,18 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
             })
         }
     }
+}
+
+function untilAborted<T> (run: () => Promise<T>, signal: AbortSignal): Promise<T> {
+    return new Promise((resolve, reject) => {
+        if (signal.aborted) {
+            reject(signal.reason)
+            return
+        }
+        const onAbort = () => reject(signal.reason)
+        signal.addEventListener('abort', onAbort, { once: true })
+        new Promise<T>((settle) => settle(run())).then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+    })
 }
 
 function basicAuth (user: string, key: string) {

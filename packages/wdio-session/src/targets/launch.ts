@@ -6,6 +6,7 @@ import { startAppium } from './appium.js'
 import { DEBUGGER_WAIT_TIMEOUT_MS, waitForDebugger } from './browser.js'
 import { markCloudResult, startCloudTunnel } from './cloud.js'
 import { launchElectron } from './electron.js'
+import { clearOwnedDisplay, setOwnedDisplay, snapshotDisplay } from './display-owner.js'
 import { launchWebview, startDriver } from './webview.js'
 import type { OpenPlan } from '../types.js'
 // a value import would load webdriverio for every `wdio session` command (see cli.ts)
@@ -83,12 +84,23 @@ async function acquireDisplay (): Promise<Cleanup | undefined> {
 }
 
 async function startSharedDisplay (): Promise<SharedDisplay | undefined> {
+    const before = snapshotDisplay(process.env)
     const daemon = await startDisplayDaemonFromConfig({ displayServer: 'auto' } as WebdriverIO.Config)
     if (!daemon) {
         return undefined
     }
     log.info(`Started display server (DISPLAY=${process.env.DISPLAY || ''}, WAYLAND_DISPLAY=${process.env.WAYLAND_DISPLAY || ''})`)
-    return { stop: () => daemon.stop(), users: 0 }
+    setOwnedDisplay(before, process.env)
+    return {
+        stop: async () => {
+            try {
+                await daemon.stop()
+            } finally {
+                clearOwnedDisplay()
+            }
+        },
+        users: 0
+    }
 }
 
 /**

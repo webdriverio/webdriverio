@@ -316,3 +316,65 @@ describe('debugger wait', () => {
         await launched.cleanup()
     })
 })
+
+describe('shared display ownership', () => {
+    const savedDisplay = { DISPLAY: process.env.DISPLAY, WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY }
+    let stop: ReturnType<typeof vi.fn>
+
+    beforeEach(() => {
+        delete process.env.DISPLAY
+        delete process.env.WAYLAND_DISPLAY
+        remote.mockReset()
+        remote.mockResolvedValue(fakeBrowser())
+        stop = vi.fn(() => { delete process.env.DISPLAY })
+        startDisplayDaemonFromConfig.mockReset()
+        startDisplayDaemonFromConfig.mockImplementation(async () => {
+            process.env.DISPLAY = ':99'
+            return { stop }
+        })
+    })
+
+    afterEach(() => {
+        for (const [key, value] of Object.entries(savedDisplay)) {
+            if (value === undefined) {
+                delete process.env[key]
+            } else {
+                process.env[key] = value
+            }
+        }
+    })
+
+    it('joins the display it started when a plan is built after that launch', async () => {
+        const first = await launch(await buildPlan({ target: 'chrome', headed: true }, { ...ctx, env: process.env }))
+        const planB = await buildPlan({ target: 'chrome', headed: true }, { ...ctx, env: process.env })
+
+        expect(planB.display).toBe(true)
+        const second = await launch(planB)
+        await first.cleanup()
+        expect(stop).not.toHaveBeenCalled()
+        expect(process.env.DISPLAY).toBe(':99')
+        await second.cleanup()
+        expect(stop).toHaveBeenCalledTimes(1)
+        expect(process.env.DISPLAY).toBeUndefined()
+    })
+
+    it('starts a fresh display for a plan built during a launch but launched after its cleanup', async () => {
+        const first = await launch(await buildPlan({ target: 'chrome', headed: true }, { ...ctx, env: process.env }))
+        const planB = await buildPlan({ target: 'chrome', headed: true }, { ...ctx, env: process.env })
+        await first.cleanup()
+
+        expect(planB.display).toBe(true)
+        const second = await launch(planB)
+        expect(startDisplayDaemonFromConfig).toHaveBeenCalledTimes(2)
+        expect(process.env.DISPLAY).toBe(':99')
+        await second.cleanup()
+        expect(stop).toHaveBeenCalledTimes(2)
+    })
+
+    it('treats a user-set DISPLAY as a real display', async () => {
+        process.env.DISPLAY = ':1'
+        const plan = await buildPlan({ target: 'chrome', headed: true }, { ...ctx, env: process.env })
+
+        expect(plan.display).toBe(false)
+    })
+})
