@@ -78,7 +78,7 @@ export const cmdArgs = {
     },
     framework: {
         alias: 'f',
-        desc: 'defines the framework (Mocha, Jasmine or Cucumber) to run the specs',
+        desc: 'defines the framework (Mocha, Jasmine, Cucumber or Vitest) to run the specs',
         type: 'string'
     },
     reporters: {
