@@ -725,6 +725,10 @@ Please note that `./reports/` is the directory where `cucumber message` reports 
 
 `@wdio/vitest-framework` runs specs written in [Vitest](https://vitest.dev/) syntax through the WDIO testrunner. Use it when you want Vitest's API, especially [fixtures](pageobjects#page-objects-as-fixtures) and `test.concurrent`. Otherwise Mocha is the default choice. The [Vitest framework](vitest-framework) guide covers the options, globals, hooks, mocking, snapshots, retries and limitations.
 
+For a new E2E project for web or mobile, run `npm init wdio@latest . -- --framework vitest`, or choose Vitest in the wizard. For an existing project, run `npx wdio install framework vitest`. It installs the adapter and `vitest`, and sets `framework: 'vitest'`. It does not add `vitestOpts`.
+
+To install the packages yourself, follow the steps below.
+
 Install the adapter package, `@wdio/local-runner` and `vitest` from NPM:
 
 ```bash npm2yarn

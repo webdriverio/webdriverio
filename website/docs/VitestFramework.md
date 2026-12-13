@@ -12,7 +12,7 @@ Use the Vitest framework (`framework: 'vitest'`) when you want Vitest's test API
 npm install @wdio/vitest-framework @wdio/local-runner vitest --save-dev
 ```
 
-`vitest` is a peer dependency, so your project and the adapter share one copy. `expect-webdriverio` is installed with the adapter. `npm init wdio` and `wdio install` do not offer Vitest yet, so install the packages and set the framework yourself.
+`vitest` is a peer dependency, so your project and the adapter share one copy. `expect-webdriverio` is installed with the adapter. `npm init wdio` offers Vitest for new web and mobile E2E projects, and `npx wdio install framework vitest` sets it up in an existing project.
 
 ## Configuration
 

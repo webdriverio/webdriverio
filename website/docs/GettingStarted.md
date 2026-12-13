@@ -170,7 +170,7 @@ The most common flags:
 | Flag | Values |
 | --- | --- |
 | `--runner` | `e2e` (default), `component`, `desktop`, `vscode`, `roku` |
-| `--framework` | `mocha` (default), `jasmine`, `cucumber`, `serenity-mocha`, `serenity-jasmine`, `serenity-cucumber` |
+| `--framework` | `mocha` (default), `jasmine`, `cucumber`, `vitest`, `serenity-mocha`, `serenity-jasmine`, `serenity-cucumber` |
 | `--typescript` / `--no-typescript` | TypeScript is the default when the project has a `tsconfig.json` |
 | `--browsers` | Comma-separated list of `chrome` (default), `firefox`, `safari`, `edge` |
 | `--mobile-environment` | `android`, `ios` |
