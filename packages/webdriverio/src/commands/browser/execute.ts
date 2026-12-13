@@ -168,12 +168,25 @@ export async function execute<ReturnValue, InnerArguments extends unknown[]> (
 }
 
 async function loadPendingElements<T extends unknown[]> (args: T): Promise<T> {
-    const loaded = await Promise.all(args.map(async (arg) => {
-        const kind = getWdioKind(arg)
-        const pending = (kind === 'element' || kind === 'element-array') && !getLoadedWdioKind(arg)
-        return { arg: pending ? await arg : arg }
-    }))
+    const loaded = await Promise.all(args.map(loadPendingElement))
     return loaded.map(({ arg }) => arg) as T
+}
+
+/**
+ * wrapped in an object so that the loaded value is not resolved again as a thenable
+ */
+async function loadPendingElement (arg: unknown): Promise<{ arg: unknown }> {
+    const kind = getWdioKind(arg)
+    if ((kind === 'element' || kind === 'element-array') && !getLoadedWdioKind(arg)) {
+        return { arg: await arg }
+    }
+    /**
+     * elements can also be passed inside a plain array
+     */
+    if (!kind && Array.isArray(arg)) {
+        return { arg: await loadPendingElements(arg) }
+    }
+    return { arg }
 }
 
 function isScriptError (result: unknown): result is { __wdioError: true, message: string, name?: string, stack?: string } {

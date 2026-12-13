@@ -104,6 +104,25 @@ describe('execute test', () => {
         expect(args[1]).toEqual(args[1].map(() => expect.objectContaining({ [ELEMENT_KEY]: expect.any(String) })))
     })
 
+    it('should load elements that were not awaited inside an array', async () => {
+        const browser = await remote({
+            baseUrl: 'http://foobar.com',
+            capabilities: {
+                browserName: 'foobar'
+            }
+        })
+
+        await browser.execute((items) => items, [await browser.$('#foo'), [await browser.$$('.foo')]])
+        const awaited = JSON.parse(vi.mocked(fetch).mock.calls.at(-1)![1]?.body as string).args
+
+        vi.mocked(fetch).mockClear()
+        await browser.execute((items) => items, [browser.$('#foo'), [browser.$$('.foo')]])
+        const args = JSON.parse(vi.mocked(fetch).mock.calls.at(-1)![1]?.body as string).args
+        expect(args).toEqual(awaited)
+        expect(args[0][0]).toEqual(expect.objectContaining({ [ELEMENT_KEY]: 'some-elem-123' }))
+        expect(args[0][1][0].length).toBeGreaterThan(0)
+    })
+
     it('should throw that an element that was not awaited and not found can not be passed', async () => {
         const browser = await remote({
             baseUrl: 'http://foobar.com',
