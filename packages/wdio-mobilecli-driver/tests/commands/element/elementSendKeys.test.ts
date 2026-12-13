@@ -1,6 +1,8 @@
 import path from 'node:path'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
+import logger from '@wdio/logger'
+
 import { elementSendKeys } from '../../../src/commands/element/elementSendKeys.js'
 import { IOS_DEVICE, getRequests, mockServer } from '../../__fixtures__/server.js'
 import { NO_WAIT, createSession, findElementId, getMethods, mockInput } from '../../__fixtures__/session.js'
@@ -109,5 +111,20 @@ describe('elementSendKeys', () => {
             method: 'device.io.picker',
             params: { deviceId: IOS_DEVICE.id, x: 201, y: 767, value: 'webdriver.io is awesome' }
         })
+    })
+
+    it('hides the value of a picker wheel in the log with { mask: true }', async () => {
+        const session = createSession()
+        const fetchMock = mockPickerWheel()
+        const wheel = await findElementId(session, 'class name', 'XCUIElementTypePickerWheel')
+        const log = logger('test')
+        vi.mocked(log.debug).mockClear()
+
+        await elementSendKeys(session, wheel, 'secret', { mask: true })
+
+        const logged = JSON.stringify(vi.mocked(log.debug).mock.calls)
+        expect(logged).toContain('**MASKED**')
+        expect(logged).not.toContain('secret')
+        expect(getRequests(fetchMock).at(-1)?.params).toEqual(expect.objectContaining({ value: 'secret' }))
     })
 })

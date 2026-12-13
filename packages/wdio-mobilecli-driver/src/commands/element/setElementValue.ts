@@ -22,7 +22,7 @@ import type { Session, TextOptions } from '../../types.js'
 export async function setElementValue (session: Session, elementId: string, text: string, options?: TextOptions) {
     const node = await waitForActionable(session, elementId)
     if (isPickerWheel(node)) {
-        await turnPickerWheel(session, node, String(text))
+        await turnPickerWheel(session, node, String(text), options)
         return null
     }
 

@@ -4,7 +4,7 @@ import { ELEMENT_KEY } from 'webdriver'
 import { PACKAGE_NAME, SUPPORTED_STRATEGIES } from './constants.js'
 import { ElementError, type Observation } from './elements.js'
 import { findNodes, isNodeEnabled, isNodeVisible, toTreeSelector, type DumpResult, type TreeNode } from './tree.js'
-import type { Session } from './types.js'
+import type { Session, TextOptions } from './types.js'
 
 const log = logger(PACKAGE_NAME)
 
@@ -49,8 +49,8 @@ export function forgetScreen (session: Session) {
 /**
  * Do something on the screen. What the driver saw of the elements is not
  * true anymore after it.
- * @param  options.mask  hide the `text` of the call in the log, see
- *                       `RpcClient.call`
+ * @param  options.mask  hide the `text` or `value` of the call in the log,
+ *                       see `RpcClient.call`
  */
 export async function act (
     session: Session,
@@ -245,13 +245,14 @@ export function isPickerWheel ({ type }: TreeNode) {
  * for `sendKeys` on a picker wheel: typing does not move a wheel. mobilecli
  * fails if the wheel has no such value.
  * Mobilewright has no counterpart.
+ * @param  options  for `{ mask: true }`: the value is not logged
  */
-export async function turnPickerWheel (session: Session, { rect }: TreeNode, value: string) {
+export async function turnPickerWheel (session: Session, { rect }: TreeNode, value: string, options?: TextOptions) {
     await act(session, 'device.io.picker', {
         x: Math.round(rect.x + rect.width / 2),
         y: Math.round(rect.y + rect.height / 2),
         value
-    })
+    }, undefined, { mask: options?.mask === true })
 }
 
 /**

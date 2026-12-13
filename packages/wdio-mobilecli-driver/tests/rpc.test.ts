@@ -57,6 +57,32 @@ describe('RpcClient', () => {
         expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string).params).toEqual({ deviceId: 'd', text: 'secret' })
     })
 
+    it('hides the value of a picker wheel in the log with the option mask, and sends it', async () => {
+        const result = { success: true, value: 'secret' }
+        const fetchMock = mockServer({ 'device.io.picker': () => result })
+        const log = logger('test')
+        vi.mocked(log.debug).mockClear()
+
+        expect(await new RpcClient(URL).call('device.io.picker', { deviceId: 'd', x: 1, y: 2, value: 'secret' }, undefined, { mask: true })).toEqual(result)
+
+        expect(log.debug).toHaveBeenCalledWith('RPC', 'device.io.picker', { deviceId: 'd', x: 1, y: 2, value: '**MASKED**' })
+        expect(log.debug).toHaveBeenCalledWith('RPC RESULT', 'device.io.picker', '**MASKED**')
+        expect(JSON.stringify(vi.mocked(log.debug).mock.calls)).not.toContain('secret')
+        expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string).params).toEqual({ deviceId: 'd', x: 1, y: 2, value: 'secret' })
+    })
+
+    it('hides the text in the error of the server with the option mask', async () => {
+        mockServer({
+            'device.io.picker': () => {
+                throw new Error('The picker wheel has no value \'secret\', it shows \'other\' after 3 turn(s)')
+            }
+        })
+        const call = (mask: boolean) => new RpcClient(URL).call('device.io.picker', { deviceId: 'd', x: 1, y: 2, value: 'secret' }, undefined, { mask })
+
+        await expect(call(true)).rejects.toThrow('The picker wheel has no value \'**MASKED**\', it shows \'other\' after 3 turn(s)')
+        await expect(call(false)).rejects.toThrow('The picker wheel has no value \'secret\'')
+    })
+
     it('logs the text without the option mask', async () => {
         mockServer({ 'device.io.fill': () => undefined })
         const log = logger('test')
