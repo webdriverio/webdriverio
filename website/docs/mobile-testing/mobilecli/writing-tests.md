@@ -47,7 +47,16 @@ await $('android.webkit.WebView').waitForDisplayed()   // class name, sent as a 
 
 WebdriverIO sends a class as a class name only if it starts with `android.widget`, `android.view` or `XCUIElementType`. Any other class, such as `android.webkit.WebView`, goes out as a css selector. Appium finds that css selector as a class, and so does the engine. See [Class Name](/docs/selectors#class-name).
 
-More selectors are added in the next releases. Until then, any other selector, such as XPath, other CSS (`#login`, `[text="Login"]`), `-ios predicate string`, `-ios class chain` or `-android uiautomator`, fails with an `invalid selector` error that lists the supported ones:
+XPath, `-ios predicate string` and `-ios class chain` are not supported yet. XPath is planned.
+
+The engine does not support these selectors, and there are no plans to add them:
+
+- `-android uiautomator`, such as `$('android=new UiSelector().text("Login")')`.
+- CSS that is more than a class, such as `#login` or `[text="Login"]`. WebdriverIO does not support CSS as a selector for native apps.
+
+To find an Android element that only has a text, get all elements of its class with `$$` and compare `getText()`, as in [Android dropdowns](#android-dropdowns). This also works with Appium.
+
+Any selector that is not supported fails with an `invalid selector` error that lists the supported ones:
 
 ```
 The selector "//android.widget.Button" uses the strategy "xpath", which @wdio/mobilecli-driver does not support. Supported are: accessibility id, id, class name, and a css selector that is only a class, such as "android.webkit.WebView".

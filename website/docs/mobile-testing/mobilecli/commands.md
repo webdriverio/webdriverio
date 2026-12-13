@@ -26,7 +26,7 @@ These work with [Appium](/docs/appium) and are not built for the Mobilecli engin
 
 | Area | Examples |
 |---|---|
-| Selectors | XPath, other CSS (`#login`, `[text="Login"]`), `-ios predicate string`, `-ios class chain`, `-android uiautomator`, chained `$('~list').$('~item')` |
+| Selectors | XPath, `-ios predicate string`, `-ios class chain`, chained `$('~list').$('~item')` |
 | Gestures | `swipe()`, `scrollIntoView()`, `longPress()`, `pinch()`, `zoom()`, `dragAndDrop()`, `click()` and `tap()` with options, `browser.tap({ x, y })` |
 | Screen | `takeScreenshot()`, `saveScreenshot()`, orientation |
 | Apps during a test | `launchApp()`, `closeApp()`, installing or stopping an app. To start an app, use [`mobilecli:app`](/docs/mobile-testing/mobilecli/configuration#apps). |
@@ -34,5 +34,7 @@ These work with [Appium](/docs/appium) and are not built for the Mobilecli engin
 | Sessions | `browser.reloadSession()`, attaching to a running session |
 | Device clouds | Only local devices are supported. Support for device clouds is in progress. |
 | Other mobile commands | The other [mobile commands](/docs/api/mobile) and `mobile:` scripts with `browser.execute()` |
+
+`-android uiautomator` (`android=new UiSelector()...`) and CSS that is more than a class (`#login`, `[text="Login"]`) are not in this list: the engine does not support them, and there are no plans to add them. See [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors) for what to use instead.
 
 More commands and selectors are added during the beta. To run a test that needs one of them today, run it with Appium: see [Run the same tests with Appium](/docs/mobile-testing/mobilecli#run-the-same-tests-with-appium).
