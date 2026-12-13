@@ -123,6 +123,20 @@ describe('execute test', () => {
         expect(args[0][1][0].length).toBeGreaterThan(0)
     })
 
+    it('should keep sending empty slots of a sparse array as null', async () => {
+        const browser = await remote({
+            baseUrl: 'http://foobar.com',
+            capabilities: {
+                browserName: 'foobar'
+            }
+        })
+
+        // eslint-disable-next-line no-sparse-arrays
+        await browser.execute((items) => items, new Array(2), [1, , 3])
+        const args = JSON.parse(vi.mocked(fetch).mock.calls.at(-1)![1]?.body as string).args
+        expect(args).toEqual([[null, null], [1, null, 3]])
+    })
+
     it('should throw that an element that was not awaited and not found can not be passed', async () => {
         const browser = await remote({
             baseUrl: 'http://foobar.com',

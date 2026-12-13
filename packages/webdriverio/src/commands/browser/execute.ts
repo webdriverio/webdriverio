@@ -168,7 +168,10 @@ export async function execute<ReturnValue, InnerArguments extends unknown[]> (
 }
 
 async function loadPendingElements<T extends unknown[]> (args: T): Promise<T> {
-    const loaded = await Promise.all(args.map(loadPendingElement))
+    /**
+     * `Array.from` visits empty slots of sparse arrays too (as `undefined`), `map` would skip them
+     */
+    const loaded = await Promise.all(Array.from(args, loadPendingElement))
     return loaded.map(({ arg }) => arg) as T
 }
 
