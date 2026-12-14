@@ -50,4 +50,20 @@ Each test command is placed in that order too: before it runs, the adapter reads
 
 When the preserved run recorded its order, Replay network replays that order as well as the bodies. Each `fetch` or `XMLHttpRequest` answer, timer and animation frame is held, then released one at a time in the order the preserved run's page saw it, before the test command that came after it in that run. The page's clock moves only to each released event's recorded time, and `Math.random` is seeded. A failure caused by the order things happened in, such as one answer arriving before another or after a click, then fails on every replay.
 
-What the replay cannot follow, such as a request the page never makes or a timer it never sets, is skipped and logged, and the test's own assertions decide the result. Only the top frame is ordered, and a held timer the replay has not released 5 seconds after it was due runs on its own, so a script waiting on it cannot hang.
+Only the top frame is ordered, and a held timer the replay has not released 5 seconds after it was due runs on its own, so a script waiting on it cannot hang.
+
+### Whether a replay followed the recording
+
+Every replay checks itself against the recording, and Compare's reading under **Latest run** starts with the result. There is no separate mode to choose.
+
+- "Replay followed the recording: 4 recorded events released in order, the page matched at every check" means the replay stood for the recorded run, so its pass or fail reads the baseline.
+- "Replay left the recording: ..." names the first place it did not, and then gives no reading, since that pass or fail is not one of the baseline. Such places include requests the replay could not intercept (no WebDriver BiDi), a recorded event it could not release, a recorded command the test ended before, a call to a recorded URL that reached the server, or the page looking different from the recorded page.
+- A replay without a recorded order says how many recorded responses it served.
+
+WebdriverIO, Selenium (Node.js) and Nightwatch compare the page with the recording when the run recorded its order. The Python adapter reports the events and calls, without the page comparison.
+
+### Requests the recording does not have
+
+A `fetch` or `XMLHttpRequest` the recording does not have never reaches the server during a replay. The page refuses one whose method and path the preserved run never requested before it leaves, as a network error would, and a call beyond the ones the recording made to a URL is failed at the intercept. A request whose URL changes every run, such as a cache-busting or session query, still matches: when its exact URL misses, it takes the next recorded call to the same method and path.
+
+A replay that blocked requests still followed the recording, and Compare's reading adds what it blocked, for example "1 request the recording does not have was blocked (first: GET http://127.0.0.1:4570/extra)". Page loads, scripts, stylesheets and images still reach the server, and only the top frame is guarded.
