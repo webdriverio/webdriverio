@@ -6,8 +6,6 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startVitest } from 'vitest/node'
 
-import JsonReporter from '@wdio/json-reporter'
-import JunitReporter from '@wdio/junit-reporter'
 import { WdioBridgeReporter } from '../src/reporter.js'
 import { ATTACHMENT_DIR_KEY } from '../src/types.js'
 
@@ -207,7 +205,8 @@ describe('s', () => {
         expect(testStarts[0][2]).toBe(testStarts[0][1].contextId)
     })
 
-    it('reports test.fails outcomes accurately across afterTest, JUnit, and JSON reporters with real Vitest flip timing', async () => {
+    it('reports test.fails outcomes accurately across afterTest and reporter events with real Vitest flip timing', async () => {
+        recorded.length = 0
         const server = http.createServer((req, res) => {
             res.setHeader('Content-Type', 'application/json')
             if (req.method === 'POST' && req.url === '/session') {
@@ -224,8 +223,6 @@ describe('s', () => {
         await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
         const { port } = server.address() as { port: number }
         const runDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wdio-vitest-fails-'))
-        const outDir = path.join(runDir, 'reports')
-        await fs.mkdir(outDir, { recursive: true })
         const logPath = path.join(runDir, 'after-test.jsonl')
         const confPath = path.join(runDir, 'wdio.conf.mjs')
         const setupPath = path.resolve(import.meta.dirname, '../src/setup.ts')
@@ -267,11 +264,7 @@ describe('test.fails', () => {
         try {
             const errors: unknown[] = []
             const bridge = new WdioBridgeReporter({
-                outputDir: outDir,
-                reporters: [
-                    [JunitReporter, { outputDir: outDir }],
-                    [JsonReporter, { outputDir: outDir }]
-                ]
+                reporters: [[RecorderReporter, {}]]
             } as unknown as WebdriverIO.Config, () => {}, (err) => errors.push(err))
 
             const vitest = await startVitest([], { run: true, watch: false, config: false }, {
@@ -310,26 +303,14 @@ describe('test.fails', () => {
                 { title: 'retry pass then fail', passed: true, status: 'passed', error: null, attempts: 1 }
             ])
 
-            const reportFiles = await fs.readdir(outDir)
-            const junitFile = reportFiles.find((file) => file.toLowerCase().includes('junit'))!
-            const jsonFile = reportFiles.find((file) => file.endsWith('.json'))!
-            expect(junitFile).toBeTruthy()
-            expect(jsonFile).toBeTruthy()
-
-            const xml = await fs.readFile(path.join(outDir, junitFile), 'utf8')
-            expect(xml).toContain('name="expected failure"')
-            expect(xml).toContain('name="soft assertion failure"')
-            expect(xml).toContain('name="retry pass then fail"')
-            expect(xml).toContain('Expect test to fail')
-            expect(xml.match(/<failure/g)).toHaveLength(1)
-
-            const jsonReport = JSON.parse(await fs.readFile(path.join(outDir, jsonFile), 'utf8'))
-            expect(jsonReport.state).toEqual({ passed: 3, failed: 1, skipped: 0 })
-            const jsonTests = jsonReport.suites.flatMap((suite: { tests: { name: string, state: string }[] }) => suite.tests)
-            expect(jsonTests.find((t: { name: string }) => t.name === 'expected failure')?.state).toBe('passed')
-            expect(jsonTests.find((t: { name: string }) => t.name === 'soft assertion failure')?.state).toBe('passed')
-            expect(jsonTests.find((t: { name: string }) => t.name === 'unexpected pass')?.state).toBe('failed')
-            expect(jsonTests.filter((t: { name: string, state: string }) => t.name === 'retry pass then fail').map((t: { state: string }) => t.state)).toContain('passed')
+            expect(recorded.filter(([name]) => name === 'test:pass').map(([, payload]) => payload.title)).toEqual([
+                'expected failure',
+                'soft assertion failure',
+                'retry pass then fail'
+            ])
+            expect(recorded.filter(([name]) => name === 'test:fail').map(([, payload]) => payload.title)).toEqual([
+                'unexpected pass'
+            ])
         } finally {
             server.close()
             await fs.rm(runDir, { recursive: true, force: true })

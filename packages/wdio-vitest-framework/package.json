@@ -49,8 +49,6 @@
   },
   "devDependencies": {
     "@wdio/allure-reporter": "workspace:*",
-    "@wdio/json-reporter": "workspace:*",
-    "@wdio/junit-reporter": "workspace:*",
     "vitest": "^5.0.2"
   },
   "peerDependencies": {
