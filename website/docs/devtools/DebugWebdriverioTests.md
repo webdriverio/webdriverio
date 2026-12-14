@@ -126,7 +126,7 @@ Each attempt writes its own folder, for example `test-results/login_e2e-logs-in-
 
 ## Hand a failure to a coding agent
 
-Every trace contains `transcript.md`, a Markdown summary of the test's commands with their selectors, values and errors. Point your agent at the failed test's folder and ask it to read `transcript.md` first, or click **Copy** on the player's **Transcript** tab to paste the transcript and the failing errors into a chat. Set `traceFormat: 'ndjson-directory'` to write the trace as plain files the agent can read without unzipping. [AI Agents](/docs/ai-agents) covers the rest of that setup.
+Every trace contains `transcript.md`, a Markdown summary of the test's commands with their selectors, values and errors. Point your agent at the failed test's folder and ask it to read `transcript.md` first, or click **Copy** on the player's **Transcript** tab to paste the transcript and the failing errors into a chat. Set `traceFormat: 'ndjson-directory'` to write the trace as plain files the agent can read without unzipping. [AI Agents](/docs/ai-agents) covers the rest of that setup. To let the agent query the trace a piece at a time instead, with passwords and credential headers masked, give it the trace tools of the WebdriverIO MCP server: see [Debug with a Coding Agent](/docs/devtools/debug-with-an-agent).
 
 ## Troubleshooting
 
