@@ -9,7 +9,7 @@ import TabItem from '@theme/TabItem';
 
 A [trace](/docs/devtools/wdio/trace-mode) holds everything a failed test did: every command with its arguments and error, the page at each step, the console and the network. That is more than an agent should read at once. The trace tools of the [WebdriverIO MCP server](/docs/mcp) let a coding agent ask for one piece at a time: the errors, one failed command with the test source around it, the console lines and requests around it, and the page as it was at that moment. Each answer is capped in size, and typed passwords and credential headers come back masked.
 
-The tools read traces from every DevTools adapter: WebdriverIO, Selenium (Node.js and Python) and Nightwatch. They need no browser and start no session.
+The tools read traces from every DevTools adapter: WebdriverIO, Selenium (Node.js and Python) and Nightwatch. They also open a `trace.zip` in the same format written by another test tool: its actions with their errors and source, the console, the requests and the filmstrip, though not the page's accessibility tree. They need no browser and start no session.
 
 ## What you need
 
@@ -145,7 +145,7 @@ A typical investigation reads:
 
 ### Where the trace can come from
 
-- **A zip.** Any trace a DevTools adapter wrote.
+- **A zip.** Any trace a DevTools adapter wrote, or a `trace.zip` in the same format from another test tool.
 - **A run's output folder.** When the folder holds artifacts manifests (`devtools-artifacts-<sessionId>.json`), the agent picks the test by its uid and spec file, and opens its final attempt unless you ask for an earlier one. Opened without a test, the folder lists its tests, failed ones first. A folder without a manifest, which is what the Python adapter writes, opens its only zip, or lists its zips when it holds several.
 - **An https URL.** A trace stored in CI or a bucket, fetched only from hosts you list in `WDIO_MCP_TRACE_HOSTS`. The download is held in memory and never written to disk.
 
