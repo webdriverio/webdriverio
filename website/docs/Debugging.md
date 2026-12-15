@@ -89,9 +89,7 @@ $ DEBUG=true npx wdio wdio.conf.js --spec ./tests/e2e/myspec.test.js
 
 ## Debugging with Visual Studio Code (VSCode)
 
-If you want to debug your tests with breakpoints in latest VSCode, you have two options for starting the debugger of which option 1 is the easiest method:
- 1. automatically attaching the debugger
- 2. attaching the debugger using a configuration file
+For tests that run in a Node.js worker, VS Code can attach automatically or through a launch configuration. For component tests that use `runner: 'browser'`, see [Browser runner breakpoints](#browser-runner-breakpoints).
 
 ### VSCode Toggle Auto Attach
 
@@ -129,6 +127,46 @@ To run all spec files remove `"--spec", "${file}"` from `"args"`
 Example: [.vscode/launch.json](https://github.com/mgrybyk/webdriverio-devtools/blob/master/.vscode/launch.json)
 
 Additional info: https://code.visualstudio.com/docs/nodejs/nodejs-debugging
+
+### Browser runner breakpoints
+
+The [browser runner](/docs/runner#browser-runner) runs the spec and the application code in the same browser tab. To debug even a fast test on its first run, let Mocha load the suite and wait while you attach VS Code to Chrome.
+
+Use a local debug configuration with a single Chrome instance. If your project uses a browser runner preset, keep that preset in your debug configuration.
+
+```ts title="wdio.browser-debug.conf.ts"
+export const config: WebdriverIO.Config = {
+    runner: 'browser',
+    framework: 'mocha',
+    specs: ['./test/**/*.test.ts'],
+    maxInstances: 1,
+    capabilities: [{
+        browserName: 'chrome',
+        'goog:chromeOptions': { args: ['--remote-debugging-port=9222'] }
+    }],
+    mochaOpts: { ui: 'bdd', delay: true, timeout: 10 * 60 * 1000 }
+}
+```
+
+Add this browser debugger to VS Code. Set `webRoot` to your browser runner's project root. If port `9222` is in use, choose a free port in both configurations.
+
+```json title=".vscode/launch.json"
+{
+    "version": "0.2.0",
+    "configurations": [{
+        "name": "Attach to WebdriverIO browser tests",
+        "type": "chrome",
+        "request": "attach",
+        "address": "127.0.0.1",
+        "port": 9222,
+        "webRoot": "${workspaceFolder}"
+    }]
+}
+```
+
+1. Run `npx wdio run wdio.browser-debug.conf.ts --spec ./test/tally.test.ts` from the project root, using your spec path.
+2. When the test page has loaded, start **Attach to WebdriverIO browser tests** in VS Code. Set breakpoints inside the test and the source function it calls. You can use the original TypeScript files.
+3. In VS Code's **Debug Console**, enter `window.run()` to start the delayed suite. Press **Continue** at each breakpoint. WebdriverIO reports the result when the spec finishes.
 
 ## Dynamic Repl with Atom
 
