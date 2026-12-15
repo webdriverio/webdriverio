@@ -132,65 +132,83 @@ export function parseScriptResult(params: remote.ScriptCallFunctionParameters, r
  * }
  * ```
  *
- * This requires us to store the value behind the internalId in a cache and replace
- * the internalId with the actual value. However to avoid memory leaks, we need to
- * clear the cache after the result has been deserialized.
+ * This requires us to track each deserialized value by its internalId in a
+ * per-call map so shared and cyclic references resolve to the same instance.
  *
  * @param result WebDriver Bidi result to deserialize
  * @returns      deserialized value
  */
-const references = new Map<string, unknown>()
 export function deserialize(result: remote.ScriptLocalValue) {
-    const deserializedValue = deserializeValue(result)
-
-    /**
-     * clear cache after deserialization
-     */
-    references.clear()
-
-    return deserializedValue
+    return deserializeValue(result, new Map())
 }
 
-function deserializeValue(result: remote.ScriptLocalValue & { value?: unknown }) {
-    /**
-     * handle `internalId` references
-     */
-    if (result && 'internalId' in result && typeof result.internalId === 'string') {
-        if ('value' in result) {
-            /**
-             * cache the reference if a value is provided
-             */
-            references.set(result.internalId, result.value)
-        } else {
-            /**
-             * otherwise set the value from the cache
-             */
-            result.value = references.get(result.internalId)
-        }
+function deserializeValue(
+    result: remote.ScriptLocalValue & { value?: unknown },
+    references: Map<string, unknown>
+) {
+    if (!result) {
+        return result
+    }
+
+    const internalId = 'internalId' in result && typeof result.internalId === 'string'
+        ? result.internalId
+        : undefined
+    if (internalId && references.has(internalId)) {
+        return references.get(internalId)
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { type, value } = result as any
     if (type === NonPrimitiveType.RegularExpression) {
-        return new RegExp(value.pattern, value.flags)
+        const regexp = new RegExp(value.pattern, value.flags)
+        if (internalId) {
+            references.set(internalId, regexp)
+        }
+        return regexp
     }
     /**
      * a `NodeList` (`querySelectorAll`) and an `HTMLCollection` (`children`) hold
      * nodes, so they become a list of element references, as WebDriver Classic does
      */
     if (type === NonPrimitiveType.Array || type === RemoteType.NodeList || type === RemoteType.HTMLCollection) {
-        return value.map((element: remote.ScriptLocalValue) => deserializeValue(element))
+        const arr: unknown[] = []
+        if (internalId) {
+            references.set(internalId, arr)
+        }
+        for (const element of (value || []) as remote.ScriptLocalValue[]) {
+            arr.push(deserializeValue(element, references))
+        }
+        return arr
     }
     if (type === NonPrimitiveType.Date) {
-        return new Date(value)
+        const date = new Date(value)
+        if (internalId) {
+            references.set(internalId, date)
+        }
+        return date
     }
     if (type === NonPrimitiveType.Map) {
-        return new Map(value.map(([key, value]: [string, remote.ScriptLocalValue]) => (
-            [typeof key === 'string' ? key : deserializeValue(key), deserializeValue(value)]
-        )))
+        const map = new Map()
+        if (internalId) {
+            references.set(internalId, map)
+        }
+        for (const [key, val] of (value || []) as [string | remote.ScriptLocalValue, remote.ScriptLocalValue][]) {
+            map.set(
+                typeof key === 'string' ? key : deserializeValue(key, references),
+                deserializeValue(val, references)
+            )
+        }
+        return map
     }
     if (type === NonPrimitiveType.Set) {
-        return new Set(value.map((element: remote.ScriptLocalValue) => deserializeValue(element)))
+        const set = new Set()
+        if (internalId) {
+            references.set(internalId, set)
+        }
+        for (const element of (value || []) as remote.ScriptLocalValue[]) {
+            set.add(deserializeValue(element, references))
+        }
+        return set
     }
     if (type === PrimitiveType.Number && value === 'NaN') {
         return NaN
@@ -211,19 +229,44 @@ function deserializeValue(result: remote.ScriptLocalValue & { value?: unknown })
         return null
     }
     if (type === NonPrimitiveType.Object) {
-        const obj = Object.fromEntries((value || []).map(([key, value]: [string, remote.ScriptLocalValue]) => {
-            return [typeof key === 'string' ? key : deserializeValue(key), deserializeValue(value)]
-        }))
+        const obj: Record<PropertyKey, unknown> = {}
+        if (internalId) {
+            references.set(internalId, obj)
+        }
+        for (const [key, val] of (value || []) as [string | remote.ScriptLocalValue, remote.ScriptLocalValue][]) {
+            const propKey = (typeof key === 'string' ? key : deserializeValue(key, references)) as PropertyKey
+            const propVal = deserializeValue(val, references)
+            if (propKey === '__proto__') {
+                Object.defineProperty(obj, propKey, { value: propVal, enumerable: true, writable: true, configurable: true })
+            } else {
+                obj[propKey] = propVal
+            }
+        }
         if (isSerializedBlobValue(obj)) {
-            return createBlobFromSerializedValue(obj)
+            const blob = createBlobFromSerializedValue(obj)
+            if (internalId) {
+                references.set(internalId, blob)
+            }
+            return blob
         }
         return obj
     }
     if (type === RemoteType.Node) {
-        return deserializeNode(result as unknown as remote.ScriptNodeRemoteValue)
+        const node = deserializeNode(result as unknown as remote.ScriptNodeRemoteValue)
+        if (internalId) {
+            references.set(internalId, node)
+        }
+        return node
     }
     if (type === RemoteType.Error) {
-        return new Error('<unserializable error>')
+        const err = new Error('<unserializable error>')
+        if (internalId) {
+            references.set(internalId, err)
+        }
+        return err
+    }
+    if (internalId && value !== undefined) {
+        references.set(internalId, value)
     }
     return value
 }
