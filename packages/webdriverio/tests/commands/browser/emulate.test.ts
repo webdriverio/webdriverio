@@ -47,7 +47,7 @@ function bidiBrowser () {
         setViewport: vi.fn(),
         scriptAddPreloadScript: vi.fn().mockResolvedValue({ script: 'foobar' }),
         scriptRemovePreloadScript: vi.fn(),
-        addInitScript: vi.fn(),
+        addInitScript: vi.fn().mockResolvedValue({ remove: vi.fn(), on: vi.fn() }),
         executeScript: vi.fn().mockResolvedValue({}),
         execute: vi.fn().mockResolvedValue({}),
         options: {
@@ -295,6 +295,22 @@ describe('emulate', () => {
         )
 
         expect(clock.restore).toBeInstanceOf(Function)
+        const initScript = await vi.mocked(fakeScope.addInitScript).mock.results[0].value
+        await Promise.all([clock.restore(), clock.restore()])
+        expect(fakeScope.scriptRemovePreloadScript).toBeCalledTimes(1)
+        expect(initScript.remove).toBeCalledTimes(1)
+
+        await clock.restore()
+        expect(fakeScope.scriptRemovePreloadScript).toBeCalledTimes(1)
+        expect(initScript.remove).toBeCalledTimes(1)
+    })
+
+    it('should reset clock state even if restore rejects', async () => {
+        const fakeScope = bidiBrowser()
+        const clock = await fakeScope.emulate('clock', { now: 0 })
+        vi.mocked(fakeScope.execute).mockRejectedValueOnce(new Error('context gone'))
+
+        await expect(clock.restore()).rejects.toThrow('context gone')
         await clock.restore()
         expect(fakeScope.scriptRemovePreloadScript).toBeCalledTimes(1)
     })
