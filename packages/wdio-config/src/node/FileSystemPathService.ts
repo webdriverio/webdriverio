@@ -36,7 +36,8 @@ export default class FileSystemPathService implements PathService {
     glob(pattern: string, rootDir: string): string[] {
         const globResult = globSync(pattern, {
             cwd: rootDir,
-            matchBase: true
+            matchBase: true,
+            windowsPathsNoEscape: process.platform === 'win32'
         }) || []
         const fileName = pattern.startsWith(path.sep) ? pattern : path.resolve(rootDir, pattern)
         /**
