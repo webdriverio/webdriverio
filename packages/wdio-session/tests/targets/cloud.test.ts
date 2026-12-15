@@ -155,4 +155,25 @@ describe('cloud providers', () => {
         expect((calls[0].init.body as FormData).get('file')).toBeTruthy()
         fs.rmSync(dir, { recursive: true, force: true })
     })
+
+    it('keeps pre-uploaded tb: and sauce-storage: app URIs without uploading', async () => {
+        const fetchSpy = vi.fn()
+        vi.stubGlobal('fetch', fetchSpy)
+
+        const tb = await plan({ target: 'android', provider: 'testingbot', app: 'tb://123' })
+        expect(tb.capabilities).toMatchObject({ 'appium:app': 'tb://123' })
+
+        const sauce = await plan({ target: 'android', provider: 'saucelabs', app: 'sauce-storage:app.apk' })
+        expect(sauce.capabilities).toMatchObject({ 'appium:app': 'sauce-storage:app.apk' })
+
+        expect(fetchSpy).not.toHaveBeenCalled()
+    })
+
+    it('strips both -profile and its local path from Firefox cloud capabilities', async () => {
+        const ff = await plan({ target: 'firefox', provider: 'browserstack', profile: './prof' })
+        expect(ff.capabilities).not.toHaveProperty('moz:firefoxOptions')
+
+        const ffWithExtra = await plan({ target: 'firefox', provider: 'browserstack', profile: './prof', arg: '-devtools' })
+        expect(ffWithExtra.capabilities).toMatchObject({ 'moz:firefoxOptions': { args: ['-devtools'] } })
+    })
 })

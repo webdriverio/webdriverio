@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { requirePackage } from '../deps.js'
 import { SessionError, usage } from '../errors.js'
 import type { OpenPlan } from '../types.js'
-import type { OpenArgs } from './utils.js'
+import { isRemoteApp, type OpenArgs } from './utils.js'
 
 export const SAUCE_REGIONS = ['us-west-1', 'eu-central-1', 'apac-southeast-1'] as const
 export type SauceRegion = typeof SAUCE_REGIONS[number]
@@ -145,32 +145,43 @@ function regionOf (provider: Provider, args: OpenArgs) {
     return region
 }
 
-function isRemoteApp (value: string) {
-    return /^(https?:|bs:|tb:|lt:|storage:)/i.test(value)
-}
-
 function stripLocalBrowserOptions (caps: Record<string, unknown>) {
     for (const key of ['goog:chromeOptions', 'ms:edgeOptions', 'moz:firefoxOptions'] as const) {
         const options = caps[key] as { args?: string[], binary?: string } | undefined
         if (!options) {
             continue
         }
-        const args = (options.args || []).filter((arg) =>
-            !arg.startsWith('--headless') &&
-            !arg.startsWith('--window-size') &&
-            !arg.startsWith('--user-data-dir') &&
-            arg !== '--disable-gpu' &&
-            arg !== '--enable-unsafe-swiftshader' &&
-            arg !== '--disable-blink-features=AutomationControlled' &&
-            arg !== '-headless' &&
-            !arg.startsWith('--width') &&
-            !arg.startsWith('--height') &&
-            arg !== '-profile'
-        )
+        const rawArgs = options.args || []
+        const args: string[] = []
+        for (let i = 0; i < rawArgs.length; i++) {
+            const arg = rawArgs[i]
+            if (arg === '-profile' || arg === '--profile') {
+                if (i + 1 < rawArgs.length && !rawArgs[i + 1].startsWith('-')) {
+                    i++
+                }
+                continue
+            }
+            if (
+                arg.startsWith('--headless') ||
+                arg.startsWith('--window-size') ||
+                arg.startsWith('--user-data-dir') ||
+                arg === '--disable-gpu' ||
+                arg === '--enable-unsafe-swiftshader' ||
+                arg === '--disable-blink-features=AutomationControlled' ||
+                arg === '-headless' ||
+                arg.startsWith('--width') ||
+                arg.startsWith('--height') ||
+                arg.startsWith('-profile=') ||
+                arg.startsWith('--profile=')
+            ) {
+                continue
+            }
+            args.push(arg)
+        }
         if (!args.length && !options.binary) {
             delete caps[key]
         } else {
-            options.args = args
+            caps[key] = { ...options, args }
         }
     }
 }
