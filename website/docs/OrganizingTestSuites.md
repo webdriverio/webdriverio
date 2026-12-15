@@ -254,15 +254,47 @@ wdio wdio.conf.js --suite login --spec ./test/specs/signup.js
 
 ## Run Multiple, Specific Test Specs
 
-It is sometimes necessary&mdash;in the context of continuous integration and otherwise&mdash;to specify multiple sets of specs to run. WebdriverIO's `wdio` command line utility accepts piped-in filenames (from `find`, `grep`, or others).
-
-Piped-in filenames override the list of globs or filenames specified in the configuration's `spec` list.
+It is sometimes necessary&mdash;in the context of continuous integration and otherwise&mdash;to specify multiple sets of specs to run. WebdriverIO's `wdio` command line utility accepts piped-in filenames (from `find`, `grep`, or others), one path per line.
 
 ```sh
-grep -r -l --include "*.js" "myText" | wdio wdio.conf.js
+grep -r -l --include "*.js" "myText" ./test/specs | npx wdio run wdio.conf.js
 ```
 
-_**Note:** This will_ not _override the `--spec` flag for running a single spec._
+`wdio run` reads spec paths from standard input only when standard input is not a terminal and standard output is a terminal. It then waits until standard input is closed before it starts. If the output is redirected or captured, for example `| tee log.txt` or a parent process that reads the output, standard input is ignored. Use `--spec` in that case. Watch mode (`--watch`) never reads standard input.
+
+Piped-in filenames are used like `--spec` values:
+
+- They override the `specs` in your configuration and any `--spec` arguments.
+- They run together with the specs of a `--suite`.
+- `--exclude` still applies to them.
+- If standard input is empty, your configuration and `--spec` arguments are used as usual.
+
+### Run `wdio` From a Script or Git Hook
+
+Because of the check above, `wdio run` can pick up standard input it was not meant for. This happens when it runs with the terminal as its output but a pipe as its input, for example:
+
+- From a Git `pre-push` hook (e.g. with Husky). Git writes the pushed refs to the hook's standard input, and `wdio run` treats each line as a spec path. The run fails with an error like `spec file(s) /path/to/project/refs/heads/main 67a4c1e refs/heads/main 1f0d2b9 not found`.
+- From Node.js, with `spawn` or [`execa`](https://github.com/sindresorhus/execa), when the child inherits a piped standard input (`stdio: 'inherit'` inside a hook) or gets a new pipe that is never closed (`stdio: ['pipe', 'inherit', 'inherit']`). The second case waits forever.
+
+If `wdio run` should not read spec paths from standard input, close it. In a shell script or Git hook, redirect it from `/dev/null`:
+
+```sh title=".husky/pre-push"
+npx wdio run wdio.conf.js --spec ./test/specs/smoke.e2e.js < /dev/null
+```
+
+In Node.js, set standard input to `'ignore'` and keep the output on the terminal:
+
+```js title="run-e2e.mjs"
+import { spawn } from 'node:child_process'
+
+const child = spawn('npx', ['wdio', 'run', 'wdio.conf.js', '--spec', './test/specs/smoke.e2e.js'], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+    shell: process.platform === 'win32'
+})
+child.on('exit', (code) => process.exit(code ?? 1))
+```
+
+With execa, use `{ stdin: 'ignore', stdout: 'inherit', stderr: 'inherit' }`.
 
 ## Running Specific Tests with MochaOpts
 
