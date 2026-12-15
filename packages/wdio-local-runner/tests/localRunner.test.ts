@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { Writable } from 'node:stream'
 import type * as ChildProcessModule from 'node:child_process'
 import { expect, test, vi, beforeEach } from 'vitest'
 
@@ -69,6 +70,44 @@ test('should fork a new process', async () => {
         retries: 0,
         specs: ['/foo/bar.test.js'],
     })
+})
+
+test('shuts down an empty worker pool without a polling timer', async () => {
+    const runner = new LocalRunner({} as never, {} as WebdriverIO.Config)
+    vi.useFakeTimers()
+    try {
+        const shutdown = runner.shutdown()
+        expect(vi.getTimerCount()).toBe(0)
+        expect(await shutdown).toBe(true)
+    } finally {
+        vi.useRealTimers()
+    }
+})
+
+test('waits for pending terminal output before finishing an idle shutdown', async () => {
+    let flush!: () => void
+    const output = new Writable({ write(chunk, _encoding, done) {
+        if (chunk.length) {
+            flush = done
+        } else {
+            done()
+        }
+    } })
+    output.write('final report')
+    const stdout = vi.spyOn(process, 'stdout', 'get').mockReturnValue(output as typeof process.stdout)
+    try {
+        const runner = new LocalRunner({} as never, {} as WebdriverIO.Config)
+        let finished = false
+        const shutdown = runner.shutdown().then(() => { finished = true })
+        await Promise.resolve()
+        expect(finished).toBe(false)
+        flush()
+        await shutdown
+        expect(finished).toBe(true)
+    } finally {
+        stdout.mockRestore()
+        output.destroy()
+    }
 })
 
 test('should shut down worker processes', async () => {
