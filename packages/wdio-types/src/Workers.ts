@@ -97,6 +97,11 @@ export interface Worker
     postMessage: (command: string, args: WorkerMessageArgs | WorkerRequest['args']) => void
     specs: string[]
     sessionId?: string
+    isMultiRemote?: boolean
+    /**
+     * session of each multi-remote instance, by instance name
+     */
+    instances?: Record<string, { sessionId: string }>
     logsAggregator: string[]
 }
 
