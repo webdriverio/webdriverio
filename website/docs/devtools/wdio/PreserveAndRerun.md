@@ -50,7 +50,7 @@ Each test command is placed in that order too: before it runs, the adapter reads
 
 When the preserved run recorded its order, Replay network replays that order as well as the bodies. Each `fetch` or `XMLHttpRequest` answer, timer and animation frame is held, then released one at a time in the order the preserved run's page saw it, before the test command that came after it in that run. The page's clock moves only to each released event's recorded time, and `Math.random` is seeded. A failure caused by the order things happened in, such as one answer arriving before another or after a click, then fails on every replay.
 
-Only the top frame is ordered, and a held timer the replay has not released 5 seconds after it was due runs on its own, so a script waiting on it cannot hang.
+What the replay cannot follow (a request the page never makes, a timer it never sets) is skipped and logged, and the test's own assertions decide the result. Only the top frame is ordered, and a held timer the replay has not released 5 seconds after it was due runs on its own, so a script waiting on it cannot hang.
 
 ### Order marks in Compare
 
@@ -63,7 +63,7 @@ A replay without a recorded order answers each recorded request as soon as the p
 Every replay checks itself against the recording, and Compare's reading under **Latest run** starts with the result. There is no separate mode to choose.
 
 - "Replay followed the recording: 4 recorded events released in order, the page matched at every check" means the replay stood for the recorded run, so its pass or fail reads the baseline.
-- "Replay left the recording: ..." names the first place it did not, and then gives no reading, since that pass or fail is not one of the baseline. Such places include requests the replay could not intercept (no WebDriver BiDi), a recorded event it could not release, a recorded command the test ended before, a call to a recorded URL that reached the server, or the page looking different from the recorded page.
+- "Replay left the recording: ..." names the first place it did not, and then gives no reading, since that pass or fail is not one of the baseline. Such places include requests the replay could not intercept (no WebDriver BiDi), a recorded event it could not release, a recorded command the test ended before, a call to a recorded URL that reached the server (the recording has no response for it, or the browser refused the recorded one), or the page looking different from the recorded page.
 - A replay without a recorded order says how many recorded responses it served.
 
 WebdriverIO, Selenium (Node.js) and Nightwatch compare the page with the recording when the run recorded its order. The Python adapter reports the events and calls, without the page comparison.
