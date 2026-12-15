@@ -1,8 +1,8 @@
-import { refId } from '@wdio/snapshot'
+import { queryAll, refId } from '@wdio/snapshot'
 
 import { SessionError, usage } from '../errors.js'
 import { quote } from '../quote.js'
-import { inScope, resolveTarget, scopeOf, scopeTarget } from '../snapshot/target.js'
+import { inScope, providerCode, providerNames, resolveTarget, scopeOf, scopeTarget } from '../snapshot/target.js'
 import type { ActionFn, ActionOutcome, Session } from '../session.js'
 
 const read = (text: string, code: string, data?: Record<string, unknown>): ActionOutcome => ({
@@ -44,9 +44,10 @@ export const get: ActionFn = async (session, args) => {
                 throw err
             }
         }
-        const elements = await scope.$$(selector)
-        const count = elements.length
-        return read(String(count), `await ${inScope(session, `$$(${quote(selector)})`)}.length`, { count })
+        const names = providerNames(session.plan)
+        const count = (await queryAll(scope, selector, names)).length
+        const code = providerCode(selector, names, scopeTarget(session), 'custom$$')
+        return read(String(count), code ? `(await ${code}).length` : `await ${inScope(session, `$$(${quote(selector)})`)}.length`, { count })
     }
 
     const needsTarget = new Set(['text', 'html', 'value', 'attr', 'box'])
