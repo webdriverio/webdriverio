@@ -259,5 +259,11 @@
     "branch": "master",
     "githubUrl": "https://github.com/ccharnkij/wdio-null-driver-service",
     "npmUrl": "https://www.npmjs.com/package/wdio-null-driver-service"
+  },
+  {
+    "packageName": "wdio-manina-service",
+    "title": "Manina",
+    "githubUrl": "https://github.com/Manina-AI/wdio-manina-service",
+    "npmUrl": "https://www.npmjs.com/package/wdio-manina-service"
   }
 ]
