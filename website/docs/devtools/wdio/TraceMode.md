@@ -120,6 +120,8 @@ How many trace artifacts a run produces:
 
 For `test` granularity the folder name is built from the spec basename, a slug of the test title, the browser, and a `-retry<N>` suffix on retried attempts — e.g. `test-results/login_e2e-logs-in-chrome/trace.zip`, with a first retry at `test-results/login_e2e-logs-in-chrome-retry1/trace.zip`. Per-test traces are the most navigable and pair best with a retention policy so only the traces you care about are written.
 
+**Memory.** With `spec` or `test`, the JavaScript adapters free what each trace captured once it is written, so a long run holds about two traces' worth in memory however many tests it runs. `session` keeps every capture until the session ends, so its memory grows with every action. For long runs in trace mode, use `test` or `spec`. Nightwatch's BDD `describe/it` interface is the exception: it cuts one session-wide slice even with `test` (see [Limitations](/docs/devtools/limitations)), so it holds the whole session too.
+
 Open the whole run at once with `npx show-trace test-results/`: the player lists every test with its outcome, failures first (see [Opening a whole run](/docs/devtools/trace-player#opening-a-whole-run)).
 
 ## Retention — `tracePolicy`
