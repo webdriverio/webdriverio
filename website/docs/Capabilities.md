@@ -145,6 +145,8 @@ export const config: WebdriverIO.Config = {
 
 This applies only when WebdriverIO starts the browser driver locally.
 
+On Windows, WebdriverIO can't read the version of this binary, so it picks the Chromedriver for your installed Chrome if there is one, otherwise the latest stable one. Set `browserVersion` to the version that `npx playwright-core install --dry-run chromium` prints, e.g. `browserVersion: '160.0.8195.19'`, to get the matching Chromedriver.
+
 #### Common Driver Options
 
 While all drivers offer different parameters for configuration, there are some common ones that WebdriverIO understands and uses for setting up your driver or browser:
