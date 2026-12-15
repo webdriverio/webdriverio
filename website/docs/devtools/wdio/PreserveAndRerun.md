@@ -52,6 +52,12 @@ When the preserved run recorded its order, Replay network replays that order as 
 
 Only the top frame is ordered, and a held timer the replay has not released 5 seconds after it was due runs on its own, so a script waiting on it cannot hang.
 
+### Order marks in Compare
+
+Compare's network section marks a request `order` when its response arrived before a command in one run and after it in the other, and `answer order` when it was answered before another request in one run and after it in the other. Each `fetch` or XHR answered in both runs shows its place among that run's answers ("answered 1st"), red where it moved. With `recordOrder`, the line under the verdict also says the order the failed run's page saw its answers, timers and input in, for example "Failed run's page saw: answer /settings › timer › answer /user › click", so a replay that kept that order, and so matches it on every row, still names it.
+
+A replay without a recorded order answers each recorded request as soon as the page asks, so the requests it answered carry neither mark nor a rank; its live requests still compare.
+
 ### Whether a replay followed the recording
 
 Every replay checks itself against the recording, and Compare's reading under **Latest run** starts with the result. There is no separate mode to choose.
@@ -66,4 +72,6 @@ WebdriverIO, Selenium (Node.js) and Nightwatch compare the page with the recordi
 
 A `fetch` or `XMLHttpRequest` the recording does not have never reaches the server during a replay. The page refuses one whose method and path the preserved run never requested before it leaves, as a network error would, and a call beyond the ones the recording made to a URL is failed at the intercept. A request whose URL changes every run, such as a cache-busting or session query, still matches: when its exact URL misses, it takes the next recorded call to the same method and path.
 
-A replay that blocked requests still followed the recording, and Compare's reading adds what it blocked, for example "1 request the recording does not have was blocked (first: GET http://127.0.0.1:4570/extra)". Page loads, scripts, stylesheets and images still reach the server, and only the top frame is guarded.
+A call the recorded run never got an answer to, such as a long poll still open when it ended, stays open in the replay until the run ends, when it is failed so none outlives the run; the replay counts it neither as served nor as reaching the server. A recorded response with no content (a 204 beacon) is served from the recording.
+
+A replay that blocked requests still followed the recording, and Compare's reading adds what it blocked, for example "1 request the recording does not have was blocked (first: GET http://127.0.0.1:4570/extra)". Page loads, scripts, stylesheets, fonts and images still reach the server, and only the top frame is guarded.
