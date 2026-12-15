@@ -367,7 +367,7 @@ A failed row carries a second button beside Rerun. It snapshots the attempt, rer
 | `screenshot` | `'off' \| 'on' \| 'only-on-failure'` | `'off'` | Trace mode + `traceGranularity: 'test'`. Per-test screenshot, attached inline to Allure (`image/png`) via `allure-js-commons` when an Allure runner adapter is active. |
 | `video` | `'off' \| TraceRetentionPolicy` | `'off'` | Trace mode + `traceGranularity: 'test'`. Per-test screencast video, retained per the given policy, attached inline to Allure (`video/webm`) via `allure-js-commons` when an Allure runner adapter is active. |
 | `emitArtifactsManifest` | `boolean` | auto | Write the `devtools-artifacts-<sessionId>.json` manifest — the generic index reporters/CI consume to discover produced artifacts — next to the trace. Off by default; **auto-enables** when an `allure-js-commons` runtime is active. Trace mode only. |
-| `captureAssertions` | `boolean` | `true` | Capture `node:assert` assertions (both passing and failing) as trace action rows. Set `false` to opt out. |
+| `captureAssertions` | `boolean` | `true` | Capture `node:assert`, jest `expect` and chai assertions (passing and failing) as trace action rows. See [Assertions](#assertions). Set `false` to opt out. |
 | `maskInputs` | `boolean` | `true` | Replace the value of password fields with `••••` in the replayed page, and redact what was typed into them and the values of `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` headers from command rows, network, console and the trace, live and trace mode alike. `false` turns both off ([see Password masking](/docs/devtools/dashboard#password-masking) and [Secret redaction](/docs/devtools/dashboard#secret-redaction)) |
 | `maskSelectors` | `string[]` | `[]` | Also mask the text and value of every element these CSS selectors match, and everything inside it, in the replayed page. |
 | `secrets` | `Array<string \| { env: string }>` | `[]` | Values replaced by `••••` in everything the dashboard and the trace receive, on top of the typed passwords `maskInputs` redacts: command rows, console, network, DOM, sources. `{ env: 'NAME' }` reads the value from that variable at start; a value under 4 characters is ignored with a warning ([see Secret redaction](/docs/devtools/dashboard#secret-redaction)) |
@@ -384,6 +384,16 @@ DevTools.configure({
 > `port` and `hostname` only take effect before the backend starts, which happens when the first driver is built, so call `DevTools.configure(...)` before that; a later call ignores them with a warning. A rerun keeps its parent's backend whatever they say.
 
 > **For CI**, set both `headless: true` (hide the test browser) and `openUi: false` (don't try to open the dashboard window - CI environments have no display). The backend keeps running on the configured port so you can still open the UI later if needed.
+
+### Assertions
+
+Passing and failing assertions appear as rows in the Actions list and the trace, and failures reach the Errors tab:
+
+- **`node:assert`:** `assert.equal(actual, expected)` is an `assert.equal` row carrying **expected** and **actual**.
+- **jest's global `expect`:** each matcher call is a row named after the call, such as `expect.toBe`, `expect.not.toBe` or `expect.resolves.toEqual`. A failing row carries jest's message and the values the matcher compared. An `expect` a spec imports (`import { expect } from '@jest/globals'`) is its own and is not captured.
+- **chai:** `expect(x).to.equal(y)` and `x.should.equal(y)` are `expect.equal` rows (`expect.not.equal` when negated), and `assert.equal(a, b)` is an `assert.equal` row. The copy of chai your specs resolve is captured; a chai plugin registered after the adapter loads is not.
+
+An assertion on a value read from the page names the element it was read from, so selecting the row boxes that element: `expect(await heading.getText()).toBe('Secure Area')` carries the locator `heading` was found by. jest's and chai's own errors and output are unchanged.
 
 </TabItem>
 <TabItem value="python" label="Python">
