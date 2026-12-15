@@ -4,7 +4,7 @@ import GraphemeSplitter from 'grapheme-splitter'
 import logger from '@wdio/logger'
 import isPlainObject from 'is-plain-obj'
 import { type remote, ELEMENT_KEY } from 'webdriver'
-import { UNICODE_CHARACTERS, WDIO_KIND, getBrowserObject, isLoadedElement, isStaleElementError } from '@wdio/utils'
+import { UNICODE_CHARACTERS, WDIO_KIND, getBrowserObject, getWdioKind, isLoadedElement, isStaleElementError } from '@wdio/utils'
 import type { ElementReference } from '@wdio/protocols'
 
 import * as browserCommands from '../commands/browser.js'
@@ -1384,12 +1384,26 @@ export async function findElements(
  * loaded yet, so it is not stripped (see `@wdio/utils` `kind.ts`).
  */
 export function verifyArgsAndStripIfElement(args: unknown) {
-    function verify(arg: unknown) {
+    function throwIfNotFound(arg: unknown) {
         if (isLoadedElement(arg)) {
             if (!arg.elementId) {
                 throw new Error(`The element with selector "${describeSelector(arg)}" you are trying to pass into the execute method wasn't found`)
             }
+            return
+        }
 
+        /**
+         * an element inside a plain array is sent as it is (it carries its element reference),
+         * but one that was not found can not be passed either
+         */
+        if (Array.isArray(arg) && !getWdioKind(arg)) {
+            Array.from(arg, throwIfNotFound)
+        }
+    }
+
+    function verify(arg: unknown) {
+        throwIfNotFound(arg)
+        if (isLoadedElement(arg)) {
             return {
                 [ELEMENT_KEY]: arg.elementId
             }

@@ -149,6 +149,18 @@ describe('execute test', () => {
             .rejects.toThrow('The element with selector "#nonexisting" you are trying to pass into the execute method wasn\'t found')
     })
 
+    it('should throw if an element inside an array was not found', async () => {
+        const browser = await remote({
+            baseUrl: 'http://foobar.com',
+            capabilities: {
+                browserName: 'foobar'
+            }
+        })
+
+        await expect(browser.execute((items) => items, [browser.$('#nonexisting')]))
+            .rejects.toThrow('The element with selector "#nonexisting" you are trying to pass into the execute method wasn\'t found')
+    })
+
     it('should throw if script is wrong type', async () => {
         const browser = await remote({
             baseUrl: 'http://foobar.com',
