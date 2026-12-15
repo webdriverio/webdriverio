@@ -674,28 +674,30 @@ export default class Runner extends EventEmitter {
          * In case of initialization failed, the sessionId is undefined and the runner:start is not triggered.
          * So, to be able to perform the runner:end into the reporters, we need to launch the runner:start just before the runner:end.
          */
-        if (this._reporter && initiationFailed) {
-            this._reporter.emit('runner:start', {
-                cid: this._cid,
-                specs: this._specs,
-                config: this._config,
-                isMultiRemote: this._isMultiRemote,
-                instanceOptions: {},
-                capabilities: this._caps,
-                retry: this._specFileRetryAttempts
-            })
-        }
+        if (this._reporter) {
+            if (initiationFailed) {
+                this._reporter.emit('runner:start', {
+                    cid: this._cid,
+                    specs: this._specs,
+                    config: this._config,
+                    isMultiRemote: this._isMultiRemote,
+                    instanceOptions: {},
+                    capabilities: this._caps,
+                    retry: this._specFileRetryAttempts
+                })
+            }
 
-        this._reporter!.emit('runner:end', {
-            failures,
-            cid: this._cid,
-            retries,
-            ...(this._sessionInitError instanceof Error ? { error: this._sessionInitError.message } : {})
-        } as Options.RunnerEnd)
-        try {
-            await this._reporter!.waitForSync()
-        } catch (err: any) {
-            log.error(err)
+            this._reporter.emit('runner:end', {
+                failures,
+                cid: this._cid,
+                retries,
+                ...(this._sessionInitError instanceof Error ? { error: this._sessionInitError.message } : {})
+            } as Options.RunnerEnd)
+            try {
+                await this._reporter.waitForSync()
+            } catch (err: any) {
+                log.error(err)
+            }
         }
         // a late error can also come while the reporters write
         failures += this._lateErrors - lateErrors
@@ -715,7 +717,7 @@ export default class Runner extends EventEmitter {
          * session, see packages/wdio-local-runner/src/index.ts,
          * therefore we need to attach to the session to kill it
          */
-        if (!hasSessionId && payload?.args.config.sessionId) {
+        if (!hasSessionId && payload?.args?.config?.sessionId) {
             this._browser = await attach({
                 ...payload.args.config,
                 capabilities: payload?.args.capabilities
