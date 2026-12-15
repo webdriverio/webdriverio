@@ -87,6 +87,9 @@ export const getValueFromPool = async (key: string, options?: GetValueOptions) =
         method: 'get',
         headers
     }).catch(errHandler)
+    if (!res.ok) {
+        throw new Error(await res.text() || `Shared store server returned HTTP ${res.status}`)
+    }
     const responseBody = await res.json()
     return responseBody.value
 }
