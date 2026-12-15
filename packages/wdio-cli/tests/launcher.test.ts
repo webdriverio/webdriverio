@@ -64,6 +64,25 @@ describe('launcher', () => {
         expect(launcher['_args']).toEqual({})
     })
 
+    it('should detect multi-remote and parallel multi-remote modes during initialize', async () => {
+        const standardLauncher = new Launcher('./')
+        standardLauncher.configParser.getCapabilities = vi.fn().mockReturnValue({
+            browserA: { capabilities: { browserName: 'chrome' } },
+            browserB: { capabilities: { browserName: 'firefox' } }
+        })
+        await standardLauncher.initialize()
+        expect(standardLauncher.isMultiRemote).toBe(true)
+        expect(standardLauncher.isParallelMultiRemote).toBe(false)
+
+        const parallelLauncher = new Launcher('./')
+        parallelLauncher.configParser.getCapabilities = vi.fn().mockReturnValue([{
+            browserA: { capabilities: { browserName: 'chrome' } }
+        }])
+        await parallelLauncher.initialize()
+        expect(parallelLauncher.isMultiRemote).toBe(true)
+        expect(parallelLauncher.isParallelMultiRemote).toBe(true)
+    })
+
     it('should calculate total worker count after onPrepare added specs', async () => {
         const localLauncher = new Launcher('./') as any
         const onPrepare = vi.fn((config: any) => {

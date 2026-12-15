@@ -92,11 +92,8 @@ class Launcher {
         await this.initialize()
         const config = this.configParser.getConfig()
 
-        const capabilities = this.configParser.getCapabilities()
-        this.isParallelMultiRemote = Array.isArray(capabilities) &&
-            capabilities.length > 0 &&
-            capabilities.every(cap => Object.values(cap).length > 0 && Object.values(cap).every(c => typeof c === 'object' && (c as { capabilities: WebdriverIO.Capabilities }).capabilities))
-        this.isMultiRemote = this.isParallelMultiRemote || !Array.isArray(capabilities)
+        const capabilities = this.configParser.getCapabilities() as Capabilities.TestrunnerCapabilities
+        this.#updateMultiRemoteFlags(capabilities)
         validateConfig(TESTRUNNER_DEFAULTS, { ...config, capabilities })
 
         await enableFileLogging(config.outputDir)
@@ -313,6 +310,9 @@ class Launcher {
             await this.configParser.initialize(this._args)
         }
 
+        const capabilities = this.configParser.getCapabilities() as Capabilities.TestrunnerCapabilities
+        this.#updateMultiRemoteFlags(capabilities)
+
         /**
          * Specs or framework require entries may still need tsx in workers
          * even when the config file itself is JavaScript.
@@ -321,10 +321,26 @@ class Launcher {
             this._configFilePath,
             this._args,
             this.configParser.getConfig(),
-            this.configParser.getCapabilities() as Capabilities.TestrunnerCapabilities
+            capabilities
         )) {
             await enableTsx()
         }
+    }
+
+    #updateMultiRemoteFlags(capabilities: Capabilities.TestrunnerCapabilities) {
+        this.isParallelMultiRemote = Array.isArray(capabilities) &&
+            capabilities.length > 0 &&
+            capabilities.every((cap) => (
+                Boolean(cap) &&
+                typeof cap === 'object' &&
+                Object.values(cap).length > 0 &&
+                Object.values(cap).every((c) => (
+                    Boolean(c) &&
+                    typeof c === 'object' &&
+                    Boolean((c as { capabilities?: WebdriverIO.Capabilities }).capabilities)
+                ))
+            ))
+        this.isMultiRemote = this.isParallelMultiRemote || !Array.isArray(capabilities)
     }
 
     /**
