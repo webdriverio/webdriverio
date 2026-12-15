@@ -151,9 +151,9 @@ export function transformCommandLogResult (result: unknown) {
         return SCRIPT_PLACEHOLDER
     } else if ('script' in result && typeof result.script === 'string' && result.script.match(REGEX_SCRIPT_NAME)) {
         const newScript = result.script.match(REGEX_SCRIPT_NAME)![2]
-        return { ...result, script: `${newScript}(...) [${Buffer.byteLength(result.script, 'utf-8')} bytes]` }
+        return { ...result, script: `${newScript}(...) [${new TextEncoder().encode(result.script).byteLength} bytes]` }
     } else if ('script' in result && typeof result.script === 'string' && result.script.startsWith('!function(')) {
-        return { ...result, script: `<minified function> [${Buffer.byteLength(result.script, 'utf-8')} bytes]` }
+        return { ...result, script: `<minified function> [${new TextEncoder().encode(result.script).byteLength} bytes]` }
     }
 
     return result
