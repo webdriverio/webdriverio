@@ -18,6 +18,8 @@ This is invaluable for debugging API issues, identifying slow requests, validati
 
 Chrome and Firefox sessions report each request over WebDriver BiDi, with the driver's timing, status and headers. BiDi reports no bodies, so a `fetch` / `XMLHttpRequest` call the page makes is also recorded by the injected collector's patch, and its BiDi row carries the request and response bodies that patch read. The request is still listed once, on every adapter. A redirected call is one request to the page but a row per hop: its request body is on the row it was sent as (and on the next one when the redirect re-sends it: a 307 or 308, or a 301 or 302 for anything but a `POST`), and its response body on the row of the page it landed on.
 
+A page load or form submit's row carries the HTML it was answered with as well. BiDi's events never include a body, so each adapter registers a WebDriver BiDi data collector when it attaches (WebdriverIO again after `reloadSession`) and reads each page's response from the browser, up to 10 MiB per page. Only HTML pages served as UTF-8 are read; a redirect the browser followed, a PDF opened directly, scripts, stylesheets and images are listed without their content. A browser or client without data collectors (WebdriverIO before 10) lists page loads as before.
+
 ## Without WebDriver BiDi
 
 Safari and every session Appium serves (Safari on iOS, Chrome on Android) expose no WebDriver BiDi, so there the Network tab is filled by the page itself, through the same injected collector that records the DOM. It uses two sources of the page's own:

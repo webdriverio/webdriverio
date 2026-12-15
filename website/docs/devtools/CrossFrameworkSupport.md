@@ -29,6 +29,7 @@ The Python adapter (see the **Python** tabs on the [Selenium](/docs/devtools/sel
 | Cucumber Feature→Scenario→Step nesting | ◐ ¹⁴ | ✓ | ◐ ¹⁵ | ✕ ¹⁶ |
 | Assertion capture (`captureAssertions`) | ✓ | ✓ | ◐ ¹⁷ | ✓ |
 | BiDi console / network capture | ✓ ¹⁸ | ✓ ¹⁸ | ◐ ¹⁹ | ✓ ¹⁸ |
+| Page loads' and form submits' HTML in the Network tab (WebDriver BiDi) | ✓ | ✓ | ◐ ¹⁹ | ✓ |
 | A11y tab + pick-locator overlay (trace player) | ✓ | ✓ | ✓ | ✓ |
 | Transcript + Copy-for-LLM (trace player) | ✓ | ✓ | ✓ | ✓ |
 | Typed passwords and credential headers masked and redacted (`maskInputs`, `maskSelectors`, `secrets`) | ✓ | ✓ | ✓ | ✓ |
@@ -44,14 +45,19 @@ The Python adapter (see the **Python** tabs on the [Selenium](/docs/devtools/sel
 | Run, Rerun and Run all from the dashboard | ◐ ²² | ◐ ²² | ◐ ²² | ✓ |
 | Preserve & Rerun (compare a failed run with its rerun) | ✓ | ✓ | ✓ | ✓ |
 | Reruns reuse an open browser session | ◐ ²³ | ✕ ²⁴ | ✕ ²⁴ | ✕ ²⁴ |
-| Dashboard window opens by itself in live mode, and can be turned off | ◐ ²⁵ | ✓ ²⁶ | ◐ ²⁷ | ✓ ²⁸ |
-| Turn off per-command screenshots (`captureScreenshots`) | ✕ ²⁹ | ✓ | ✕ ³⁰ | ✕ ³¹ |
-| Force the test browser headless (`headless`) | ✕ ³² | ◐ ³³ | ✕ ³² | ✕ ³² |
-| Safari kept frontmost so input lands (live mode) | ◐ ³⁴ | ✓ ³⁵ | ◐ ³⁴ | ◐ ³⁴ |
-| Unpacked trace output (`traceFormat: 'ndjson-directory'`) | ✓ | ✓ | ✓ | ✕ ³⁶ |
-| Artifacts manifest for CI and reporters (`emitArtifactsManifest`) | ✓ | ✓ | ◐ ³⁷ | ✕ ³⁸ |
-| Prints where each kept trace was written | ✓ ³⁹ | ◐ ⁴⁰ | ◐ ⁴⁰ | ◐ ⁴¹ |
-| Network without BiDi (Safari, Appium mobile browsers) | ◐ ⁴² | ◐ ⁴² | ◐ ⁴² | ◐ ⁴² |
+| Replay a failed run with its recorded network responses (WebDriver BiDi) | ✓ | ✓ | ✓ | ✓ |
+| Replay keeps fetch and XHR requests the recording does not have from the server | ✓ | ✓ | ✓ | ✓ |
+| Record the order of page events and test commands (`recordOrder`) | ✓ | ✓ | ✓ | ✓ |
+| Replay network in the recorded order (`recordOrder`) | ✓ | ✓ | ✓ | ✓ |
+| Replay network says whether it followed the recording | ✓ | ✓ | ✓ | ◐ ²⁵ |
+| Dashboard window opens by itself in live mode, and can be turned off | ◐ ²⁶ | ✓ ²⁷ | ◐ ²⁸ | ✓ ²⁹ |
+| Turn off per-command screenshots (`captureScreenshots`) | ✕ ³⁰ | ✓ | ✕ ³¹ | ✕ ³² |
+| Force the test browser headless (`headless`) | ✕ ³³ | ◐ ³⁴ | ✕ ³³ | ✕ ³³ |
+| Safari kept frontmost so input lands (live mode) | ◐ ³⁵ | ✓ ³⁶ | ◐ ³⁵ | ◐ ³⁵ |
+| Unpacked trace output (`traceFormat: 'ndjson-directory'`) | ✓ | ✓ | ✓ | ✕ ³⁷ |
+| Artifacts manifest for CI and reporters (`emitArtifactsManifest`) | ✓ | ✓ | ◐ ³⁸ | ✕ ³⁹ |
+| Prints where each kept trace was written | ✓ ⁴⁰ | ◐ ⁴¹ | ◐ ⁴¹ | ◐ ⁴² |
+| Network without BiDi (Safari, Appium mobile browsers) | ◐ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | ◐ ⁴³ |
 
 ✓ supported. ◐ partial. ✕ not supported. A number points to its note below the table. Each supported cell is backed by the cross-adapter conformance suite, a named test or a manual check, listed in [the feature list](https://github.com/webdriverio/devtools/blob/main/packages/conformance/src/features.ts).
 
@@ -103,40 +109,42 @@ The Python adapter (see the **Python** tabs on the [Selenium](/docs/devtools/sel
 
 ²⁴ Every rerun starts the test command, its driver and a new browser.
 
-²⁵ The service always opens the dashboard in live mode; `devtoolsCapabilities` picks its browser but cannot skip it.
+²⁵ Reports the recorded responses it served and the recorded events and commands it followed, but compares no pages with the recording: its scheduler has no page checks.
 
-²⁶ Turn it off with `openUi: false`.
+²⁶ The service always opens the dashboard in live mode; `devtoolsCapabilities` picks its browser but cannot skip it.
 
-²⁷ Nightwatch always opens the dashboard in live mode.
+²⁷ Turn it off with `openUi: false`.
 
-²⁸ Turn it off with `DEVTOOLS_OPEN=0`.
+²⁸ Nightwatch always opens the dashboard in live mode.
 
-²⁹ No option: every command row takes a screenshot, except on Appium, where only native sessions in live mode do.
+²⁹ Turn it off with `DEVTOOLS_OPEN=0`.
 
-³⁰ No option: every command row takes a screenshot.
+³⁰ No option: every command row takes a screenshot, except on Appium, where only native sessions in live mode do.
 
-³¹ No option: in live mode every command row takes a screenshot; in trace mode every row of a page-changing command does.
+³¹ No option: every command row takes a screenshot.
 
-³² No option: set headless in the browser capabilities, as for any run.
+³² No option: in live mode every command row takes a screenshot; in trace mode every row of a page-changing command does.
 
-³³ The option adds `--headless=old` to `goog:chromeOptions` only, so other browsers stay headed; set their own headless capability.
+³³ No option: set headless in the browser capabilities, as for any run.
 
-³⁴ Brings Safari to the front once after the session starts (live mode, local macOS), so a click issued after another window took the front can still land nowhere.
+³⁴ The option adds `--headless=old` to `goog:chromeOptions` only, so other browsers stay headed; set their own headless capability.
 
-³⁵ Brings Safari to the front before each element click, type, clear and submit.
+³⁵ Brings Safari to the front once after the session starts (live mode, local macOS), so a click issued after another window took the front can still land nowhere.
 
-³⁶ The Python adapter has no option for it and sends no format in its export request, so the backend writes a zip.
+³⁶ Brings Safari to the front before each element click, type, clear and submit.
 
-³⁷ Nightwatch has no live Allure signal to turn the manifest on by itself, so it stays opt-in.
+³⁷ The Python adapter has no option for it and sends no format in its export request, so the backend writes a zip.
 
-³⁸ The Python adapter writes no artifacts manifest.
+³⁸ Nightwatch has no live Allure signal to turn the manifest on by itself, so it stays opt-in.
 
-³⁹ Printed to stdout whatever the `logLevel`.
+³⁹ The Python adapter writes no artifacts manifest.
 
-⁴⁰ Logs the path at info level through the adapter's logger rather than printing it, so a run that hides info messages does not show it.
+⁴⁰ Printed to stdout whatever the `logLevel`.
 
-⁴¹ Logs the path (the folder, for per-test traces) at info level through Python's `logging`, which hides info messages unless the run enables them (`--log-cli-level=INFO` under pytest).
+⁴¹ Logs the path at info level through the adapter's logger rather than printing it, so a run that hides info messages does not show it.
 
-⁴² Fetch and XHR calls carry headers and bodies; every other load comes from the page's Resource Timing buffer, with timing and size but no headers or body, and no status on Safari.
+⁴² Logs the path (the folder, for per-test traces) at info level through Python's `logging`, which hides info messages unless the run enables them (`--log-cli-level=INFO` under pytest).
+
+⁴³ Fetch and XHR calls carry headers and bodies; every other load comes from the page's Resource Timing buffer, with timing and size but no headers or body, and no status on Safari.
 
 <!-- capability-matrix:cross-framework:end -->
