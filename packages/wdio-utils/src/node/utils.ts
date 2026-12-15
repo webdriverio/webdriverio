@@ -486,13 +486,19 @@ export async function setupPuppeteerBrowser(cacheDir: string, caps: WebdriverIO.
         browser: browserName,
         downloadProgressCallback: (downloadedBytes, totalBytes) => downloadProgressCallback(`${browserName} (${buildId})`, downloadedBytes, totalBytes)
     }
-    const isCombinationAvailable = await canDownload(installOptions)
-    if (!isCombinationAvailable) {
-        throw new Error(`Couldn't find a matching ${browserName} browser for tag "${buildId}" on platform "${platform}"`)
+    const cachedExecutablePath = computeExecutablePath(installOptions)
+    /**
+     * a cached build is installed without a request to the download server
+     */
+    const isCached = await fsp.access(cachedExecutablePath).then(() => true, () => false)
+    if (!isCached) {
+        const isCombinationAvailable = await canDownload(installOptions)
+        if (!isCombinationAvailable) {
+            throw new Error(`Couldn't find a matching ${browserName} browser for tag "${buildId}" on platform "${platform}"`)
+        }
     }
 
     log.info(`Setting up ${browserName} v${buildId}`)
-    const cachedExecutablePath = computeExecutablePath(installOptions)
     let executablePath = await installBuild(installOptions, platform, cachedExecutablePath)
     if (executablePath === cachedExecutablePath && !await fsp.access(executablePath).then(() => true, () => false)) {
         /**
