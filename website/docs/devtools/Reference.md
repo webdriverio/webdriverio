@@ -21,6 +21,7 @@ Pass options the way each adapter takes them:
 | `hostname` | `string` | `'localhost'` | Hostname the server binds to. Live mode only. |
 | `screencast` | `ScreencastOptions` | `{ enabled: false }` | Continuous session video (`.webm`). Live mode only — for trace mode use `video`. Includes `maxBufferFrames` (default `2000`), the cap on frames held in memory. See [Screencast](/docs/devtools/wdio/screencast). |
 | `devtoolsCapabilities` | `Capabilities` | Chrome 1600×1200 | Capabilities used to open the DevTools UI window. WebdriverIO, live mode only. |
+| `warmReruns` | `boolean` | `true` | Run the dashboard's reruns in a browser session kept open for each spec file. WebdriverIO, live mode only: Mocha and Jasmine with one capability on the local runner. See [Interactive Test Rerunning](/docs/devtools/wdio/interactive-test-rerunning). |
 | `recordOrder` | `boolean` | `false` | Record the order in which each page saw its `fetch`/XHR answers, timers, animation frames and input events, and where each test command fell in it (one extra page call per command), kept with a preserved test and in trace files. Replay network then replays in that order. The Python adapter takes it as `record_order`. [Recording the order of page events](/docs/devtools/wdio/preserve-and-rerun#recording-the-order-of-page-events) |
 
 ## Masking options
