@@ -26,7 +26,7 @@ Follow these steps to integrate your WebdriverIO test suites with TestMu AI's Ac
 1. Install the TestMu AI WebdriverIO service package.
 
 ```bash npm2yarn
-npm install --save-dev @lambdatest/wdio-lambdatest-service
+npm install --save-dev wdio-lambdatest-service
 ```
 
 2. Update your `wdio.conf.js` configuration file.
@@ -43,11 +43,9 @@ exports.config = {
             platform: 'Windows 10',
             version: 'latest',
             accessibility: true, // Enable accessibility testing
-            accessibilityOptions: {
-                wcagVersion: 'wcag21a', // WCAG version (wcag20, wcag21a, wcag21aa, wcag22aa)
-                bestPractice: false,
-                needsReview: true
-            }
+            'accessibility.wcagVersion': 'wcag21a', // WCAG version, e.g. wcag21aa or wcag22aa
+            'accessibility.bestPractice': false,
+            'accessibility.needsReview': true
         }
     }],
 
@@ -66,27 +64,93 @@ exports.config = {
 npx wdio run wdio.conf.js
 ```
 
+### Scan a page on demand
+
+To scan at a specific point in a web test, call the scan hook. The hook needs a WebDriver Classic session, so add `'wdio:enforceWebDriverClassic': true` to the capability:
+
+```javascript
+await browser.url('https://example.com')
+await browser.execute('lambda-accessibility-scan')
+```
+
 ## Configuration Options
 
-The `accessibilityOptions` object supports the following parameters:
+Set these options as flat keys inside `LT:Options`:
 
-* **wcagVersion**: Specify the WCAG standard version to test against
-  - `wcag20` - WCAG 2.0 Level A
+* **`accessibility.wcagVersion`**: The WCAG standard to test against, for example:
   - `wcag21a` - WCAG 2.1 Level A
   - `wcag21aa` - WCAG 2.1 Level AA (default)
   - `wcag22aa` - WCAG 2.2 Level AA
 
-* **bestPractice**: Include best practice recommendations (default: `false`)
+* **`accessibility.bestPractice`**: Include best practice rules.
 
-* **needsReview**: Include issues that need manual review (default: `true`)
+* **`accessibility.needsReview`**: Include issues that need manual review.
+
+See [Scan configurations](https://www.testmuai.com/support/docs/accessibility-automation-scan-configurations/) for every WCAG version and option, with their defaults.
+
+## Native Apps
+
+You can also scan native Android and iOS apps on real devices. Upload your app first. The response contains an `app_url` such as `lt://APP1234567890`:
+
+```sh
+curl -u "$LT_USERNAME:$LT_ACCESS_KEY" \
+  -X POST "https://manual-api.lambdatest.com/app/upload/realDevice" \
+  -F "appFile=@app-debug.apk" \
+  -F "name=my-app"
+```
+
+Then connect to the TestMu AI mobile hub and turn on accessibility in `LT:Options`:
+
+```javascript
+exports.config = {
+    //...
+    user: process.env.LT_USERNAME,
+    key: process.env.LT_ACCESS_KEY,
+    hostname: 'mobile-hub.lambdatest.com',
+    port: 443,
+    protocol: 'https',
+    path: '/wd/hub',
+
+    capabilities: [{
+        platformName: 'Android',
+        'LT:Options': {
+            deviceName: 'Galaxy S23',
+            platformVersion: '14',
+            isRealMobile: true,
+            app: 'lt://APP1234567890', // app_url from the upload
+            accessibility: true,
+            'accessibility.wcagVersion': 'wcag21aa'
+        }
+    }],
+    //...
+};
+```
+
+Call the scan hook when the screen you want to check is shown:
+
+```javascript
+describe('home screen', () => {
+    it('is scanned for accessibility issues', async () => {
+        await $('~home').waitForDisplayed()
+        await browser.execute('lambda-accessibility-scan')
+    })
+})
+```
+
+To scan without calling the hook, set `'accessibility.autoScan': true` in `LT:Options`. See [AutoScan for Mobile App Accessibility](https://www.testmuai.com/support/docs/accessibility-mobile-autoscan/) for details.
 
 ## Viewing Accessibility Reports
 
-After your tests complete, you can view detailed accessibility reports in the [TestMu AI Dashboard](https://automation.lambdatest.com/):
-
-1. Navigate to your test execution
-2. Click on the "Accessibility" tab
-3. Review identified issues with severity levels
-4. Get remediation guidance for each issue
+After your tests complete, open [Accessibility Automation](https://accessibility.lambdatest.com/automation) in the TestMu AI dashboard. Each test shows the WCAG version it was checked against, the pages or app screens that were scanned and the number of issues found. Open a test to review each issue.
 
 For more detailed information, visit the [TestMu AI Accessibility Automation documentation](https://www.testmuai.com/support/docs/accessibility-automation-settings/).
+
+## Troubleshooting
+
+### `ReferenceError: lambda is not defined`
+
+The scan hook is not available in a WebDriver BiDi session, which WebdriverIO opens for Chrome by default. Add `'wdio:enforceWebDriverClassic': true` to the capability.
+
+### The report shows WCAG 2.1 AA although you set another version
+
+The options are probably nested in an `accessibilityOptions` object, which is ignored. Set them as flat keys such as `'accessibility.wcagVersion'` inside `LT:Options`.
