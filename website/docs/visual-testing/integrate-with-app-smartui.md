@@ -43,6 +43,7 @@ export const config: WebdriverIO.Config = {
     port: 443,
     protocol: 'https',
     path: '/wd/hub',
+    specs: ['./test/specs/**/*.ts'],
     capabilities: [{
         platformName: 'Android',
         'LT:Options': {
@@ -61,9 +62,10 @@ For iOS, set `platformName` to `iOS`, use an iPhone `deviceName` and `platformVe
 
 ## Usage
 
-Call the SmartUI hook with a screenshot name when the screen you want to compare is shown:
+Call the SmartUI hook with a screenshot name when the screen you want to compare is shown. Save the test under `test/specs/`, for example as `test/specs/home.e2e.ts`:
 
 ```ts
+// test/specs/home.e2e.ts
 import { $, browser } from '@wdio/globals'
 
 describe('home screen', () => {
