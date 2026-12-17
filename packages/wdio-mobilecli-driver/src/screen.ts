@@ -241,14 +241,14 @@ export function isPickerWheel ({ type }: TreeNode) {
 }
 
 /**
- * Turn a picker wheel to a value (`device.io.picker`), as XCUITest does
+ * Turn a picker wheel to a value (`device.io.picker.set`), as XCUITest does
  * for `sendKeys` on a picker wheel: typing does not move a wheel. mobilecli
  * fails if the wheel has no such value.
  * Mobilewright has no counterpart.
  * @param  options  for `{ mask: true }`: the value is not logged
  */
 export async function turnPickerWheel (session: Session, { rect }: TreeNode, value: string, options?: TextOptions) {
-    await act(session, 'device.io.picker', {
+    await act(session, 'device.io.picker.set', {
         x: Math.round(rect.x + rect.width / 2),
         y: Math.round(rect.y + rect.height / 2),
         value

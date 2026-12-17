@@ -20,7 +20,7 @@ const PICKER_WHEEL: TreeNode = {
 function mockPickerWheel () {
     return mockServer({
         'device.dump.ui': () => ({ elements: [PICKER_WHEEL] }),
-        'device.io.picker': () => undefined
+        'device.io.picker.set': () => undefined
     })
 }
 
@@ -108,7 +108,7 @@ describe('elementSendKeys', () => {
 
         expect(getMethods(fetchMock)).not.toContain('io.tap')
         expect(getRequests(fetchMock).at(-1)).toEqual({
-            method: 'device.io.picker',
+            method: 'device.io.picker.set',
             params: { deviceId: IOS_DEVICE.id, x: 201, y: 767, value: 'webdriver.io is awesome' }
         })
     })

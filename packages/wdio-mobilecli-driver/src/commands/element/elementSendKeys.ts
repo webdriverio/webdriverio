@@ -9,7 +9,7 @@ import type { Session, TextOptions } from '../../types.js'
  * typing after a tap. mobilecli: `device.io.text`
  *
  * On an iOS picker wheel it turns the wheel to the text, as XCUITest does.
- * mobilecli: `device.io.picker`
+ * mobilecli: `device.io.picker.set`
  * @param  options  the `CommandRuntimeOptions` of WebdriverIO, for
  *                  `addValue(text, { mask: true })`: the text is not logged
  */

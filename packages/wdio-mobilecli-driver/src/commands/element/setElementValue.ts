@@ -15,7 +15,7 @@ import type { Session, TextOptions } from '../../types.js'
  * Mobilewright: `locator.fill()`. mobilecli: `device.io.fill`
  *
  * On an iOS picker wheel it turns the wheel to the text, as `addValue()`
- * does. mobilecli: `device.io.picker`
+ * does. mobilecli: `device.io.picker.set`
  * @param  options  for `setValue(text, { mask: true })`: the text is not
  *                  logged
  */

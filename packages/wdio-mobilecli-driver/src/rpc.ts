@@ -138,7 +138,7 @@ export class RpcClient {
         }
 
         /**
-         * `device.io.picker` answers with the value of the wheel
+         * `device.io.picker.set` answers with the value of the wheel
          */
         log.debug('RPC RESULT', method, mask ? SENSITIVE_DATA_REPLACER : body.result)
         return body.result as T
@@ -196,7 +196,7 @@ function parseResponse<T> (text: string): RpcResponse<T> | undefined {
 
 /**
  * the parameters that have what a test typed: `text` of `device.io.text`
- * and `device.io.fill`, `value` of `device.io.picker`
+ * and `device.io.fill`, `value` of `device.io.picker.set`
  */
 const TYPED_PARAMS = ['text', 'value']
 
