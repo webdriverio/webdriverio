@@ -3,16 +3,24 @@ import type { Capabilities } from '@wdio/types'
 import { DEFAULT_SETTINGS, DEFAULT_WAIT_INTERVAL, DEFAULT_WAIT_TIMEOUT, PACKAGE_NAME } from './constants.js'
 import type { Session, Settings, WaitOptions } from './types.js'
 
-const SETTING_NAMES = ['actionTimeout', 'pollInterval', ...Object.keys(DEFAULT_SETTINGS)]
+const SETTING_NAMES = ['actionTimeout', 'pollInterval', ...Object.keys(DEFAULT_SETTINGS), 'typingFrequency']
 
 function isTime (value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 
 /**
+ * a speed in characters per second: mobilecli only takes whole numbers
+ */
+function isFrequency (value: unknown): value is number {
+    return Number.isInteger(value) && (value as number) >= 1
+}
+
+/**
  * The settings of a session: the capability `mobilecli:options` on top of
- * the defaults. A setting that the driver does not know or that is not a
- * time fails the session, so that a typo does not go unseen.
+ * the defaults. A setting that the driver does not know, or that is not a
+ * time (`typingFrequency`: not a speed), fails the session, so that a typo
+ * does not go unseen.
  */
 export function getSettings (capabilities: WebdriverIO.Capabilities = {}): Settings {
     const options: Capabilities.MobilecliOptions = capabilities['mobilecli:options'] ?? {}
@@ -27,7 +35,11 @@ export function getSettings (capabilities: WebdriverIO.Capabilities = {}): Setti
                 `${PACKAGE_NAME} knows: ${SETTING_NAMES.join(', ')}.`
             )
         }
-        if (!isTime(value)) {
+        if (name === 'typingFrequency') {
+            if (!isFrequency(value)) {
+                throw new Error(`The setting "typingFrequency" of the capability "mobilecli:options" has to be a whole number of 1 or more, got: ${JSON.stringify(value)}`)
+            }
+        } else if (!isTime(value)) {
             throw new Error(`The setting "${name}" of the capability "mobilecli:options" has to be a number of 0 or more, got: ${JSON.stringify(value)}`)
         }
     }

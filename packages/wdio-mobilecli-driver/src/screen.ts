@@ -264,6 +264,19 @@ export async function tapElement (session: Session, elementId: string) {
 }
 
 /**
+ * The params of `device.io.fill` and `device.io.text`: the text, and the
+ * speed of the setting `typingFrequency` when it is set. Without it
+ * mobilecli picks the speed, 60 characters a second on iOS when the
+ * keyboard is up. It is `maxTypingFrequency` of Appium. Only iOS types key
+ * by key: mobilecli ignores it on Android, and a mobilecli without it
+ * ignores it too.
+ */
+export function textParams (session: Session, text: string): { text: string, typingFrequency?: number } {
+    const { typingFrequency } = session.settings
+    return typingFrequency === undefined ? { text } : { text, typingFrequency }
+}
+
+/**
  * Give an element the focus for `device.io.fill`, which fills the field
  * that has the focus: wait until the element can be used, and tap it if it
  * does not have the focus yet.

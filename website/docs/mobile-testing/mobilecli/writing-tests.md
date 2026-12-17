@@ -99,6 +99,8 @@ With `{ mask: true }`, the text is replaced with `**MASKED**` in the logs and in
 await $('~input-password').setValue(process.env.PASSWORD!, { mask: true })
 ```
 
+On iOS, mobilecli types the text key by key, 60 characters a second when the keyboard is up. If an app loses characters, type slower with `typingFrequency` in the capability `mobilecli:options`, as with `appium:maxTypingFrequency` of Appium, see [Settings](/docs/mobile-testing/mobilecli/configuration#settings). Android sets the text without typing.
+
 ## Pickers and dropdowns
 
 iOS and Android show a list of options in a different way, so a test handles them in a different way:

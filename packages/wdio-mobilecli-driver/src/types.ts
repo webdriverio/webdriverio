@@ -80,6 +80,7 @@ export interface Timeouts {
 export type Settings = typeof DEFAULT_SETTINGS & {
     actionTimeout?: number
     pollInterval?: number
+    typingFrequency?: number
 }
 
 /**

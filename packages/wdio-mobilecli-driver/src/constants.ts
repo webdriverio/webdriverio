@@ -49,7 +49,8 @@ export const SUPPORTED_STRATEGIES = ['accessibility id', 'id', 'class name'] as 
  * it is without it. `MobilecliOptions` in `@wdio/types` says what every
  * setting does. `actionTimeout` and `pollInterval` are not here: without
  * them the driver uses `waitforTimeout` and `waitforInterval` of
- * WebdriverIO, see `getWaitOptions`.
+ * WebdriverIO, see `getWaitOptions`. Neither is `typingFrequency`: without
+ * it mobilecli picks the speed, see `textParams`.
  */
 export const DEFAULT_SETTINGS = {
     /**
