@@ -38,7 +38,8 @@ export function substitute<T> (input: T, values: Record<string, string> = {}): T
  * Replace every value with its `{{name}}`, in a string, an array or a plain
  * object. Values are a record, or name and value pairs when one name had
  * several values. Longer values go first, so a value that contains another value is
- * replaced as a whole.
+ * replaced as a whole. Shorter values are only replaced in the text between the
+ * placeholders already written, never inside them.
  */
 export function redact<T> (input: T, values: Record<string, string> | [name: string, value: string][] = {}): T {
     const entries = (Array.isArray(values) ? values : Object.entries(values))
@@ -49,7 +50,10 @@ export function redact<T> (input: T, values: Record<string, string> | [name: str
     }
     const apply = (value: unknown): unknown => {
         if (typeof value === 'string') {
-            return entries.reduce((text, [name, secret]) => text.split(secret).join(`{{${name}}}`), value)
+            // even indexes are text, odd indexes are placeholders that later values must not touch
+            return entries.reduce<string[]>((parts, [name, secret]) => parts.flatMap((part, i) => i % 2
+                ? [part]
+                : part.split(secret).flatMap((piece, j) => j ? [`{{${name}}}`, piece] : [piece])), [value]).join('')
         }
         if (Array.isArray(value)) {
             return value.map(apply)
