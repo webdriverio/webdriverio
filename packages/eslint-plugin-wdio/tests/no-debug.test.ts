@@ -11,6 +11,7 @@ describe('no-debug', () => {
             valid: [
                 'foo();',
                 'browser.url();',
+                'driver.url();',
                 'it(`foo`, async () => { await browser.url(); });',
             ],
             invalid: [
@@ -19,7 +20,52 @@ describe('no-debug', () => {
                     errors
                 },
                 {
+                    code : 'driver.debug();',
+                    errors
+                },
+                {
                     code : 'it(`foo`, async () => { await browser.debug(); });',
+                    errors
+                },
+                {
+                    code : 'it(`foo`, async () => { await driver.debug(); });',
+                    errors
+                }
+            ]
+        })
+    })
+
+    it('reports the called instance in the message', () => {
+        ruleTester.run('no-debug', rule, {
+            valid: [],
+            invalid: [
+                {
+                    code: 'driver.debug();',
+                    errors: [{ message: 'Unexpected driver.debug() not allowed' }]
+                },
+                {
+                    code: 'browser.debug();',
+                    errors: [{ message: 'Unexpected browser.debug() not allowed' }]
+                }
+            ]
+        })
+    })
+
+    it('handles computed member access', () => {
+        ruleTester.run('no-debug', rule, {
+            valid: [
+                // `debug` here is a variable, not the method name
+                'const debug = "url"; browser[debug]();',
+                'browser[`debug`]();',
+                'browser[1]();',
+            ],
+            invalid: [
+                {
+                    code: "browser['debug']();",
+                    errors
+                },
+                {
+                    code: 'driver["debug"]();',
                     errors
                 }
             ]
@@ -28,12 +74,21 @@ describe('no-debug', () => {
 
     it('support different browser instances', () => {
         ruleTester.run('no-debug', rule, {
-            valid: [],
+            valid: [
+                {
+                    code: 'browser.debug();',
+                    options: [{ instances: ['aa'] }],
+                },
+                {
+                    code: 'driver.debug();',
+                    options: [{ instances: ['aa'] }],
+                },
+            ],
             invalid: [
                 {
                     code: 'aa.debug();',
                     options: [{ instances: ['aa'] }],
-                    errors
+                    errors: [{ message: 'Unexpected aa.debug() not allowed' }]
                 }
             ]
         })

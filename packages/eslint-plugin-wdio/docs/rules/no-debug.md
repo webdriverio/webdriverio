@@ -1,6 +1,6 @@
-# Disallow browser.debug() in tests (wdio/no-debug)
+# Disallow browser.debug() and driver.debug() in tests (wdio/no-debug)
 
-`browser.debug()` statements are only useful for debugging tests and should not be committed into the codebase.
+`browser.debug()` and `driver.debug()` statements are only useful for debugging tests and should not be committed into the codebase.
 
 ## Rule Details
 
@@ -31,7 +31,7 @@ describe('my feature', () => {
 
 An object containing:
 
-- `instances`: **string[]** name of instances to check, default is `["browser"]`, this is useful if you are using [multi-remote](https://webdriver.io/docs/multiremote) instances.
+- `instances`: **string[]** name of instances to check, default is `["browser", "driver"]`, this covers both the `browser` and `driver` variables. Set it to a custom list if you are using [multi-remote](https://webdriver.io/docs/multiremote) instances.
 
 ### Config examples
 
