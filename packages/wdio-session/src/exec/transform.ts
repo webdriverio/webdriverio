@@ -226,8 +226,13 @@ export function transform (source: string): TransformResult {
             const expr = node.expression as AnyNode
             const isLast = index === body.length - 1
             if (isLast) {
-                edits.push({ start: expr.start, end: expr.start, text: 'return (' })
-                edits.push({ start: expr.end, end: node.end, text: ');' })
+                /**
+                 * wrap the statement rather than the expression, whose
+                 * range leaves out its own parentheses, as in `({ a: 1 })`
+                 */
+                const semicolon = code[node.end - 1] === ';' ? 1 : 0
+                edits.push({ start: node.start, end: node.start, text: 'return (' })
+                edits.push({ start: node.end - semicolon, end: node.end, text: ');' })
             } else if (expr.type !== 'AwaitExpression' && isWdioChain(expr) && expr.type !== 'Identifier' && expr.type !== 'MemberExpression') {
                 warnings.push(`warn: line ${node.loc!.start.line}: WebdriverIO commands are async, add await`)
             }
