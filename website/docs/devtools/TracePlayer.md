@@ -25,18 +25,18 @@ npx show-trace test-results/              # a folder of per-test zips opens as a
 
 The `show-trace` bin ships with each adapter (`@wdio/devtools-service`, `@wdio/nightwatch-devtools`, `@wdio/selenium-devtools`), so it's available in any project that installs one, with no extra dependency. It is also a bin of `@wdio/devtools-backend` itself, so a project without a JavaScript adapter (for example a Python one) can run `npx -p @wdio/devtools-backend show-trace <trace.zip>`. It boots the same DevTools UI in a dedicated **player** mode and opens it in your browser:
 
-- **Action list** (left) — the captured commands, with a **Metadata** tab alongside. A wait is one row with the commands its condition issued nested under it, collapsed unless the wait failed or holds the selected row; see [Waits](/docs/devtools/wdio/trace-mode#waits).
+- **Action list** (left) — the captured commands, as a tree of the trace's suites, tests and steps, all open; the steps holding the actions in view stay pinned at its top. A wait is one row with the commands its condition issued nested under it, collapsed unless the wait failed or holds the selected row; see [Waits](/docs/devtools/wdio/trace-mode#waits).
 - **Browser pane** (centre) — the reconstructed page for the selected action (see [DOM time-travel](#trace-player-features) below). When the trace carries a filmstrip/video, a **Snapshot / Screencast** toggle switches to the recorded video.
 - **Timeline strip** (top) — a filmstrip of thumbnails at their wall-clock positions plus a scrub bar with a draggable playhead. Click a thumbnail or drag anywhere to seek.
 - **Controls bar** — play/pause, step, and speed.
-- **Dock tabs** (bottom) — **Source**, **Log**, **Console**, **Network**, **Errors** (each badged with its count), plus the player-only **A11y** and **Transcript** tabs. Click a **Network** row for the request detail (headers, timing, status).
+- **Dock tabs** (bottom) — **Source**, **Log**, **Console**, **Network**, **Errors** (each badged with its count) and **Metadata**, plus the player-only **A11y** and **Transcript** tabs. Click a **Network** row for the request detail (headers, timing, status).
 - **Keyboard shortcuts** — `Space` play/pause, `←`/`→` step between actions, `Home`/`End` jump to first/last, `,`/`.` change speed, `/` focus filter, `?` show all shortcuts.
 
 > Accepts `.zip` files, or folders searched for them; zip an `ndjson-directory` trace first, or open it in another compatible viewer. The same shortcuts work in the live dashboard (`←`/`→` walk the command list, `?` shows help).
 
 ### Opening a whole run
 
-With [`traceGranularity: 'test'`](/docs/devtools/wdio/trace-mode#trace-granularity--tracegranularity) every test writes its own `trace.zip`, so a run is a folder of them. Give `show-trace` the folder, or several zips, and the player lists every trace beside the timeline: one row per test with its outcome, failures first and then in the order they ran. Picking a row plays that trace without reloading (`↑`/`↓` move between rows, `Enter` opens one).
+With [`traceGranularity: 'test'`](/docs/devtools/wdio/trace-mode#trace-granularity--tracegranularity) every test writes its own `trace.zip`, so a run is a folder of them. Give `show-trace` the folder, or several zips, and the player lists every trace beside the timeline: one row per test with its outcome, failures first and then in the order they ran. Picking a row plays that trace without reloading and lists its actions under its row (`↑`/`↓` move between rows, `Enter` opens one). The previous and next buttons under the list's summary step through the traces that opened ("Trace 2 of 7"), skipping any that could not.
 
 ```sh
 npx show-trace test-results/                     # every zip under the folder, subfolders included
@@ -101,7 +101,7 @@ https://trace.webdriver.io/?trace=https%3A%2F%2Fci.example.com%2Fartifacts%2Ftra
 ```
 
 - `action=<callId>` opens the trace on that action, by its `callId` in the zip (`call@12`, stable for the life of the zip).
-- `tab=<tab>` opens that bottom tab: `source`, `log`, `console`, `network`, `errors`, `a11y` or `transcript`.
+- `tab=<tab>` opens that bottom tab: `source`, `log`, `console`, `network`, `errors`, `metadata`, `a11y` or `transcript`.
 
 The player rewrites the address as you pick actions and tabs, without adding history entries, so the address bar always links to what you are looking at; copy it to share that view. A link applies to the trace the page opened with, and again whenever you edit the part after `#` yourself. Opening another trace by hand clears the link and the `?trace=` URL, since the address no longer names what is on screen. An action or tab the trace does not have is ignored. When several traces are open as a run, the link carries the tab only, since it names no entry of the run.
 
