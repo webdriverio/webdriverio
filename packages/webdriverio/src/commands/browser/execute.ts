@@ -1,4 +1,4 @@
-import { getBrowserObject } from '@wdio/utils'
+import { getBrowserObject, getLoadedWdioKind, getWdioKind } from '@wdio/utils'
 import { BIDI_SCRIPT_TIMEOUT, type remote } from 'webdriver'
 
 import { verifyArgsAndStripIfElement } from '../../utils/index.js'
@@ -75,6 +75,12 @@ export async function execute<ReturnValue, InnerArguments extends unknown[]> (
     if ((typeof script !== 'string' && typeof script !== 'function')) {
         throw new Error('number or type of arguments don\'t agree with execute protocol command')
     }
+
+    /**
+     * a `$()` or `$$()` passed without `await` is still a promise, which would be
+     * sent as `{}` or `[]`: load it first, as the argument types promise
+     */
+    args = await loadPendingElements(args)
 
     const browser = getBrowserObject(this as WebdriverIO.Element)
     const multiRemote = 'isMultiRemote' in this && this.isMultiRemote
@@ -159,6 +165,31 @@ export async function execute<ReturnValue, InnerArguments extends unknown[]> (
     }
 
     return browser.executeScript(script, scriptArgs)
+}
+
+async function loadPendingElements<T extends unknown[]> (args: T): Promise<T> {
+    /**
+     * `Array.from` visits empty slots of sparse arrays too (as `undefined`), `map` would skip them
+     */
+    const loaded = await Promise.all(Array.from(args, loadPendingElement))
+    return loaded.map(({ arg }) => arg) as T
+}
+
+/**
+ * wrapped in an object so that the loaded value is not resolved again as a thenable
+ */
+async function loadPendingElement (arg: unknown): Promise<{ arg: unknown }> {
+    const kind = getWdioKind(arg)
+    if ((kind === 'element' || kind === 'element-array') && !getLoadedWdioKind(arg)) {
+        return { arg: await arg }
+    }
+    /**
+     * elements can also be passed inside a plain array
+     */
+    if (!kind && Array.isArray(arg)) {
+        return { arg: await loadPendingElements(arg) }
+    }
+    return { arg }
 }
 
 function isScriptError (result: unknown): result is { __wdioError: true, message: string, name?: string, stack?: string } {
