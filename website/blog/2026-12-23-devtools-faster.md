@@ -22,7 +22,7 @@ Waiting on a debugging tool is the worst kind of waiting: the test already faile
 
 ## Try it
 
-Update to the latest DevTools for your framework:
+Everything above ships in `@wdio/devtools-service` 11.4.0, `@wdio/selenium-devtools` 2.4.0, `@wdio/nightwatch-devtools` 2.4.0 and `selenium-devtools-py` 0.6.0. Update to those versions or later:
 
 ```sh
 npm install --save-dev @wdio/devtools-service
