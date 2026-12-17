@@ -370,7 +370,7 @@ The [Mobilecli engine](/docs/mobile-testing/mobilecli) runs your tests on Androi
 | [ID](#id-attribute) | `$('id=login')` | ✅ Supported |
 | [Class Name](#class-name) | `$('android.widget.Button')`, `$('XCUIElementTypeButton')` | ✅ Supported |
 | A [class name](#class-name) that WebdriverIO sends as a css selector | `$('android.webkit.WebView')`, `$('button')` on iOS | ✅ Supported |
-| [Android UiAutomator](#android-uiautomator) | `$('android=new UiSelector().text("Cancel")')` | ❌ Not supported yet |
+| [Android UiAutomator](#android-uiautomator) | `$('android=new UiSelector().text("Cancel")')` | ❌ Not supported |
 | [iOS XCUITest predicate strings and class chains](#ios-xcuitest-predicate-strings-and-class-chains) | `$('-ios predicate string:name == "Allow"')` | ❌ Not supported yet |
 | [xPath](#xpath) | `$('//android.widget.Button')` | ❌ Not supported yet |
 | Other [CSS](#css-query-selector) | `$('#login')`, `$('[text="Login"]')` | ❌ Not supported yet |

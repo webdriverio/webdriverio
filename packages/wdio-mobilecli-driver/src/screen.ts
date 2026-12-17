@@ -4,7 +4,7 @@ import { ELEMENT_KEY } from 'webdriver'
 import { PACKAGE_NAME, SUPPORTED_STRATEGIES } from './constants.js'
 import { ElementError, type Observation } from './elements.js'
 import { findNodes, isNodeEnabled, isNodeVisible, toTreeSelector, type DumpResult, type TreeNode } from './tree.js'
-import type { Session } from './types.js'
+import type { Session, TextOptions } from './types.js'
 
 const log = logger(PACKAGE_NAME)
 
@@ -49,8 +49,8 @@ export function forgetScreen (session: Session) {
 /**
  * Do something on the screen. What the driver saw of the elements is not
  * true anymore after it.
- * @param  options.mask  hide the `text` of the call in the log, see
- *                       `RpcClient.call`
+ * @param  options.mask  hide the `text` or `value` of the call in the log,
+ *                       see `RpcClient.call`
  */
 export async function act (
     session: Session,
@@ -233,6 +233,29 @@ export async function tapNode (session: Session, { rect }: TreeNode) {
 }
 
 /**
+ * Only iOS has picker wheels, an Android dropdown is a list whose item is
+ * tapped
+ */
+export function isPickerWheel ({ type }: TreeNode) {
+    return type === 'PickerWheel'
+}
+
+/**
+ * Turn a picker wheel to a value (`device.io.picker.set`), as XCUITest does
+ * for `sendKeys` on a picker wheel: typing does not move a wheel. mobilecli
+ * fails if the wheel has no such value.
+ * Mobilewright has no counterpart.
+ * @param  options  for `{ mask: true }`: the value is not logged
+ */
+export async function turnPickerWheel (session: Session, { rect }: TreeNode, value: string, options?: TextOptions) {
+    await act(session, 'device.io.picker.set', {
+        x: Math.round(rect.x + rect.width / 2),
+        y: Math.round(rect.y + rect.height / 2),
+        value
+    }, undefined, { mask: options?.mask === true })
+}
+
+/**
  * Wait until an element can be used and tap it. It is
  * `locator._resolveAndTap()` of Mobilewright.
  */
@@ -253,8 +276,8 @@ export async function tapElement (session: Session, elementId: string) {
  * first, kept the old text in 3 of 4 tries with the tap and in 0 of 4
  * without it.
  */
-export async function focusForFill (session: Session, elementId: string) {
-    const node = await waitForActionable(session, elementId)
+export async function focusForFill (session: Session, elementId: string, node?: TreeNode) {
+    node ??= await waitForActionable(session, elementId)
     if (node.focused !== true) {
         await tapNode(session, node)
     }
@@ -271,10 +294,10 @@ export async function focusForFill (session: Session, elementId: string) {
  *   and text that is sent right away is lost. Not every element says so:
  *   after `focusTimeout` the driver goes on.
  */
-export async function focusElement (session: Session, elementId: string) {
+export async function focusElement (session: Session, elementId: string, node?: TreeNode) {
     const { interval } = session.wait
     const { focusTimeout } = session.settings
-    const node = await waitForActionable(session, elementId)
+    node ??= await waitForActionable(session, elementId)
     if (node.focused === true) {
         return
     }

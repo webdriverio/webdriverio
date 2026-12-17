@@ -74,9 +74,9 @@ export class RpcClient {
      * @param  params  parameters of the method
      * @param  timeout how long this call may take, in ms, if it differs
      *                 from the timeout of the client
-     * @param  options.mask  hide the `text` parameter in the log, for text
-     *                 that a test typed with `{ mask: true }`. mobilecli
-     *                 still gets the text.
+     * @param  options.mask  hide the `text` or `value` parameter in the log
+     *                 and in the error of the server, for text that a test
+     *                 typed with `{ mask: true }`. mobilecli still gets it.
      * @return the `result` of the response
      * @throws an `RpcError` if the server answers with an error, an `Error`
      *         if the server can not be reached or does not answer in time
@@ -88,7 +88,7 @@ export class RpcClient {
         { mask = false }: { mask?: boolean } = {}
     ): Promise<T> {
         const id = ++this.#id
-        log.debug('RPC', method, mask && 'text' in params ? { ...params, text: SENSITIVE_DATA_REPLACER } : params)
+        log.debug('RPC', method, mask ? maskParams(params) : params)
 
         /**
          * the timeout is for the whole answer: a server can send the headers
@@ -133,10 +133,14 @@ export class RpcClient {
         }
 
         if (body.error) {
-            throw new RpcError(method, body.error.code, getErrorMessage(body.error))
+            const message = getErrorMessage(body.error)
+            throw new RpcError(method, body.error.code, mask ? maskMessage(message, params) : message)
         }
 
-        log.debug('RPC RESULT', method, body.result)
+        /**
+         * `device.io.picker.set` answers with the value of the wheel
+         */
+        log.debug('RPC RESULT', method, mask ? SENSITIVE_DATA_REPLACER : body.result)
         return body.result as T
     }
 
@@ -188,6 +192,29 @@ function parseResponse<T> (text: string): RpcResponse<T> | undefined {
     } catch {
         return undefined
     }
+}
+
+/**
+ * the parameters that have what a test typed: `text` of `device.io.text`
+ * and `device.io.fill`, `value` of `device.io.picker.set`
+ */
+const TYPED_PARAMS = ['text', 'value']
+
+function maskParams (params: Record<string, unknown>) {
+    return Object.fromEntries(Object.entries(params).map(([name, value]) => (
+        [name, TYPED_PARAMS.includes(name) ? SENSITIVE_DATA_REPLACER : value]
+    )))
+}
+
+/**
+ * mobilecli repeats the value in an error, e.g. `The picker wheel has no
+ * value 'secret'`
+ */
+function maskMessage (message: string, params: Record<string, unknown>) {
+    return TYPED_PARAMS.reduce((masked, name) => {
+        const typed = params[name]
+        return typeof typed === 'string' && typed ? masked.replaceAll(typed, SENSITIVE_DATA_REPLACER) : masked
+    }, message)
 }
 
 /**

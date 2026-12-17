@@ -1,12 +1,12 @@
 ---
 id: writing-tests
 title: Writing Tests
-description: "Find, tap, type into and read elements with the Mobilecli engine: the supported selectors, the keyboard and the page source of @wdio/mobilecli-driver."
+description: "Find, tap, type into and read elements with the Mobilecli engine: the supported selectors, iOS picker wheels, the keyboard and the page source of @wdio/mobilecli-driver."
 ---
 
 WebdriverIO now also runs your tests through [mobilecli](https://github.com/mobile-next/mobilecli), the tool that Mobilewright uses to drive devices. What changes is the protocol, not the API: you write tests with the same WebdriverIO API as for Appium, with `$`, `$$`, element commands and `expect` matchers. The Mobilewright API itself, such as `locator.tap()` or `locator.fill()`, is not supported. The engine is there to make mobile testing easier when you do not want to set up Appium, while your tests stay the same. If you know Mobilewright, [Coming from Mobilewright](/docs/mobile-testing/mobilecli/coming-from-mobilewright) shows where each part of its API is in WebdriverIO.
 
-This page covers what is specific to the engine: which selectors it supports, how it taps and types, and what to do about the on-screen keyboard.
+This page covers what is specific to the engine: which selectors it supports, how it taps and types, how it turns an iOS picker wheel, and what to do about the on-screen keyboard.
 
 ```ts title="test/specs/login.e2e.ts"
 import { browser, expect, $ } from '@wdio/globals'
@@ -47,7 +47,16 @@ await $('android.webkit.WebView').waitForDisplayed()   // class name, sent as a 
 
 WebdriverIO sends a class as a class name only if it starts with `android.widget`, `android.view` or `XCUIElementType`. Any other class, such as `android.webkit.WebView`, goes out as a css selector. Appium finds that css selector as a class, and so does the engine. See [Class Name](/docs/selectors#class-name).
 
-More selectors are added in the next releases. Until then, any other selector, such as XPath, other CSS (`#login`, `[text="Login"]`), `-ios predicate string`, `-ios class chain` or `-android uiautomator`, fails with an `invalid selector` error that lists the supported ones:
+XPath, `-ios predicate string` and `-ios class chain` are not supported yet. XPath is planned.
+
+The engine does not support these selectors, and there are no plans to add them:
+
+- `-android uiautomator`, such as `$('android=new UiSelector().text("Login")')`.
+- CSS that is more than a class, such as `#login` or `[text="Login"]`. WebdriverIO does not support CSS as a selector for native apps.
+
+To find an Android element that only has a text, get all elements of its class with `$$` and compare `getText()`, as in [Android dropdowns](#android-dropdowns). This also works with Appium.
+
+Any selector that is not supported fails with an `invalid selector` error that lists the supported ones:
 
 ```
 The selector "//android.widget.Button" uses the strategy "xpath", which @wdio/mobilecli-driver does not support. Supported are: accessibility id, id, class name, and a css selector that is only a class, such as "android.webkit.WebView".
@@ -82,13 +91,95 @@ An element that is not on the screen is not scrolled to. `click()` and `tap()` w
 | `$('~input-email').addValue('.nl')` | Adds the text to what is in the field. |
 | `$('~input-email').clearValue()` | Empties the field, and fails if the field still has a value after that. |
 
-Mobilecli types into the field that has the focus, so the engine taps the element first. An element that already has the focus is not tapped again: `addValue()` then adds the text where the cursor is. On iOS a tap on a field that has the focus would open the edit menu and lose the text. Only `string` and `number` values are supported.
+Mobilecli types into the field that has the focus, so the engine taps the element first. An element that already has the focus is not tapped again: `addValue()` then adds the text where the cursor is. On iOS a tap on a field that has the focus would open the edit menu and lose the text. Only `string` and `number` values are supported. On an iOS picker wheel `setValue()` and `addValue()` turn the wheel instead, see [iOS picker wheels](#ios-picker-wheels).
 
 With `{ mask: true }`, the text is replaced with `**MASKED**` in the logs and in the events for reporters, as with every protocol. Mobilecli still gets the real text:
 
 ```ts
 await $('~input-password').setValue(process.env.PASSWORD!, { mask: true })
 ```
+
+## Pickers and dropdowns
+
+iOS and Android show a list of options in a different way, so a test handles them in a different way:
+
+| Platform | What opens | How to select a value |
+|---|---|---|
+| iOS | A picker wheel | `setValue()` on the wheel, then tap the button that closes it. |
+| Android | A list | Tap the item with the right text. The list closes. |
+
+The examples use the dropdown of the [WebdriverIO demo app](https://github.com/webdriverio/native-demo-app). On iOS only a tap on its chevron opens it.
+
+### iOS picker wheels
+
+Typing does not move a picker wheel on iOS. On an element of type `XCUIElementTypePickerWheel`, `setValue()` and `addValue()` turn the wheel to the value that you pass, as Appium does. The engine does not tap the wheel and does not open the keyboard.
+
+```ts
+await $('~dropdown-chevron').click()
+await $('XCUIElementTypePickerWheel').setValue('Appium is awesome')
+await $('~done_button').click()
+```
+
+The value is the text of a row of the wheel, as it is shown on the screen. If the wheel has no row with that text, the command fails.
+
+A date picker has a wheel per column. `$$('XCUIElementTypePickerWheel')` finds them from left to right, so you set each wheel on its own:
+
+```ts
+const [month, day, year] = await $$('XCUIElementTypePickerWheel')
+await month.setValue('March')
+await day.setValue('14')
+await year.setValue('2027')
+```
+
+### Android dropdowns
+
+Android has no picker wheels: `setValue()` on a dropdown does not select a value. Tap the dropdown to open its list, then tap the item.
+
+The items of a standard dropdown have no accessibility id, and they all have the same `resource-id` (`android:id/text1`). Only their text is different, so get all items by their class and compare `getText()`:
+
+```ts
+await $('~Dropdown').click()
+await $('android.widget.ListView').waitForDisplayed()
+const item = await $$('android.widget.CheckedTextView').find(
+    async (option) => (await option.getText()) === 'Appium is awesome'
+)
+if (!item) {
+    throw new Error('The dropdown has no item "Appium is awesome"')
+}
+await item.click()
+```
+
+A custom dropdown can use other classes, such as `android.widget.TextView` for its items. Its items can also have an accessibility id, and then `~` finds them. To see what your app uses, open the dropdown and look at the [page source](#page-source).
+
+:::info
+The UI tree only has the items that are on the screen, and the engine can not scroll a list yet. To select an item further down a long list, run the test with Appium.
+:::
+
+### One test for both platforms
+
+Check the platform in the test:
+
+```ts
+const value = 'Appium is awesome'
+
+if (browser.isIOS) {
+    await $('~dropdown-chevron').click()
+    await $('XCUIElementTypePickerWheel').setValue(value)
+    await $('~done_button').click()
+} else {
+    await $('~Dropdown').click()
+    await $('android.widget.ListView').waitForDisplayed()
+    const item = await $$('android.widget.CheckedTextView').find(
+        async (option) => (await option.getText()) === value
+    )
+    if (!item) {
+        throw new Error(`The dropdown has no item "${value}"`)
+    }
+    await item.click()
+}
+```
+
+This also works with Appium.
 
 ## The keyboard
 
