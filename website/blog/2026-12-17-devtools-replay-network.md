@@ -5,7 +5,7 @@ authors: vishnuv688
 
 A test passes nine times and fails on the tenth. You rerun it, it passes, and the failure is gone along with everything that caused it. Often the cause was never in the test at all: the server sent different data that one time, or two responses arrived in a different order.
 
-WebdriverIO DevTools can now keep that failing run and play it back. **Replay network** reruns a failed test with the exact responses it received and, with `recordOrder` on, in the exact order its page saw them, so a failure that happened once fails again on every replay. It works with WebdriverIO, Selenium (Node.js and Python) and Nightwatch.
+WebdriverIO DevTools can now keep that failing run and play it back. **Replay network** reruns a failed test with the exact responses it received and, with `recordOrder` on, in the exact order its page saw them, so a failure that happened once fails again on every replay. It works with WebdriverIO, Selenium (JavaScript and Python) and Nightwatch.
 
 <!-- truncate -->
 
@@ -47,7 +47,7 @@ services: [['devtools', { recordOrder: true }]]
 ```
 
 ```js
-// Selenium (Node.js)
+// Selenium (JavaScript)
 DevTools.configure({ recordOrder: true })
 ```
 
