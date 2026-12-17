@@ -683,6 +683,16 @@ export interface MobilecliOptions {
      */
     focusTimeout?: number
     /**
+     * How fast `setValue` and `addValue` type on iOS, in characters per
+     * second: a whole number of 1 or more, not a time. It is
+     * `appium:maxTypingFrequency` of Appium. Type slower for an app that
+     * loses characters. Android sets the text without typing and ignores
+     * it, and so does a mobilecli that does not have it.
+     *
+     * @default what mobilecli picks: 60 when the keyboard is up
+     */
+    typingFrequency?: number
+    /**
      * How long `hideKeyboard` can take.
      *
      * @default 60000

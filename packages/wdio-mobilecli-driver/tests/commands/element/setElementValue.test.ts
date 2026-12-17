@@ -49,6 +49,18 @@ describe('setElementValue', () => {
         ])
     })
 
+    it('fills at the speed of the setting typingFrequency, and leaves the speed to mobilecli without it', async () => {
+        const session = createSession(undefined, undefined, { typingFrequency: 30 })
+        const fetchMock = mockInput({ focused: true })
+
+        await setElementValue(session, await find(session), 'Hello')
+
+        expect(getRequests(fetchMock).at(-1)).toEqual({
+            method: 'device.io.fill',
+            params: { deviceId: IOS_DEVICE.id, text: 'Hello', typingFrequency: 30 }
+        })
+    })
+
     it('does not wait for the focus: mobilecli fills the field itself', async () => {
         const session = createSession()
         const fetchMock = mockInput()
