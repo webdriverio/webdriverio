@@ -99,12 +99,23 @@ With `{ mask: true }`, the text is replaced with `**MASKED**` in the logs and in
 await $('~input-password').setValue(process.env.PASSWORD!, { mask: true })
 ```
 
-## iOS picker wheels
+## Pickers and dropdowns
+
+iOS and Android show a list of options in a different way, so a test handles them in a different way:
+
+| Platform | What opens | How to select a value |
+|---|---|---|
+| iOS | A picker wheel | `setValue()` on the wheel, then tap the button that closes it. |
+| Android | A list | Tap the item with the right text. The list closes. |
+
+The examples use the dropdown of the [WebdriverIO demo app](https://github.com/webdriverio/native-demo-app). On iOS only a tap on its chevron opens it.
+
+### iOS picker wheels
 
 Typing does not move a picker wheel on iOS. On an element of type `XCUIElementTypePickerWheel`, `setValue()` and `addValue()` turn the wheel to the value that you pass, as Appium does. The engine does not tap the wheel and does not open the keyboard.
 
 ```ts
-await $('~Dropdown').click()
+await $('~dropdown-chevron').click()
 await $('XCUIElementTypePickerWheel').setValue('Appium is awesome')
 await $('~done_button').click()
 ```
@@ -122,23 +133,53 @@ await year.setValue('2027')
 
 ### Android dropdowns
 
-Android has no picker wheels: `setValue()` on a dropdown does not select a value. A dropdown on Android is a list. Tap the dropdown to open it, then tap the item. For a test that runs on both platforms, check the platform first:
+Android has no picker wheels: `setValue()` on a dropdown does not select a value. Tap the dropdown to open its list, then tap the item.
+
+The items of a standard dropdown have no accessibility id, and they all have the same `resource-id` (`android:id/text1`). Only their text is different, so get all items by their class and compare `getText()`:
 
 ```ts
 await $('~Dropdown').click()
+await $('android.widget.ListView').waitForDisplayed()
+const item = await $$('android.widget.CheckedTextView').find(
+    async (option) => (await option.getText()) === 'Appium is awesome'
+)
+if (!item) {
+    throw new Error('The dropdown has no item "Appium is awesome"')
+}
+await item.click()
+```
+
+A custom dropdown can use other classes, such as `android.widget.TextView` for its items. Its items can also have an accessibility id, and then `~` finds them. To see what your app uses, open the dropdown and look at the [page source](#page-source).
+
+:::info
+The UI tree only has the items that are on the screen, and the engine can not scroll a list yet. To select an item further down a long list, run the test with Appium.
+:::
+
+### One test for both platforms
+
+Check the platform in the test:
+
+```ts
+const value = 'Appium is awesome'
+
 if (browser.isIOS) {
-    await $('XCUIElementTypePickerWheel').setValue('Appium is awesome')
+    await $('~dropdown-chevron').click()
+    await $('XCUIElementTypePickerWheel').setValue(value)
     await $('~done_button').click()
 } else {
+    await $('~Dropdown').click()
+    await $('android.widget.ListView').waitForDisplayed()
     const item = await $$('android.widget.CheckedTextView').find(
-        async (option) => (await option.getText()) === 'Appium is awesome'
+        async (option) => (await option.getText()) === value
     )
     if (!item) {
-        throw new Error('The dropdown has no item "Appium is awesome"')
+        throw new Error(`The dropdown has no item "${value}"`)
     }
     await item.click()
 }
 ```
+
+This also works with Appium.
 
 ## The keyboard
 
