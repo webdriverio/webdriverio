@@ -24,7 +24,7 @@ The grey bar is before, the orange bar is after.
 |---|---:|---:|---|---|
 | First command shown in the dashboard | 12.6&nbsp;s | 3.8&nbsp;s | **3x&nbsp;faster** | <Bars before={12.6} after={3.8} /> |
 | First test worker starts | 2.76&nbsp;s | 0.48&nbsp;s | **5.8x&nbsp;faster** | <Bars before={2.76} after={0.48} /> |
-| Dashboard rerun, click to result | up&nbsp;to&nbsp;16.6&nbsp;s | 2.7&nbsp;s | **up&nbsp;to&nbsp;6x&nbsp;faster** | <Bars before={16.6} after={2.7} /> |
+| Dashboard rerun, click to result | 16.6&nbsp;s | 2.7&nbsp;s | **6x&nbsp;faster** | <Bars before={16.6} after={2.7} /> |
 | Page load inside a rerun | up&nbsp;to&nbsp;16.5&nbsp;s | 0.3&nbsp;s | **up&nbsp;to&nbsp;55x&nbsp;faster** | <Bars before={16.5} after={0.3} /> |
 | Peak memory opening a 23.5&nbsp;MB trace | 263&nbsp;MB | 128&nbsp;MB | **half** | <Bars before={263} after={128} /> |
 
