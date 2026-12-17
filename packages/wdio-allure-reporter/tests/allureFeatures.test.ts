@@ -328,6 +328,49 @@ describe('reporter runtime implementation', () => {
     })
 })
 
+describe('nested step attachments', () => {
+    const outputDir = temporaryDirectory()
+
+    beforeEach(() => {
+        clean(outputDir)
+    })
+
+    it('attaches named attachments to the active nested step', async () => {
+        const reporter = new AllureReporter({ outputDir })
+        reporter.onRunnerStart(runnerStart())
+        reporter.onTestStart(testStart())
+        await AllureReporter.step('Click', async (s1: any) => {
+            await s1.step('Before click', async () => {
+                await s1.attach('Before PNG', Buffer.from('before'), 'image/png')
+            })
+            await s1.step('After click', async () => {
+                await s1.attach('After PNG', Buffer.from('after'), 'image/png')
+            })
+        })
+        reporter.onTestPass(testPassed())
+        await reporter.onRunnerEnd(runnerEnd())
+
+        const { results } = getResults(outputDir)
+        expect(results).toHaveLength(1)
+        const click = results[0].steps.find((s: any) => s.name === 'Click')!
+        expect(click.attachments).toEqual([])
+        const before = click.steps.find((s: any) => s.name === 'Before click')!
+        const after = click.steps.find((s: any) => s.name === 'After click')!
+        expect(before.attachments).toEqual([])
+        expect(after.attachments).toEqual([])
+        expect(before.steps).toHaveLength(1)
+        expect(after.steps).toHaveLength(1)
+        expect(before.steps[0]).toEqual(expect.objectContaining({
+            name: 'Before PNG',
+            attachments: [expect.objectContaining({ name: 'Before PNG', type: 'image/png' })]
+        }))
+        expect(after.steps[0]).toEqual(expect.objectContaining({
+            name: 'After PNG',
+            attachments: [expect.objectContaining({ name: 'After PNG', type: 'image/png' })]
+        }))
+    })
+})
+
 describe('auxiliary methods', () => {
     const outputDir = temporaryDirectory()
 
