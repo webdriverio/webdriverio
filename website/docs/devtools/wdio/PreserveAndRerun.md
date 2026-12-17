@@ -8,7 +8,7 @@ When a test fails, the usual debugging loop is: rerun it, then compare two walls
 
 This is the fastest way to diagnose a flaky test: the command that behaved differently between the pass and the fail is highlighted for you, along with the assertion that broke.
 
-Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devtools/selenium)** (Node.js and Python), and **[Nightwatch.js](/docs/devtools/nightwatch)**. The rerun filter differs per framework (WebdriverIO `--spec` plus a grep, Selenium `--grep` / `--testNamePattern`, Nightwatch `DEVTOOLS_RERUN_LABEL`, pytest node ids); the dashboard is identical.
+Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devtools/selenium)** (JavaScript and Python), and **[Nightwatch.js](/docs/devtools/nightwatch)**. The rerun filter differs per framework (WebdriverIO `--spec` plus a grep, Selenium `--grep` / `--testNamePattern`, Nightwatch `DEVTOOLS_RERUN_LABEL`, pytest node ids); the dashboard is identical.
 
 ## Demo
 
@@ -73,7 +73,7 @@ With the option on, each page numbers the events that reach it from outside, in 
 - a `setTimeout` or `setInterval` callback, and an animation frame;
 - a click, key press, input, change or form submit dispatched by the browser (events a page script creates itself are left out).
 
-Each test command is placed in that order too: before it runs, the adapter reads the page's position, which costs one page call per command. Every adapter records it: WebdriverIO, Selenium (Node.js) and Nightwatch with `recordOrder: true`, and the Python adapter with `record_order` (see [Selenium](/docs/devtools/selenium)). The order is kept with the test Preserve & Rerun preserves, and trace files carry it as `trace.order`. With the option off, the default, nothing is recorded and no extra calls are made.
+Each test command is placed in that order too: before it runs, the adapter reads the page's position, which costs one page call per command. Every adapter records it: WebdriverIO, Selenium (JavaScript) and Nightwatch with `recordOrder: true`, and the Python adapter with `record_order` (see [Selenium](/docs/devtools/selenium)). The order is kept with the test Preserve & Rerun preserves, and trace files carry it as `trace.order`. With the option off, the default, nothing is recorded and no extra calls are made.
 
 ### Replaying in the recorded order
 
@@ -95,7 +95,7 @@ Every replay checks itself against the recording, and Compare's reading under **
 - "Replay left the recording: ..." names the first place it did not, and then gives no reading, since that pass or fail is not one of the baseline. Such places include requests the replay could not intercept (no WebDriver BiDi), a recorded event it could not release, a recorded command the test ended before, a call to a recorded URL that reached the server (the recording has no response for it, or the browser refused the recorded one), or the page looking different from the recorded page.
 - A replay without a recorded order says how many recorded responses it served.
 
-WebdriverIO, Selenium (Node.js) and Nightwatch compare the page with the recording when the run recorded its order. The Python adapter reports the events and calls, without the page comparison.
+WebdriverIO, Selenium (JavaScript) and Nightwatch compare the page with the recording when the run recorded its order. The Python adapter reports the events and calls, without the page comparison.
 
 ### Requests the recording does not have
 
