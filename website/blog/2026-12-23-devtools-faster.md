@@ -23,19 +23,18 @@ The grey bar is before, the orange bar is after.
 | | Before | After | Change | |
 |---|---:|---:|---|---|
 | First command shown in the dashboard | 12.6&nbsp;s | 3.8&nbsp;s | **3x&nbsp;faster** | <Bars before={12.6} after={3.8} /> |
-| First test worker starts | 2.76&nbsp;s | 0.48&nbsp;s | **5.8x&nbsp;faster** | <Bars before={2.76} after={0.48} /> |
 | Dashboard rerun, click to result | 16.6&nbsp;s | 2.7&nbsp;s | **6x&nbsp;faster** | <Bars before={16.6} after={2.7} /> |
-| Page load inside a rerun | up&nbsp;to&nbsp;16.5&nbsp;s | 0.3&nbsp;s | **up&nbsp;to&nbsp;55x&nbsp;faster** | <Bars before={16.5} after={0.3} /> |
-| Peak memory opening a 23.5&nbsp;MB trace | 263&nbsp;MB | 128&nbsp;MB | **half** | <Bars before={263} after={128} /> |
+| Memory after a 10-minute trace-mode run | 269&nbsp;MB | 82&nbsp;MB | **3x&nbsp;less** | <Bars before={269} after={82} /> |
 
 ## What changed
 
 - **Commands show while they run.** A command appears in the Actions list as soon as it starts, not when it finishes.
-- **The dashboard opens beside your tests**, instead of the tests waiting for its window.
 - **Reruns reuse the browser.** With WebdriverIO and Mocha or Jasmine, a rerun attaches to the browser the spec's last rerun kept open, cache included.
-- **The [trace player](/docs/devtools/trace-player) reads lazily:** screenshots and response bodies load only when they are shown.
+- **Long trace-mode runs stay flat.** With per-test or per-spec traces, each trace is freed as soon as it is written, instead of everything being kept until the run ends.
 
 ## Try it
+
+{/* Update the versions below to the first release that includes webdriverio/devtools#686 (the memory row) before publishing. */}
 
 Everything above ships in `@wdio/devtools-service` 11.4.0, `@wdio/selenium-devtools` 2.4.0, `@wdio/nightwatch-devtools` 2.4.0 and `selenium-devtools-py` 0.6.0. Update to those versions or later:
 
