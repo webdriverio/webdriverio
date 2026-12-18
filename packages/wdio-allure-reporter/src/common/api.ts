@@ -195,10 +195,10 @@ export async function addDescription (descriptionText: string, descriptionType?:
 
 type AttachmentContent = string | Buffer | object
 
-interface StepAttach {
-    (content: AttachmentContent, type?: string): Promise<void>
-    (name: string, content: AttachmentContent, type?: string): Promise<void>
-}
+type StepAttachArgs =
+    | [content: AttachmentContent, type?: string]
+    | [name: string, content: Exclude<AttachmentContent, string>]
+    | [name: string, content: AttachmentContent, type: string | undefined]
 
 export interface AllureStepContext extends StepContext {
     label: (name: string, value: string) => void
@@ -214,17 +214,10 @@ export interface AllureStepContext extends StepContext {
     tag: (name: string) => Promise<void>
     issue: (id: string) => Promise<void>
     tms: (id: string) => Promise<void>
-    attach: StepAttach
-    addAttachment: StepAttach
+    attach: (...args: StepAttachArgs) => Promise<void>
+    addAttachment: typeof addAttachment
     description: (content: string, descriptionType?: string) => Promise<void>
     step: <T = void>(name: string, body: (context: AllureStepContext) => T | Promise<T>) => Promise<T>
-}
-
-function defaultAttachmentType(content: AttachmentContent) {
-    if (content instanceof Buffer) {
-        return ContentType.PNG
-    }
-    return typeof content === 'string' ? ContentType.TEXT : ContentType.JSON
 }
 
 /**
@@ -235,7 +228,7 @@ function defaultAttachmentType(content: AttachmentContent) {
  * @param {string=} type        - attachment mime type
  */
 export async function addAttachment (name: string, content: AttachmentContent, type?: string) {
-    const contentType = type || defaultAttachmentType(content)
+    const contentType = type || ContentType.TEXT
     if (content instanceof Buffer) {
         await allureAttachment(name, content, contentType)
         return
@@ -246,14 +239,16 @@ export async function addAttachment (name: string, content: AttachmentContent, t
     await allureAttachment(name, contentString, contentType)
 }
 
-function attachToCurrentStep(first: AttachmentContent | string, second?: AttachmentContent | string, third?: string) {
-    if (third !== undefined) {
-        return addAttachment(String(first), second as AttachmentContent, third)
+function attachToCurrentStep(...args: StepAttachArgs) {
+    // Two arguments are the legacy (content, type) form, even if both are strings.
+    if (args.length === 3) {
+        return addAttachment(...args)
     }
-    if (typeof first === 'string' && second !== undefined && typeof second !== 'string') {
-        return addAttachment(first, second, undefined)
+    const [contentOrName, typeOrContent] = args
+    if (typeof contentOrName === 'string' && typeof typeOrContent === 'object') {
+        return addAttachment(contentOrName, typeOrContent)
     }
-    return addAttachment('attachment', first as AttachmentContent, typeof second === 'string' ? second : undefined)
+    return addAttachment('attachment', contentOrName, typeof typeOrContent === 'string' ? typeOrContent : undefined)
 }
 
 function createStepContext(context: StepContext): AllureStepContext {
@@ -272,8 +267,8 @@ function createStepContext(context: StepContext): AllureStepContext {
         tag: (name) => addTag(name),
         issue: (id) => addIssue(id),
         tms: (id) => addTestId(id),
-        attach: (first: AttachmentContent | string, second?: AttachmentContent | string, third?: string) => attachToCurrentStep(first, second, third),
-        addAttachment: (first: AttachmentContent | string, second?: AttachmentContent | string, third?: string) => attachToCurrentStep(first, second, third),
+        attach: attachToCurrentStep,
+        addAttachment,
         description: (content, descriptionType) => addDescription(content, descriptionType),
         step: <T = void>(name: string, body: (context: AllureStepContext) => T | Promise<T>) => step(name, body),
     }

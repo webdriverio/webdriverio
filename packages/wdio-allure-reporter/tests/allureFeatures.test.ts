@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Label, Link, Parameter } from 'allure-js-commons'
+import type { Label, Link, Parameter, TestResult } from 'allure-js-commons'
 import {
     attachment,
     ContentType,
@@ -339,7 +340,7 @@ describe('nested step attachments', () => {
         const reporter = new AllureReporter({ outputDir })
         reporter.onRunnerStart(runnerStart())
         reporter.onTestStart(testStart())
-        await AllureReporter.step('Click', async (s1: any) => {
+        await AllureReporter.step('Click', async (s1) => {
             await s1.step('Before click', async () => {
                 await s1.attach('Before PNG', Buffer.from('before'), 'image/png')
             })
@@ -368,6 +369,57 @@ describe('nested step attachments', () => {
             name: 'After PNG',
             attachments: [expect.objectContaining({ name: 'After PNG', type: 'image/png' })]
         }))
+    })
+
+    it('preserves name, MIME type and contents for nested named and legacy attachments', async () => {
+        const reporter = new AllureReporter({ outputDir })
+        reporter.onRunnerStart(runnerStart())
+        reporter.onTestStart(testStart())
+        await AllureReporter.step('Parent', async (parent) => {
+            await parent.step('Child', async (child) => {
+                await child.addAttachment('log.txt', 'hello world')
+                await child.attach('buffered.txt', Buffer.from('buffered log'))
+                await child.attach('legacy log', 'text/plain')
+                await child.attach('named.txt', 'text/plain', undefined)
+            })
+        })
+        reporter.onTestPass(testPassed())
+        await reporter.onRunnerEnd(runnerEnd())
+
+        const { results } = getResults(outputDir)
+        const [result]: TestResult[] = results
+        const [parent] = result.steps
+        const [child] = parent.steps
+        expect(parent.name).toBe('Parent')
+        expect(parent.attachments).toEqual([])
+        expect(child.name).toBe('Child')
+        expect(child.attachments).toEqual([])
+        expect(child.steps.map(({ name, attachments }) => ({
+            name,
+            attachments: attachments.map(({ name, type, source }) => ({
+                name,
+                type,
+                content: readFileSync(path.join(outputDir, source), 'utf8')
+            }))
+        }))).toEqual([
+            { name: 'log.txt', attachments: [{ name: 'log.txt', type: 'text/plain', content: 'hello world' }] },
+            { name: 'buffered.txt', attachments: [{ name: 'buffered.txt', type: 'text/plain', content: 'buffered log' }] },
+            { name: 'attachment', attachments: [{ name: 'attachment', type: 'text/plain', content: 'legacy log' }] },
+            { name: 'named.txt', attachments: [{ name: 'named.txt', type: 'text/plain', content: 'text/plain' }] },
+        ])
+    })
+
+    it('defaults the MIME type for test-level buffered attachments to text/plain', async () => {
+        const reporter = new AllureReporter({ outputDir })
+        reporter.onRunnerStart(runnerStart())
+        reporter.onTestStart(testStart())
+        await AllureReporter.addAttachment('test-log.txt', Buffer.from('test log'))
+        reporter.onTestPass(testPassed())
+        await reporter.onRunnerEnd(runnerEnd())
+
+        const { attachments } = getResults(outputDir)
+        expect(attachments).toEqual([expect.objectContaining({ name: 'test-log.txt', type: 'text/plain' })])
+        expect(readFileSync(path.join(outputDir, attachments[0].source), 'utf8')).toBe('test log')
     })
 })
 
