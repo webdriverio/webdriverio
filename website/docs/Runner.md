@@ -143,6 +143,13 @@ If set to `true` the runner will update capabilities to run tests headless. By d
 __Type:__ `boolean`<br />
 __Default:__ `false`, set to `true` if `CI` environment variable is set
 
+#### `pauseBeforeSpec`
+
+Wait for `wdioDebugContinue()` in the browser console before importing each spec and its Mocha setup files. This gives you time to [attach a debugger](/docs/component-testing#debugging) before your application loads.
+
+__Type:__ `boolean`<br />
+__Default:__ `false`
+
 #### `rootDir`
 
 Project root directory.

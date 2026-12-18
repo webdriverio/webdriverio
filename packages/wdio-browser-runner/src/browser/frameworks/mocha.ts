@@ -3,6 +3,7 @@ import safeStringify from 'safe-stringify'
 import { applyMochaDefaults, setupEnv, formatMessage } from '@wdio/mocha-framework/common'
 import { MESSAGE_TYPES, browserChannelMessage, isBrowserChannelMessage, parseRunnerToBrowserMessage, type Workers } from '@wdio/types'
 
+import debug from '../commands/debug.js'
 import { getCID, filterTestArgument, toViteFsUrl } from '../utils.js'
 import { EVENTS, WDIO_EVENT_NAME } from '../../constants.js'
 
@@ -87,6 +88,11 @@ export class MochaFramework extends HTMLElement {
     }
 
     async run () {
+        // Set breakpoints before setup files or the spec evaluate their top-level imports.
+        if (this.hasAttribute('pause-before-spec')) {
+            await debug()
+        }
+
         const globalTeardownScripts: Function[] = []
         const globalSetupScripts: Function[] = []
         for (const r of this.#require) {

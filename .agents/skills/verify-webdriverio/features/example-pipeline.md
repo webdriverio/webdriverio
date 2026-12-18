@@ -9,6 +9,7 @@ A user installs WebdriverIO and runs an example. The script starts a real browse
 - `example-pageobject` runs a page-object suite against a real login form in Chrome.
 - `example-frameworks` runs the Jasmine, Cucumber, multi-remote, custom reporter, and custom service testrunner examples.
 - `example-bidi` runs a BiDi script that subscribes to browser log or network events, installs a preload script, mocks a request on two Chrome sessions, or traverses history with `back()` and `forward()`.
+- `example-browser-breakpoints` pauses before a browser spec imports its application code.
 
 ## How to get to it (user POV)
 
@@ -16,6 +17,7 @@ A user installs WebdriverIO and runs an example. The script starts a real browse
 - Testrunner examples, from `examples/wdio`: `pnpm run test:mocha`, `test:jasmine`, `test:cucumber`, `test:multi-remote`, `test:customReporter`, `test:customService`
 - Page objects: `examples/pageobject` then `pnpm run test`
 - BiDi scripts: `examples/bidi/logging.js`, `examples/bidi/scripting.js`, `examples/bidi/multiremote-mock.js`, and `examples/bidi/history.js` (Chrome with `webSocketUrl: true`)
+- Browser breakpoints: the Chrome attach example in `website/docs/ComponentTesting.md` under Debugging
 
 ## Driving it with the WebdriverIO harness
 
@@ -34,6 +36,7 @@ Preconditions:
 - **BiDi scripting.** Run `cd examples/bidi && node scripting.js`. Exit 0 and stdout contains `foo`. The preload script sets `window.bar` to that value before the page loads.
 - **BiDi multiremote mock.** Run `cd examples/bidi && node multiremote-mock.js`. Exit 0. Stdout contains `instances: myChromeBrowser,myOtherChromeBrowser`, `selected: myOtherChromeBrowser,myChromeBrowser`, `Multi-remote object has no instance named "missing"`, and a `myChromeBrowser calls:` line whose count is at least 1. The script deletes both sessions. A thrown error prints `Something went wrong:` and still deletes the sessions; that is a failure.
 - **BiDi history.** Run `cd examples/bidi && node history.js`. Exit 0. Stdout contains `after back:` with a `webdriver.io` URL whose path is `/`, `after forward:` whose path contains `gettingstarted`, and `empty history back:` containing `no such history entry`. The script deletes the session.
+- **Browser breakpoints.** Run the documented config with one passing spec that imports a module. At `Debug Mode Enabled`, attach to Chrome and set breakpoints on the first executable line of both files. Enter `wdioDebugContinue()`. Require a stop in the module, then the spec, then a passing run. Without `pauseBeforeSpec`, the same spec must pass unattended.
 - **Proof.** Save output to `.agents/verify-artifacts/example-pipeline/`. `result.txt` quotes the URL, title, flash text, log entry, preload value, or mock instance lines the script asserted.
 
 ## Gotchas

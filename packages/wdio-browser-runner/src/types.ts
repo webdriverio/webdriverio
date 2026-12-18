@@ -14,7 +14,7 @@ declare global {
          */
         __wdioTestsStartedAt__?: number
         __wdioNetworkIntercepts__?: Map<string | symbol, remote.NetworkUrlPattern[] | undefined>
-        wdioDebugContinue: (value: unknown) => void
+        wdioDebugContinue?: () => void
     }
 }
 
@@ -99,6 +99,11 @@ export interface BrowserRunnerOptions {
      * @default false // true in CI environment
      */
     headless?: boolean
+    /**
+     * Wait for wdioDebugContinue() in the browser console before importing each spec.
+     * @default false
+     */
+    pauseBeforeSpec?: boolean
     /**
      * test coverage settings
      */
