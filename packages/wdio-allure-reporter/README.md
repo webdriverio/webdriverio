@@ -274,6 +274,12 @@ allureReporter.step('my step name', async (s1) => {
 })
 ```
 
+Use `context.addAttachment(name, content, type?)` to name an attachment on the
+active step. The MIME type defaults to `text/plain`. The legacy
+`context.attach(content, type?)` form uses the name `attachment`. For a named
+string with `attach`, pass all three arguments: `context.attach(name, content, type)`.
+For a buffer or object, `context.attach(name, content)` also works.
+
 ##### Cucumber Tags
 
 Cucumber tags with special names (`issue` and `testId`) are converted to the links (the corresponding link templates must be configured before):

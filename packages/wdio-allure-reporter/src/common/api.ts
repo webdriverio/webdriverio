@@ -193,6 +193,33 @@ export async function addDescription (descriptionText: string, descriptionType?:
     await description(descriptionText)
 }
 
+type AttachmentContent = string | Buffer | object
+
+type StepAttachArgs =
+    | [content: AttachmentContent, type?: string]
+    | [name: string, content: Exclude<AttachmentContent, string>]
+    | [name: string, content: AttachmentContent, type: string | undefined]
+
+export interface AllureStepContext extends StepContext {
+    label: (name: string, value: string) => void
+    link: (url: string, name?: string, type?: string) => Promise<void>
+    epic: (name: string) => Promise<void>
+    feature: (name: string) => Promise<void>
+    story: (name: string) => Promise<void>
+    suite: (name: string) => Promise<void>
+    parentSuite: (name: string) => Promise<void>
+    subSuite: (name: string) => Promise<void>
+    owner: (name: string) => Promise<void>
+    severity: (value: string) => Promise<void>
+    tag: (name: string) => Promise<void>
+    issue: (id: string) => Promise<void>
+    tms: (id: string) => Promise<void>
+    attach: (...args: StepAttachArgs) => Promise<void>
+    addAttachment: typeof addAttachment
+    description: (content: string, descriptionType?: string) => Promise<void>
+    step: <T = void>(name: string, body: (context: AllureStepContext) => T | Promise<T>) => Promise<T>
+}
+
 /**
  * Add attachment
  * @name addAttachment
@@ -200,15 +227,51 @@ export async function addDescription (descriptionText: string, descriptionType?:
  * @param {*} content           - attachment content
  * @param {string=} type        - attachment mime type
  */
-export async function addAttachment (name: string, content: string | Buffer | object, type: string) {
+export async function addAttachment (name: string, content: AttachmentContent, type?: string) {
+    const contentType = type || ContentType.TEXT
     if (content instanceof Buffer) {
-        await allureAttachment(name, content, type)
+        await allureAttachment(name, content, contentType)
         return
     }
 
     const contentString = typeof content === 'string' ? content : JSON.stringify(content)
 
-    await allureAttachment(name, contentString, type)
+    await allureAttachment(name, contentString, contentType)
+}
+
+function attachToCurrentStep(...args: StepAttachArgs) {
+    // Two arguments are the legacy (content, type) form, even if both are strings.
+    if (args.length === 3) {
+        return addAttachment(...args)
+    }
+    const [contentOrName, typeOrContent] = args
+    if (typeof contentOrName === 'string' && typeof typeOrContent === 'object') {
+        return addAttachment(contentOrName, typeOrContent)
+    }
+    return addAttachment('attachment', contentOrName, typeof typeOrContent === 'string' ? typeOrContent : undefined)
+}
+
+function createStepContext(context: StepContext): AllureStepContext {
+    return {
+        ...context,
+        label: (name, value) => { addLabel(name, value) },
+        link: (url, name, type) => addLink(url, name, type),
+        epic: (name) => addEpic(name),
+        feature: (name) => addFeature(name),
+        story: (name) => addStory(name),
+        suite: (name) => addSuite(name),
+        parentSuite: (name) => addParentSuite(name),
+        subSuite: (name) => addSubSuite(name),
+        owner: (name) => addOwner(name),
+        severity: (value) => addSeverity(value),
+        tag: (name) => addTag(name),
+        issue: (id) => addIssue(id),
+        tms: (id) => addTestId(id),
+        attach: attachToCurrentStep,
+        addAttachment,
+        description: (content, descriptionType) => addDescription(content, descriptionType),
+        step: <T = void>(name: string, body: (context: AllureStepContext) => T | Promise<T>) => step(name, body),
+    }
 }
 
 /**
@@ -343,10 +406,10 @@ export async function addStep (
  * })
  * ```
  * @param {string} name - the step name
- * @param {(context: StepContext) => T | Promise<T>} body - the step content function
+ * @param {(context: AllureStepContext) => T | Promise<T>} body - the step content function
  */
-export async function step<T = void>(name: string, body: (context: StepContext) => T | Promise<T>): Promise<T> {
-    return allureStep(name, body)
+export async function step<T = void>(name: string, body: (context: AllureStepContext) => T | Promise<T>): Promise<T> {
+    return allureStep(name, (context) => body(createStepContext(context)))
 }
 
 export default {
