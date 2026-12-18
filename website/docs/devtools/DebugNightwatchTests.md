@@ -134,6 +134,16 @@ The [trace player](/docs/devtools/trace-player) lists every trace with its outco
 
 Traces mask password fields and the `Authorization`, `Cookie` and `Set-Cookie` headers by default. Add the [`secrets`](/docs/devtools/dashboard#secret-redaction) option for other values, such as API tokens, before you share a trace.
 
+To read the failures in the job log or on the run's summary page without opening the trace, add a step that prints each failed test's command, expected and received values, source, failed requests and console errors, masked the same way. It reads the traces without a network request or an AI model (only `npx` fetches the package), and exits 0 even when tests failed or a trace cannot be read:
+
+```yaml title=".github/workflows/test.yml"
+      - name: Summarize failed traces
+        if: failure()
+        run: npx --package @wdio/devtools-trace-query wdio-trace-summary test-results/ >> "$GITHUB_STEP_SUMMARY"
+```
+
+Point it at the folder your traces are written to.
+
 ## Debug a flaky test
 
 A flaky test fails on one run and passes on the next. Compare the two runs rather than reading two logs side by side.
