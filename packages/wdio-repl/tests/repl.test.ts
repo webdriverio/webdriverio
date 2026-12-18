@@ -1,3 +1,4 @@
+import type vm from 'node:vm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReplConfig } from '../src/index.js'
 import WDIORepl from '../src/index.js'
@@ -12,9 +13,10 @@ const { createContext, replServer, runInContext, start } = vi.hoisted(() => {
     }
 })
 
-vi.mock('vm', () => ({
-    default: { createContext, runInContext }
-}))
+vi.mock('vm', async (importOriginal) => {
+    const { constants } = await importOriginal<typeof vm>()
+    return { default: { constants, createContext, runInContext } }
+})
 
 vi.mock('repl', () => ({
     default: { start }
@@ -78,7 +80,7 @@ describe('eval', () => {
 
         repl.eval('1+1', context, '/some/filename', callback)
         expect(createContext).toHaveBeenCalledWith(context)
-        expect(runInContext).toHaveBeenCalledWith('1+1', context)
+        expect(runInContext).toHaveBeenCalledWith('1+1', context, expect.any(Object))
         expect(callback).toHaveBeenCalledWith(null, 'someResult')
 
         callback.mockClear()
@@ -97,7 +99,7 @@ describe('eval', () => {
         repl.eval('2+2', {}, '/some/filename', second)
 
         expect(runInContext).toHaveBeenCalledTimes(1)
-        expect(runInContext).toHaveBeenCalledWith('1+1', {})
+        expect(runInContext).toHaveBeenCalledWith('1+1', {}, expect.any(Object))
         expect(second).not.toHaveBeenCalled()
     })
 
@@ -244,7 +246,7 @@ describe('start', () => {
         const options = start.mock.calls.at(-1)?.[0] as ReplConfig
         const callback = vi.fn()
         options.eval.call({ id: 'server' }, '1+1', replContext, '/some/filename', callback)
-        expect(runInContext).toHaveBeenCalledWith('1+1', session)
+        expect(runInContext).toHaveBeenCalledWith('1+1', session, expect.any(Object))
         expect(callback).toHaveBeenCalledWith(null, 'someResult')
 
         exitStartedRepl()
