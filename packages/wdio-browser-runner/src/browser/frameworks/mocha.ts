@@ -90,7 +90,9 @@ export class MochaFramework extends HTMLElement {
     async run () {
         // Set breakpoints before setup files or the spec evaluate their top-level imports.
         if (this.hasAttribute('pause-before-spec')) {
+            import.meta.hot?.send(WDIO_EVENT_NAME, browserChannelMessage(MESSAGE_TYPES.browserDebugPause, true))
             await debug()
+            import.meta.hot?.send(WDIO_EVENT_NAME, browserChannelMessage(MESSAGE_TYPES.browserDebugPause, false))
         }
 
         const globalTeardownScripts: Function[] = []

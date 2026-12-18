@@ -218,6 +218,13 @@ describe('BrowserFramework browser errors', () => {
         } as unknown as Workers.WorkerCommand)
     }
 
+    function debugPause (paused: boolean) {
+        return handler({
+            command: 'workerRequest',
+            args: { id: 1, message: browserChannelMessage(MESSAGE_TYPES.browserDebugPause, paused) }
+        } as unknown as Workers.WorkerCommand)
+    }
+
     function sentErrors () {
         return vi.mocked(process.send!).mock.calls
             .map(([message]) => message as { name?: string, content?: { message: string } })
@@ -285,6 +292,46 @@ describe('BrowserFramework browser errors', () => {
         } finally {
             vi.unstubAllGlobals()
         }
+    })
+
+    it('allows a pause during navigation to outlast the result timeout', async () => {
+        framework = createFramework({ runner: ['browser', { pauseBeforeSpec: true }], mochaOpts: { timeout: 1000 } })
+        browser.url.mockImplementation(async () => debugPause(true))
+        browser.execute.mockResolvedValue(undefined)
+
+        const result = framework.run()
+        await vi.advanceTimersByTimeAsync(2000)
+        expect(browser.execute).toHaveBeenCalled()
+        await debugPause(false)
+        await finishSpec(0)
+        expect(await result).toBe(0)
+    })
+
+    it('restarts the full result timeout on resume and ignores duplicate resume events', async () => {
+        framework = createFramework({ runner: ['browser', { pauseBeforeSpec: true }], mochaOpts: { timeout: 1000 } })
+        browser.execute.mockResolvedValue(undefined)
+        const result = framework.run()
+        await vi.advanceTimersByTimeAsync(750)
+        await debugPause(true)
+        await vi.advanceTimersByTimeAsync(2000)
+        await debugPause(false)
+        await vi.advanceTimersByTimeAsync(999)
+        expect(sentErrors()).toEqual([])
+        await debugPause(false)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(await result).toBe(1)
+        expect(sentErrors()[0].content!.message).toContain('Timed out after 1s')
+    })
+
+    it('ignores debug pause messages unless the runner opted in', async () => {
+        framework = createFramework({ mochaOpts: { timeout: 1000 } })
+        browser.execute.mockResolvedValue(undefined)
+        const result = framework.run()
+        await vi.advanceTimersByTimeAsync(250)
+        await debugPause(true)
+        await vi.advanceTimersByTimeAsync(750)
+        expect(await result).toBe(1)
+        expect(sentErrors()[0].content!.message).toContain('Timed out after 1s')
     })
 
     it('ignores browser log errors that are logged after the tests started', async () => {

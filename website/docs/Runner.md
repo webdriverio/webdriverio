@@ -145,7 +145,7 @@ __Default:__ `false`, set to `true` if `CI` environment variable is set
 
 #### `pauseBeforeSpec`
 
-Wait for `wdioDebugContinue()` in the browser console before importing each spec and its Mocha setup files. This gives you time to [attach a debugger](/docs/component-testing#debugging) before your application loads.
+Wait for `wdioDebugContinue()` in the browser console before importing each spec and its Mocha setup files. This gives you time to [attach a debugger](/docs/component-testing#debugging) before your application loads. The worker suspends its result timeout during this pause and starts a fresh timeout when you continue.
 
 __Type:__ `boolean`<br />
 __Default:__ `false`

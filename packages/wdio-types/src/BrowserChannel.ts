@@ -30,7 +30,8 @@ export enum MESSAGE_TYPES {
     customCommand,
     initiateBrowserStateRequest,
     initiateBrowserStateResponse,
-    browserTestResult
+    browserTestResult,
+    browserDebugPause
 }
 
 export const BROWSER_TO_RUNNER_TYPES = [
@@ -41,6 +42,7 @@ export const BROWSER_TO_RUNNER_TYPES = [
     MESSAGE_TYPES.expectMatchersRequest,
     MESSAGE_TYPES.initiateBrowserStateRequest,
     MESSAGE_TYPES.browserTestResult,
+    MESSAGE_TYPES.browserDebugPause,
 ] as const
 
 export const RUNNER_TO_BROWSER_TYPES = [
@@ -54,7 +56,7 @@ export const RUNNER_TO_BROWSER_TYPES = [
 /**
  * Browser messages that need a reply from the worker. The communicator stores
  * the originating Vite client under a routing id until `workerResponse` arrives.
- * Console output and the final test report are forwarded without that bookkeeping.
+ * Console output, debug pauses and the final test report are forwarded without that bookkeeping.
  */
 export const BROWSER_REQUEST_TYPES = [
     MESSAGE_TYPES.commandRequestMessage,
@@ -225,6 +227,7 @@ export interface BrowserChannelValue {
     [MESSAGE_TYPES.initiateBrowserStateRequest]: BrowserStateRequest
     [MESSAGE_TYPES.initiateBrowserStateResponse]: BrowserState
     [MESSAGE_TYPES.browserTestResult]: BrowserTestResults
+    [MESSAGE_TYPES.browserDebugPause]: boolean
 }
 
 export interface WorkerProcessEventValue {
@@ -268,7 +271,7 @@ export type WorkerProcessEvent<T extends WorkerProcessEventType = WorkerProcessE
 export type BrowserChannelRoute =
     | { kind: 'drop' }
     | { kind: 'browserState', cid: string }
-    | { kind: 'event', message: BrowserChannelMessage<typeof MESSAGE_TYPES.consoleMessage | typeof MESSAGE_TYPES.browserTestResult> }
+    | { kind: 'event', message: BrowserChannelMessage<typeof MESSAGE_TYPES.consoleMessage | typeof MESSAGE_TYPES.browserTestResult | typeof MESSAGE_TYPES.browserDebugPause> }
     | { kind: 'request', message: BrowserChannelMessage<BrowserRequestType> }
 
 const CONSOLE_LEVELS = new Set(['log', 'info', 'warn', 'debug', 'error'])
@@ -346,6 +349,7 @@ export function routeBrowserToRunnerMessage (data: unknown): BrowserChannelRoute
         return { kind: 'browserState', cid: message.value.cid }
     case MESSAGE_TYPES.consoleMessage:
     case MESSAGE_TYPES.browserTestResult:
+    case MESSAGE_TYPES.browserDebugPause:
         return { kind: 'event', message }
     case MESSAGE_TYPES.commandRequestMessage:
     case MESSAGE_TYPES.hookTriggerMessage:
@@ -373,6 +377,8 @@ function isValidBrowserToRunnerValue (type: BrowserToRunnerType, value: unknown)
         return isBrowserStateRequest(value)
     case MESSAGE_TYPES.browserTestResult:
         return isBrowserTestResult(value)
+    case MESSAGE_TYPES.browserDebugPause:
+        return typeof value === 'boolean'
     default:
         return assertNever(type)
     }

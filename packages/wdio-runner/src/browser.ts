@@ -80,6 +80,8 @@ export default class BrowserFramework implements Omit<TestFramework, 'init'> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     #runnerOptions: any // `any` here because we don't want to create a dependency to @wdio/browser-runner
     #resolveTestStatePromise?: (value: TestState) => void
+    #debugPaused = false
+    #updateResultTimer?: () => void
 
     constructor (
         private _cid: string,
@@ -140,6 +142,7 @@ export default class BrowserFramework implements Omit<TestFramework, 'init'> {
 
     async #runSpec (spec: string, retried = false): Promise<number> {
         this.#retryOutdatedOptimizeDep = false
+        this.#debugPaused = false
         const timeout = this._config.mochaOpts?.timeout || DEFAULT_TIMEOUT
         log.info(`Run spec file ${spec} for cid ${this._cid}`)
 
@@ -167,7 +170,6 @@ export default class BrowserFramework implements Omit<TestFramework, 'init'> {
         }
         // the tab has the handle in a WebDriver BiDi session
         this.#testPageHandle = this.#testPageTab?.contextId ?? await browser.getWindowHandle().catch(() => undefined)
-        // await browser.debug()
 
         /**
          * set spec and cid as cookie so the Vite plugin can detect session even without
@@ -178,12 +180,18 @@ export default class BrowserFramework implements Omit<TestFramework, 'init'> {
             { name: 'WDIO_CID', value: this._cid }
         ])
 
-        /**
-         * wait for test results or page errors
-         */
-        const testTimeout = setTimeout(
-            () => this.#onTestTimeout(`Timed out after ${timeout / 1000}s waiting for test results`),
-            timeout)
+        // The browser can signal a pause during navigation, before the result timer exists.
+        // Keep checking for page errors while waiting for the debugger.
+        let testTimeout: NodeJS.Timeout | undefined
+        this.#updateResultTimer = () => {
+            clearTimeout(testTimeout)
+            if (!this.#debugPaused) {
+                testTimeout = setTimeout(
+                    () => this.#onTestTimeout(`Timed out after ${timeout / 1000}s waiting for test results`),
+                    timeout)
+            }
+        }
+        this.#updateResultTimer()
 
         /**
          * run checks for errors here to avoid breakage in communication with the browser
@@ -203,6 +211,7 @@ export default class BrowserFramework implements Omit<TestFramework, 'init'> {
 
         const state: TestState = await testStatePromise
         settled = true
+        this.#updateResultTimer = undefined
         clearTimeout(testTimeout)
         clearInterval(errorInterval)
 
@@ -302,6 +311,12 @@ export default class BrowserFramework implements Omit<TestFramework, 'init'> {
             return this.#handleExpectation(id, message.value)
         case MESSAGE_TYPES.browserTestResult:
             return this.#handleTestFinish(message.value)
+        case MESSAGE_TYPES.browserDebugPause:
+            if (this.#runnerOptions.pauseBeforeSpec && this.#debugPaused !== message.value) {
+                this.#debugPaused = message.value
+                this.#updateResultTimer?.()
+            }
+            return
         case MESSAGE_TYPES.expectMatchersRequest:
             return this.#sendWorkerResponse(id, browserChannelMessage(MESSAGE_TYPES.expectMatchersResponse, {
                 matchers: Object.keys(wdioCustomMatchers)
