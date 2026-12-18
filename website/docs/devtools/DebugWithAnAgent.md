@@ -15,7 +15,7 @@ The tools read traces from every DevTools adapter: WebdriverIO, Selenium (Node.j
 
 - **An MCP client.** The tools are a standard [Model Context Protocol](https://modelcontextprotocol.io) server, so any agent that supports MCP and tool calls can use them, with any model: Claude Code, Cursor, VS Code with Copilot, Windsurf, Gemini CLI, Codex and others. A chat app without MCP support cannot.
 - **No account or API key.** The server runs on your machine from npm and reads trace files from your disk. It calls no service of its own; what it returns goes to your agent's model provider, as everything else in the conversation does.
-- **Traces from trace mode.** The tools read the `trace.zip` files that trace mode writes. Live mode streams to the dashboard and writes no zip, so turn on trace mode where you want to debug failures, usually in CI: see [Record traces](#record-traces).
+- **Traces from trace mode, or a run in live mode.** The trace tools read the `trace.zip` files that trace mode writes; turn trace mode on where you want to debug failures afterwards, usually in CI: see [Record traces](#record-traces). A run in live mode writes no zip, but with `mcp: true` an AI can use its dashboard while it happens: see [Follow a live run](#follow-a-live-run).
 
 ## Set up the MCP server
 
@@ -158,6 +158,62 @@ claude mcp add -e WDIO_MCP_TRACE_HOSTS=artifacts.example.com wdio-mcp -- npx -y 
 ```
 
 When the zip holds more than one test, the span also gives what picks the test from a folder: `devtools.test.uid`, `test.suite.name` (the spec file) and `session.id`.
+
+## Follow a live run
+
+While a run in [live mode](/docs/devtools/dashboard) is going, an AI can use the dashboard as you do: see what passed and failed so far, read each test's commands, errors, console, network, page and source, and Rerun, Preserve & Rerun, Compare and Stop. Nothing extra is recorded, and no trace mode is needed. Turn it on in the devtools options:
+
+<Tabs groupId="framework">
+<TabItem value="wdio" label="WebdriverIO" default>
+
+```ts title="wdio.conf.ts"
+export const config: WebdriverIO.Config = {
+    // ...
+    services: [['devtools', { mcp: true }]]
+}
+```
+
+</TabItem>
+<TabItem value="selenium" label="Selenium (Node.js)">
+
+```js
+DevTools.configure({ mcp: true })
+```
+
+</TabItem>
+<TabItem value="nightwatch" label="Nightwatch">
+
+```js title="nightwatch.conf.cjs"
+globals: nightwatchDevtools({ mcp: true })
+```
+
+</TabItem>
+<TabItem value="pytest" label="pytest">
+
+```ini title="pytest.ini"
+[pytest]
+devtools = true
+devtools_mcp = true
+```
+
+</TabItem>
+</Tabs>
+
+Then add the DevTools tools to your AI client once. In Claude Code:
+
+```sh
+claude mcp add wdio-devtools -- npx -y -p @wdio/devtools-backend devtools-mcp
+```
+
+In any other MCP client, add the command `npx -y -p @wdio/devtools-backend devtools-mcp`. It finds the running dashboard on whatever port it took, so you never configure a port, and it ships with the DevTools package your framework already installs. With several dashboards running, no tool answers from any until you pick one: the AI lists each with its port, framework, project folder, start time and first tests, and the AI then answers from the one you chose until you ask to switch. A client configured by URL can use the dashboard's own address instead, `http://localhost:<port>/mcp`; the run prints both when it starts.
+
+```text
+My tests are running in the DevTools dashboard. Which ones failed so far, and why? Rerun the failed one and compare.
+```
+
+The AI starts with `live_status` (each test so far, failed first, with its error), opens a test with `live_open`, reads it with the same `trace_*` tools as a zip, and can rerun it with `live_rerun`, Preserve & Rerun and network replay included (or run every test, as Run All does), then compare the two runs with `live_compare`. A rerun is refused where the dashboard refuses it: in a Cucumber run it takes a scenario, which `live_status` names as each step's `parent`.
+
+The AI never connects as a dashboard, so it neither starts nor ends the run, and the dashboard stays up until you close it. Only a caller on your machine is answered: a web page in your browser cannot reach the tools, and a dashboard bound to an address other than `localhost` or `0.0.0.0` serves no MCP and says so when it starts. A live run carries what the dashboard shows; the accessibility snapshot is recorded in trace mode only, so `trace_snapshot` has nothing to show for it. With Nightwatch's BDD interface, a test's assertion rows reach the dashboard when its spec file ends, so the AI sees a failed assertion then.
 
 ## Tools
 

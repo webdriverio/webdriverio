@@ -359,6 +359,7 @@ A failed row carries a second button beside Rerun. It snapshots the attempt, rer
 | `screencast` | `ScreencastOptions` | `{ enabled: false }` | Per-session `.webm` video recording. Options match the [WebdriverIO Screencast](/docs/devtools/wdio/screencast) page. |
 | `rerunCommand` | `string` | auto | Command template for per-test rerun. `{{testName}}` is substituted. Auto-derived from runner argv if omitted. |
 | `mode` | `'live' \| 'trace'` | `'live'` | `live` opens the DevTools UI; `trace` skips it and writes a portable artifact instead. See [Trace Mode](/docs/devtools/wdio/trace-mode). Overrides `openUi`. |
+| `mcp` | `boolean` | `false` | Live mode: let an AI client use the dashboard over MCP, through `npx -y -p @wdio/devtools-backend devtools-mcp` or at `http://localhost:<port>/mcp` (see [Follow a live run](/docs/devtools/debug-with-an-agent#follow-a-live-run)). Needs a loopback `hostname`; only a caller on this machine is answered. |
 | `traceFormat` | `'zip' \| 'ndjson-directory'` | `'zip'` | Trace artifact layout. Only applies when `mode: 'trace'`. |
 | `traceGranularity` | `'session' \| 'spec' \| 'test'` | `'session'` | One trace per session / spec file / test. `'test'` writes each to `test-results/<spec>-<title>-<browser>[-retryN]/trace.zip`. Only applies when `mode: 'trace'`. See [Trace Mode](/docs/devtools/wdio/trace-mode#trace-granularity--tracegranularity). |
 | `tracePolicy` | `'on' \| 'retain-on-failure' \| 'retain-on-first-failure' \| 'on-first-retry' \| 'on-all-retries' \| 'retain-on-failure-and-retries'` | `'on'` | Which traces to keep. Pairs with `traceGranularity: 'test'`. Only applies when `mode: 'trace'`. |
@@ -409,6 +410,7 @@ Highest wins: CLI, then ini, then the environment below. `pytest -o devtools=fal
 | `DEVTOOLS_ENABLE=1` | Turn capture on, when no flag or ini option already did. |
 | `DEVTOOLS_PORT=<n>` | Attach to a dashboard already listening on this port; also opts in. |
 | `DEVTOOLS_HOST=<host>` | Host the dashboard is reached on (default `localhost`). |
+| `DEVTOOLS_MCP=1` | Live mode: let an AI use the dashboard over MCP, as `--devtools-mcp`, `devtools_mcp = true` or `enable(mcp=True)` do (see [Follow a live run](/docs/devtools/debug-with-an-agent#follow-a-live-run)). |
 | `DEVTOOLS_TRACE=1` | Write a trace archive instead of opening a dashboard. Selects the mode for a plain script; under pytest it does not opt the run in by itself. |
 | `DEVTOOLS_TRACE_GRANULARITY=<session\|test>` | Trace mode: one archive for the whole run, or one per test. Ambient, so it never selects trace mode by itself - pair it with `DEVTOOLS_TRACE=1`. |
 | `DEVTOOLS_TRACE_RESOURCES=none` | Trace mode: store no stylesheets or fonts in the archive. |
