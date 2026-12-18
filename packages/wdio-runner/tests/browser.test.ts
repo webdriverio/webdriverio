@@ -221,7 +221,7 @@ describe('BrowserFramework browser errors', () => {
     function debugPause (paused: boolean) {
         return handler({
             command: 'workerRequest',
-            args: { id: 1, message: browserChannelMessage(MESSAGE_TYPES.browserDebugPause, paused) }
+            args: { id: 1, message: browserChannelMessage(MESSAGE_TYPES.browserDebugPause, { paused }) }
         } as unknown as Workers.WorkerCommand)
     }
 

@@ -36,12 +36,15 @@ describe('browser channel messages', () => {
         expect(MESSAGE_TYPES.browserDebugPause).toBe(14)
     })
 
-    it('only forwards boolean debug pause events', () => {
+    it('recognizes pause and resume events and requires a boolean paused flag', () => {
         for (const paused of [true, false]) {
-            const message = browserChannelMessage(MESSAGE_TYPES.browserDebugPause, paused)
+            const message = browserChannelMessage(MESSAGE_TYPES.browserDebugPause, { paused })
+            expect(isBrowserChannelMessage(message, MESSAGE_TYPES.browserDebugPause)).toBe(true)
             expect(routeBrowserToRunnerMessage(message)).toEqual({ kind: 'event', message })
         }
-        expect(routeBrowserToRunnerMessage({ type: MESSAGE_TYPES.browserDebugPause, value: 'false' })).toEqual({ kind: 'drop' })
+        for (const value of [false, {}, { paused: 'false' }]) {
+            expect(routeBrowserToRunnerMessage({ type: MESSAGE_TYPES.browserDebugPause, value })).toEqual({ kind: 'drop' })
+        }
     })
 
     it('builds a message whose value matches the type', () => {

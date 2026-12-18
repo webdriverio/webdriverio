@@ -227,7 +227,7 @@ export interface BrowserChannelValue {
     [MESSAGE_TYPES.initiateBrowserStateRequest]: BrowserStateRequest
     [MESSAGE_TYPES.initiateBrowserStateResponse]: BrowserState
     [MESSAGE_TYPES.browserTestResult]: BrowserTestResults
-    [MESSAGE_TYPES.browserDebugPause]: boolean
+    [MESSAGE_TYPES.browserDebugPause]: { paused: boolean }
 }
 
 export interface WorkerProcessEventValue {
@@ -378,7 +378,7 @@ function isValidBrowserToRunnerValue (type: BrowserToRunnerType, value: unknown)
     case MESSAGE_TYPES.browserTestResult:
         return isBrowserTestResult(value)
     case MESSAGE_TYPES.browserDebugPause:
-        return typeof value === 'boolean'
+        return isRecord(value) && typeof value.paused === 'boolean'
     default:
         return assertNever(type)
     }

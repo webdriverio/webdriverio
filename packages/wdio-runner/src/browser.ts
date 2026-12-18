@@ -312,8 +312,8 @@ export default class BrowserFramework implements Omit<TestFramework, 'init'> {
         case MESSAGE_TYPES.browserTestResult:
             return this.#handleTestFinish(message.value)
         case MESSAGE_TYPES.browserDebugPause:
-            if (this.#runnerOptions.pauseBeforeSpec && this.#debugPaused !== message.value) {
-                this.#debugPaused = message.value
+            if (this.#runnerOptions.pauseBeforeSpec && this.#debugPaused !== message.value.paused) {
+                this.#debugPaused = message.value.paused
                 this.#updateResultTimer?.()
             }
             return
