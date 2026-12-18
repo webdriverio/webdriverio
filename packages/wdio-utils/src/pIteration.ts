@@ -180,6 +180,7 @@ export const findIndexSeries = async <T>(array: T[], callback: Function, thisArg
             return i
         }
     }
+    return -1
 }
 
 /**

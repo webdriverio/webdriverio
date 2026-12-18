@@ -741,6 +741,25 @@ test('findIndexSeries', async () => {
     expect(seriesCheck).toEqual([3, 1, 2])
 })
 
+test('findIndexSeries returns -1 if did not find anything', async () => {
+    const seriesCheck: number[] = []
+    const notFound = await findIndexSeries([3, 1, 2], async (num: number) => {
+        await delay()
+        seriesCheck.push(num)
+        return false
+    })
+    expect(notFound).toBe(-1)
+    expect(seriesCheck).toEqual([3, 1, 2])
+})
+
+test('findIndexSeries returns -1 if array is empty', async () => {
+    const notFound = await findIndexSeries([], async () => {
+        await delay()
+        return false
+    })
+    expect(notFound).toBe(-1)
+})
+
 test('someSeries', async () => {
     const seriesCheck: number[] = []
     const isIncluded = await someSeries([3, 1, 2], async (num: number, index: number, array: number[]) => {
