@@ -71,6 +71,10 @@ export function hasDisplay (env = process.env) {
     return Boolean(env.DISPLAY || env.WAYLAND_DISPLAY)
 }
 
+export function isRemoteApp (value: string) {
+    return /^(https?:|bs:|tb:|lt:|sauce-storage:|storage:)/i.test(value)
+}
+
 export function parseRemoteUrl (value: string) {
     let url: URL
     try {
