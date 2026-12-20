@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -6,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startVitest } from 'vitest/node'
 
 import { WdioBridgeReporter } from '../src/reporter.js'
+import { ATTACHMENT_DIR_KEY } from '../src/types.js'
 
 const SPEC = `
 test('top level', () => {})
@@ -202,4 +204,116 @@ describe('s', () => {
         expect(testStarts).toHaveLength(1)
         expect(testStarts[0][2]).toBe(testStarts[0][1].contextId)
     })
+
+    it('reports test.fails outcomes accurately across afterTest and reporter events with real Vitest flip timing', async () => {
+        recorded.length = 0
+        const server = http.createServer((req, res) => {
+            res.setHeader('Content-Type', 'application/json')
+            if (req.method === 'POST' && req.url === '/session') {
+                res.end(JSON.stringify({ value: { sessionId: 'sess-fails', capabilities: { browserName: 'chrome' } } }))
+                return
+            }
+            if (req.method === 'DELETE' && req.url === '/session/sess-fails') {
+                res.end(JSON.stringify({ value: null }))
+                return
+            }
+            res.statusCode = 404
+            res.end(JSON.stringify({ value: null }))
+        })
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+        const { port } = server.address() as { port: number }
+        const runDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wdio-vitest-fails-'))
+        const logPath = path.join(runDir, 'after-test.jsonl')
+        const confPath = path.join(runDir, 'wdio.conf.mjs')
+        const setupPath = path.resolve(import.meta.dirname, '../src/setup.ts')
+
+        await fs.writeFile(confPath, `
+import fs from 'node:fs/promises'
+export const config = {
+    protocol: 'http',
+    hostname: '127.0.0.1',
+    port: ${port},
+    path: '/',
+    logLevel: 'silent',
+    connectionRetryCount: 0,
+    capabilities: [{ browserName: 'chrome' }],
+    async afterTest(test, _context, result) {
+        await fs.appendFile(${JSON.stringify(logPath)}, JSON.stringify({
+            title: test.title,
+            passed: result.passed,
+            status: result.status,
+            error: result.error?.message ?? null,
+            attempts: result.retries.attempts
+        }) + '\\n')
+    }
+}
+`)
+        await fs.writeFile(path.join(runDir, 'fails.spec.mjs'), `
+let attempt = 0
+describe('test.fails', () => {
+    test.fails('expected failure', () => { throw new Error('expected boom') })
+    test.fails('unexpected pass', () => {})
+    test.fails('soft assertion failure', async () => { await expect.soft(1).toBe(2) })
+    test.fails('retry pass then fail', { retry: 1 }, () => {
+        if (attempt++ === 0) { return }
+        throw new Error('fail on retry')
+    })
+})
+`)
+
+        try {
+            const errors: unknown[] = []
+            const bridge = new WdioBridgeReporter({
+                reporters: [[RecorderReporter, {}]]
+            } as unknown as WebdriverIO.Config, () => {}, (err) => errors.push(err))
+
+            const vitest = await startVitest([], { run: true, watch: false, config: false }, {
+                root: runDir,
+                test: {
+                    include: ['fails.spec.mjs'],
+                    setupFiles: [setupPath],
+                    reporters: [bridge],
+                    pool: 'forks',
+                    globals: true,
+                    provide: {
+                        wdioConfigFile: confPath,
+                        wdioArgs: {},
+                        wdioCapabilities: { browserName: 'chrome' },
+                        wdioProjectIndex: 0,
+                        [ATTACHMENT_DIR_KEY]: null
+                    }
+                }
+            } as never)
+            const unhandled = vitest.state.getUnhandledErrors()
+            const modErrors = vitest.state.getTestModules().flatMap((m) => m.errors())
+            await vitest.close()
+
+            expect(unhandled).toEqual([])
+            expect(modErrors).toEqual([])
+            expect(errors).toEqual([])
+            const afterTests = (await fs.readFile(logPath, 'utf8'))
+                .trim()
+                .split('\n')
+                .map((line) => JSON.parse(line))
+            expect(afterTests).toEqual([
+                { title: 'expected failure', passed: true, status: 'passed', error: null, attempts: 0 },
+                { title: 'unexpected pass', passed: false, status: 'failed', error: 'Expect test to fail', attempts: 0 },
+                { title: 'soft assertion failure', passed: true, status: 'passed', error: null, attempts: 0 },
+                { title: 'retry pass then fail', passed: false, status: 'failed', error: 'Expect test to fail', attempts: 0 },
+                { title: 'retry pass then fail', passed: true, status: 'passed', error: null, attempts: 1 }
+            ])
+
+            expect(recorded.filter(([name]) => name === 'test:pass').map(([, payload]) => payload.title)).toEqual([
+                'expected failure',
+                'soft assertion failure',
+                'retry pass then fail'
+            ])
+            expect(recorded.filter(([name]) => name === 'test:fail').map(([, payload]) => payload.title)).toEqual([
+                'unexpected pass'
+            ])
+        } finally {
+            server.close()
+            await fs.rm(runDir, { recursive: true, force: true })
+        }
+    }, 30_000)
 })
