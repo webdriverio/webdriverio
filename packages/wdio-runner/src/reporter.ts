@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { Writable } from 'node:stream'
 import logger from '@wdio/logger'
 import DotReporter from '@wdio/dot-reporter'
 import { initializePlugin } from '@wdio/utils'
@@ -6,6 +7,12 @@ import type { Options, Capabilities, Reporters } from '@wdio/types'
 
 const log = logger('@wdio/runner')
 const mochaAllHooks = ['"before all" hook', '"after all" hook']
+
+function isReporterReady(reporter: Reporters.ReporterInstance) {
+    // A reporter may be done with its own work while its last log line is still buffered.
+    return reporter.isSynchronised && !('outputStream' in reporter &&
+        reporter.outputStream instanceof Writable && reporter.outputStream.writableLength > 0)
+}
 
 /**
  * BaseReporter
@@ -190,11 +197,15 @@ export default class BaseReporter {
      * to a server (e.g. sumo reporter)
      */
     waitForSync() {
+        if (this._reporters.every(isReporterReady)) {
+            return Promise.resolve(true)
+        }
+
         const startTime = Date.now()
         return new Promise((resolve, reject) => {
             const interval = setInterval(() => {
                 const unsyncedReporter = this._reporters
-                    .filter((reporter) => !reporter.isSynchronised)
+                    .filter((reporter) => !isReporterReady(reporter))
                     .map((reporter) => reporter.constructor.name)
 
                 if ((Date.now() - startTime) > this._config.reporterSyncTimeout! && unsyncedReporter.length) {
