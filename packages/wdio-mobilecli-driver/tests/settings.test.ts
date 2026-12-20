@@ -37,8 +37,21 @@ describe('getSettings', () => {
             .toThrow(
                 'The capability "mobilecli:options" has the unknown setting "actionTimout". @wdio/mobilecli-driver knows: ' +
                 'actionTimeout, pollInterval, stabilityDelay, stabilityWindow, screenFreshTime, maxSearchesPerScreen, ' +
-                'focusTimeout, keyboardTimeout, installTimeout, appLaunchTimeout.'
+                'focusTimeout, keyboardTimeout, installTimeout, appLaunchTimeout, typingFrequency.'
             )
+    })
+
+    it('takes typingFrequency, which has no default: without it mobilecli picks the speed', () => {
+        expect(getSettings()).not.toHaveProperty('typingFrequency')
+        expect(getSettings({ 'mobilecli:options': { typingFrequency: 30 } })).toEqual({ ...DEFAULT_SETTINGS, typingFrequency: 30 })
+        expect(getSettings({ 'mobilecli:options': { typingFrequency: 1 } }).typingFrequency).toBe(1)
+    })
+
+    it('fails on a typingFrequency that is not a whole number of 1 or more', () => {
+        for (const value of [0, -5, 1.5, '60', NaN, Infinity, null]) {
+            expect(() => getSettings({ 'mobilecli:options': { typingFrequency: value } as object }))
+                .toThrow('The setting "typingFrequency" of the capability "mobilecli:options" has to be a whole number of 1 or more')
+        }
     })
 
     it('fails on a setting that is not a number of 0 or more', () => {

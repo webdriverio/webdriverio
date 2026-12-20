@@ -1,4 +1,4 @@
-import { act, focusElement, isPickerWheel, turnPickerWheel, waitForActionable } from '../../screen.js'
+import { act, focusElement, isPickerWheel, textParams, turnPickerWheel, waitForActionable } from '../../screen.js'
 import type { Session, TextOptions } from '../../types.js'
 
 /**
@@ -6,7 +6,8 @@ import type { Session, TextOptions } from '../../types.js'
  * is visible, enabled and not moving, tap it, wait until it has the focus,
  * then type.
  * Mobilewright has no counterpart on a locator, it is `screen.keyboard`
- * typing after a tap. mobilecli: `device.io.text`
+ * typing after a tap. mobilecli: `device.io.text`, at the speed of the
+ * setting `typingFrequency`
  *
  * On an iOS picker wheel it turns the wheel to the text, as XCUITest does.
  * mobilecli: `device.io.picker.set`
@@ -22,7 +23,7 @@ export async function elementSendKeys (session: Session, elementId: string, text
 
     await focusElement(session, elementId, node)
     if (text !== undefined && text !== null && String(text) !== '') {
-        await act(session, 'device.io.text', { text: String(text) }, undefined, { mask: options?.mask === true })
+        await act(session, 'device.io.text', textParams(session, String(text)), undefined, { mask: options?.mask === true })
     }
     return null
 }

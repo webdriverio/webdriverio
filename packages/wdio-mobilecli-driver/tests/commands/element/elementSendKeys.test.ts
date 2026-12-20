@@ -46,6 +46,18 @@ describe('elementSendKeys', () => {
         ]))
     })
 
+    it('types at the speed of the setting typingFrequency', async () => {
+        const session = createSession(undefined, undefined, { typingFrequency: 120 })
+        const fetchMock = mockInput({ focused: true })
+
+        await elementSendKeys(session, await find(session), 'Hello')
+
+        expect(getRequests(fetchMock).at(-1)).toEqual({
+            method: 'device.io.text',
+            params: { deviceId: IOS_DEVICE.id, text: 'Hello', typingFrequency: 120 }
+        })
+    })
+
     it('does not tap an element that has the focus, so the cursor stays where it is', async () => {
         const session = createSession()
         const fetchMock = mockInput({ focused: true })

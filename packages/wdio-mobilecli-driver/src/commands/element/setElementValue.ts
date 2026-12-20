@@ -1,4 +1,4 @@
-import { act, focusForFill, isPickerWheel, turnPickerWheel, waitForActionable } from '../../screen.js'
+import { act, focusForFill, isPickerWheel, textParams, turnPickerWheel, waitForActionable } from '../../screen.js'
 import type { Session, TextOptions } from '../../types.js'
 
 /**
@@ -12,7 +12,8 @@ import type { Session, TextOptions } from '../../types.js'
  * focus in between. The driver replaces `setValue()` of an element, and
  * that calls this function, see `getApiCommands`. It is logged and sent to
  * the reporters as `setElementValue`, like a command.
- * Mobilewright: `locator.fill()`. mobilecli: `device.io.fill`
+ * Mobilewright: `locator.fill()`. mobilecli: `device.io.fill`, at the
+ * speed of the setting `typingFrequency`
  *
  * On an iOS picker wheel it turns the wheel to the text, as `addValue()`
  * does. mobilecli: `device.io.picker.set`
@@ -27,6 +28,6 @@ export async function setElementValue (session: Session, elementId: string, text
     }
 
     await focusForFill(session, elementId, node)
-    await act(session, 'device.io.fill', { text: String(text) }, undefined, { mask: options?.mask === true })
+    await act(session, 'device.io.fill', textParams(session, String(text)), undefined, { mask: options?.mask === true })
     return null
 }
