@@ -517,7 +517,7 @@ Defines the test framework to be used by the WDIO testrunner.
 
 <Option type="Object" default={`{ timeout: 10000 }`}>
 
-Specific framework-related options. See the framework adapter documentation on which options are available. Read more on this in [Frameworks](frameworks). With Vitest, the key is [`vitestOpts`](./Frameworks.md#vitest-options).
+Specific framework-related options. See the framework adapter documentation on which options are available. Read more on this in [Frameworks](frameworks). With Vitest, the key is [`vitestOpts`](./VitestFramework.md#configuration).
 
 </Option>
 

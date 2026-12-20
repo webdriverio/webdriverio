@@ -38,6 +38,7 @@
     "@wdio/smoke-test-service": "workspace:*",
     "@wdio/smoke-test-cjs-service": "workspace:*",
     "@wdio/webdriver-mock-service": "workspace:*",
-    "@wdio/types": "workspace:*"
+    "@wdio/types": "workspace:*",
+    "@wdio/vitest-framework": "workspace:*"
   }
 }

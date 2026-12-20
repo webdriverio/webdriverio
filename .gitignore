@@ -111,6 +111,7 @@ website/docs/_*.md
 wallaby.conf.js
 tags
 tests/.retry_succeeded
+tests/.vitest-*
 tests/benchmark/results/
 .agents/verify-artifacts/
 tests/benchmark/.tmp/
