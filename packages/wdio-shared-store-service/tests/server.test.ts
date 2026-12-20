@@ -29,6 +29,7 @@ describe('shared store server', () => {
             }
             resolve()
         })
+        return result.app.server
     }
 
     function post(path: string, body: unknown) {
@@ -100,17 +101,52 @@ describe('shared store server', () => {
             expect(await leftover.text()).toBe("'foo' resource pool is empty. Set values to it first using 'setResourcePool' or 'addValueToPool'")
         })
 
-        it('should return a value within the specified timeout', async () => {
-            await listen()
+        it('should return an added value immediately without waiting for the specified timeout', async () => {
+            const server = await listen()
             await post('/pool', { key: 'foo', value: [] })
-            const promise = fetch(`${baseUrl}/pool/foo?timeout=200`, { method: 'get', headers })
-            await new Promise((resolve) => setTimeout(resolve, 10))
+            const received = new Promise<void>((resolve) => server.once!('request', () => resolve()))
+            const promise = fetch(`${baseUrl}/pool/foo?timeout=10000`, { signal: AbortSignal.timeout(2000) })
+            await received
             expect((await post('/pool/foo', { value: 'bar' })).status).toBe(200)
             const response = await promise
             expect(response.status).toBe(200)
             expect(await response.json()).toEqual({ value: 'bar' })
             const leftover = await fetch(`${baseUrl}/pool/foo?timeout=50`, { method: 'get', headers })
             expect(leftover.status).toBe(500)
+        })
+
+        it('serves waiting requests in order when a pool is replaced', async () => {
+            const server = await listen()
+            await post('/pool', { key: 'foo', value: [] })
+            const waiting = []
+            for (let i = 0; i < 2; i++) {
+                const received = new Promise<void>((resolve) => server.once!('request', () => resolve()))
+                waiting.push(fetch(`${baseUrl}/pool/foo?timeout=10000`, { signal: AbortSignal.timeout(2000) }))
+                await received
+            }
+            await post('/pool', { key: 'foo', value: [0, false, null] })
+            const values = await Promise.all(waiting.map(async (response) => (await response).json()))
+            expect(values).toEqual([{ value: 0 }, { value: false }])
+            const last = await fetch(`${baseUrl}/pool/foo`)
+            expect(await last.json()).toEqual({ value: null })
+        })
+
+        it('keeps the next resource after a waiting client disconnects', async () => {
+            const server = await listen()
+            await post('/pool', { key: 'foo', value: [] })
+            const controller = new AbortController()
+            const closed = new Promise<void>((resolve) => {
+                server.once!('request', (_req, res) => {
+                    res.once('close', resolve)
+                    controller.abort()
+                })
+            })
+            const pending = fetch(`${baseUrl}/pool/foo?timeout=10000`, { signal: controller.signal })
+            await expect(pending).rejects.toThrow()
+            await closed
+            await post('/pool/foo', { value: 'returned' })
+            const next = await fetch(`${baseUrl}/pool/foo`)
+            expect(await next.json()).toEqual({ value: 'returned' })
         })
 
         it('should return a value within the default timeout', async () => {
