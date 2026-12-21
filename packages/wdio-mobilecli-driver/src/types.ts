@@ -143,6 +143,11 @@ export interface Session {
      */
     lastDump?: ScreenDump
     /**
+     * the version of the mobilecli server, once a command asked for it, see
+     * `checkAttributeSupport`
+     */
+    mobilecliVersion?: string
+    /**
      * set by `deleteSession`
      */
     ended: boolean

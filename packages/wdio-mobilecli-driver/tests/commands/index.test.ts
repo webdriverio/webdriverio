@@ -33,8 +33,8 @@ describe('getProtocolCommands', () => {
     it('has the browser and the element commands of the driver', () => {
         for (const name of [
             'deleteSession', 'findElement', 'findElements', 'getPageSource', 'getTimeouts', 'getWindowHandle', 'hideKeyboard',
-            'isKeyboardShown', 'setTimeouts', 'elementClear', 'elementClick', 'elementSendKeys', 'getElementProperty',
-            'getElementText', 'isElementDisplayed', 'isElementEnabled'
+            'isKeyboardShown', 'setTimeouts', 'elementClear', 'elementClick', 'elementSendKeys', 'getElementAttribute',
+            'getElementProperty', 'getElementText', 'isElementDisplayed', 'isElementEnabled'
         ]) {
             expect(client[name]).toEqual(expect.any(Function))
         }

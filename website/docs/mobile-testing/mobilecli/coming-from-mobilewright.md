@@ -32,6 +32,7 @@ describe('Login', () => {
 | | `$(selector).setValue(text)`, `addValue(text)` on an iOS picker wheel | `device.io.picker.set` |
 | `locator.getText()`, `getValue()` | `$(selector).getText()`, `getValue()` | `device.dump.ui` |
 | `locator.isVisible()`, `isEnabled()` | `$(selector).isDisplayed()`, `isEnabled()` | `device.dump.ui` |
+| `locator.isChecked()`, `isSelected()`, `isFocused()` | `$(selector).getAttribute(name)` with `checked` (on iOS `value`, which is `'1'` or `'0'` for a switch), `selected` or `focused`, see [Read an attribute](/docs/mobile-testing/mobilecli/writing-tests#read-an-attribute) | `device.dump.ui` |
 | `screen.keyboard.hide()`, `isVisible()` | `browser.hideKeyboard()`, `isKeyboardShown()` | `device.io.keyboard.hide`, `device.io.keyboard.status` |
 | `screen.viewTree()` | `browser.getPageSource()` | `device.dump.ui` |
 

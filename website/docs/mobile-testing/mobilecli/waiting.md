@@ -29,7 +29,7 @@ If the time is up, the command fails with the reason:
 Element with the selector "login" (accessibility id): element found but not enabled after 5000ms
 ```
 
-`isDisplayed()` and `isEnabled()` do not wait: they return how the element is now, and `false` for an element that is not on the screen.
+`isDisplayed()` and `isEnabled()` do not wait: they return how the element is now, and `false` for an element that is not on the screen. `getAttribute()` does not wait until the element is visible or enabled either: it returns the attribute as it is now.
 
 ## Timeouts
 

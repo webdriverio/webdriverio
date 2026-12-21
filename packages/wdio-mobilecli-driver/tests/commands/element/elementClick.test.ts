@@ -2,6 +2,7 @@ import path from 'node:path'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
 import { elementClick } from '../../../src/commands/element/elementClick.js'
+import { NOT_IN_TREE_HINT } from '../../../src/screen.js'
 import { IOS_DEVICE, ServerError, mockServer } from '../../__fixtures__/server.js'
 import { IOS_TREE } from '../../__fixtures__/trees.js'
 import { NO_WAIT, createSession, findElementId, getMethods, getTaps, mockScreen } from '../../__fixtures__/session.js'
@@ -95,7 +96,7 @@ describe('elementClick', () => {
 
         await expect(elementClick(session, general)).rejects.toThrow(expect.objectContaining({
             name: 'MobilecliTimeoutError',
-            message: 'Element with the selector "com.apple.settings.general" (accessibility id): no matching element found after 0ms'
+            message: `Element with the selector "com.apple.settings.general" (accessibility id): no matching element found after 0ms. ${NOT_IN_TREE_HINT}`
         }))
         expect(getTaps(fetchMock)).toEqual([])
     })

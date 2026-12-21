@@ -217,6 +217,26 @@ await expect($('~button-LOGIN')).toBeDisplayed()
 await expect($('~button-LOGIN')).toBeEnabled()
 ```
 
+## Read an attribute
+
+`getAttribute(name)` returns what Appium returns, so a test that reads an attribute with Appium reads the same with the engine:
+
+```ts
+// Android: 'true' or 'false'
+const checked = await $('~switch').getAttribute('checked')
+// iOS: '1' or '0'
+const value = await $('~switch').getAttribute('value')
+```
+
+Booleans are the strings `'true'` and `'false'`. A value that the element does not have is the string `'null'` on Android and `null` on iOS, as with Appium. It does not wait for the element to be visible.
+
+| Platform | Supported attributes |
+|---|---|
+| Android | `checkable`, `checked`, `class`, `clickable`, `content-desc`, `displayed`, `enabled`, `focusable`, `focused`, `hint`, `long-clickable`, `package`, `password`, `resource-id`, `scrollable`, `selected`, `text`, `bounds`, and their aliases (`className`, `contentDescription`, `longClickable`, `resourceId`, `name`) |
+| iOS | `type`, `name`, `label`, `value`, `placeholderValue`, `enabled`, `selected`, `focused`, `visible`, `rect`, and their `wd` aliases (`wdValue`) |
+
+Other attributes fail. `hittable`, `accessible`, `traits`, `index`, `minValue` and `maxValue` on iOS are not in the UI tree of mobilecli: XCUITest reads them with an extra call for every element. On Android, `checkable`, `focusable`, `long-clickable`, `package`, `password`, `scrollable` and `displayed` need mobilecli 1.0.30 or later. `rect` on iOS can be 1 or 2 points smaller than with Appium.
+
 ## Page source
 
 `browser.getPageSource()` returns the UI tree as mobilecli gives it, as a JSON string. It is not the XML that Appium returns:

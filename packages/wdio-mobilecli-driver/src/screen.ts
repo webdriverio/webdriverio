@@ -145,7 +145,30 @@ export async function getNode (session: Session, elementId: string): Promise<Tre
     return (await look(session, elementId))?.node ?? null
 }
 
+/**
+ * An element as it is on the screen, without waiting: what the find saw of
+ * it right before, else a new look.
+ * @throws `stale element reference` if the element is not on the screen,
+ *         so that WebdriverIO finds it again, and `no such element` if the
+ *         id is not of this session
+ */
+export async function readNode (session: Session, elementId: string): Promise<TreeNode> {
+    const seen = session.elements.getObservation(elementId, session.settings.screenFreshTime) || await look(session, elementId)
+    if (!seen) {
+        const { using, value } = session.elements.getQuery(elementId)
+        throw new ElementError('stale element reference', `The element with the selector "${value}" (${using}) is not on the screen anymore`)
+    }
+    return seen.node
+}
+
 type Check = 'visible' | 'actionable'
+
+/**
+ * Why an element that Appium finds may not be in the UI tree of mobilecli,
+ * for the error of an element that is not found
+ */
+export const NOT_IN_TREE_HINT = 'Mobilecli leaves the on-screen keyboard and the status bar out of its UI tree, ' +
+    'and elements without a label, an id or a text that can not be tapped.'
 
 /**
  * why an element does not pass a check, `undefined` if it does
@@ -198,7 +221,8 @@ async function waitFor (session: Session, elementId: string, check: Check): Prom
         } else {
             if (Date.now() >= deadline) {
                 const { using, value } = session.elements.getQuery(elementId)
-                const error = new Error(`Element with the selector "${value}" (${using}): ${reason} after ${timeout}ms`)
+                const hint = seen ? '' : `. ${NOT_IN_TREE_HINT}`
+                const error = new Error(`Element with the selector "${value}" (${using}): ${reason} after ${timeout}ms${hint}`)
                 /**
                  * Not a WebDriver error name on purpose: for `stale element
                  * reference` and `element not interactable` WebdriverIO
