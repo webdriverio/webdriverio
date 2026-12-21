@@ -173,5 +173,19 @@
         "query": "select element by text",
         "pages": ["/docs/selectors"],
         "mustInclude": ["button="]
+    },
+    {
+        "id": "mobilecli-setup",
+        "task": "Run WebdriverIO tests on an Android emulator through the Mobilecli engine instead of Appium",
+        "query": "Mobilecli engine android",
+        "pages": ["/docs/mobile-testing/mobilecli"],
+        "mustInclude": ["automationProtocol", "@wdio/mobilecli-driver"]
+    },
+    {
+        "id": "mobilecli-find",
+        "task": "Find out which selectors the Mobilecli engine supports to find elements",
+        "query": "mobilecli selectors accessibility id",
+        "pages": ["/docs/mobile-testing/mobilecli/writing-tests", "/docs/mobile-testing/mobilecli/commands"],
+        "mustInclude": ["~", "id="]
     }
 ]
