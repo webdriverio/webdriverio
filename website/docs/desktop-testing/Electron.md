@@ -30,13 +30,13 @@ To initiate a new WebdriverIO project, run:
 npm create wdio@latest ./
 ```
 
-An installation wizard will guide you through the process. When asked what type of testing you'd like to do, select _"Desktop Testing - of Electron, Tauri, or macOS Applications"_, then choose _Electron_ at the framework prompt. Afterwards provide the path to your compiled Electron application, e.g. `./dist`, then just keep the defaults or modify based on your preference.
+An installation wizard will guide you through the process. When asked what type of testing you'd like to do, select _"Desktop Testing - of Electron, Tauri, Dioxus, or macOS Applications"_, then choose _Electron_ at the framework prompt. Afterwards provide the path to your compiled Electron application, e.g. `./dist`, then just keep the defaults or modify based on your preference.
 
 The configuration wizard will install all required packages and create a `wdio.conf.js` or `wdio.conf.ts` with the necessary configuration to test your application. If you agree to autogenerate some test files you can run your first test via `npm run wdio`.
 
 ## Manual Setup
 
-If you are already using WebdriverIO in your project you can skip the installation wizard and just add the following dependencies:
+The service supports WebdriverIO v9 (9.33.0 or later) and v10 (10.2.0 or later). If you are already using WebdriverIO in your project you can skip the installation wizard and just add the following dependencies:
 
 ```sh
 npm install --save-dev @wdio/electron-service
@@ -50,7 +50,8 @@ export const config: WebdriverIO.Config = {
     // ...
     services: [['electron', {
         appEntryPoint: './path/to/bundled/electron/main.bundle.js',
-        appArgs: [/** ... */],
+        // replaces the default ['--no-sandbox'], so keep it in the list if your app needs it
+        appArgs: ['--no-sandbox', /** ... */],
     }]]
 }
 ```
@@ -58,3 +59,5 @@ export const config: WebdriverIO.Config = {
 That's it 🎉
 
 Learn more about how [to configure the Electron Service](/docs/desktop-testing/electron/configuration), [how to mock Electron APIs](/docs/desktop-testing/electron/api-reference) and [how to access Electron APIs](/docs/desktop-testing/electron/api).
+
+Upgrading from version 10 of the service? See the [v10 to v11 migration guide](https://github.com/webdriverio/desktop-mobile/blob/wdio-electron-service@v11.0.0/packages/electron-service/docs/migration/v10-to-v11.md).

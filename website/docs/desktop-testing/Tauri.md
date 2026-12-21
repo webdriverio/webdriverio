@@ -8,9 +8,9 @@ description: "Test Tauri desktop apps on Windows, macOS and Linux with the Webdr
 
 The advantages of using WebdriverIO for testing Tauri applications are:
 
-- 🚗 auto-provisioning of the WebDriver layer — choose `tauri-driver`, the CrabNebula driver, or the in-app embedded plugin
+- 🚗 auto-provisioning of the WebDriver layer — the in-app embedded plugin by default, or `tauri-driver` or the CrabNebula driver
 - 📦 cross-platform binary detection (Edge WebView2 driver bundled on Windows)
-- 🧩 optional `@wdio/tauri-plugin` for richer in-webview integration (`browser.tauri.execute`, mocking)
+- 🧩 the `tauri-plugin-wdio` plugin for `browser.tauri.execute()`, mocking of Tauri commands and log capture
 - 🔗 deeplink + protocol handler testing
 - 🪵 forwarding of Rust + frontend logs into the WebdriverIO test reporter
 
@@ -22,48 +22,78 @@ To initiate a new WebdriverIO project, run:
 npm create wdio@latest ./
 ```
 
-When the wizard asks what type of testing you'd like to do, select _"Desktop Testing - of Electron, Tauri, or macOS Applications"_, then choose _Tauri_ at the framework prompt. The wizard will then ask which WebDriver provider you want to use (official `tauri-driver`, CrabNebula, or the embedded plugin) and whether you'd like the optional `@wdio/tauri-plugin` for richer integration.
+When the wizard asks what type of testing you'd like to do, select _"Desktop Testing - of Electron, Tauri, Dioxus, or macOS Applications"_, then choose _Tauri_ at the framework prompt. The wizard then asks which WebDriver provider you want to use and the path to your debug binary. Choose the embedded driver, the service's default. If you leave the path blank, replace the placeholder app name in the generated config.
 
-The wizard installs the npm packages automatically and prints any required Cargo additions to stdout for you to paste into your `src-tauri/Cargo.toml`.
+The wizard installs the npm packages, including `@wdio/tauri-plugin`, and prints the changes to make in your app: the Rust plugins, their permissions, `withGlobalTauri`, the frontend import and the debug build. [Manual Setup](#manual-setup) shows each one for the embedded driver.
 
 ## Manual Setup
 
-If you already have a WebdriverIO project, install the service:
+The service supports WebdriverIO v9 (9.33.0 or later) and v10 (10.2.0 or later). If you already have a WebdriverIO project, install the service, and the plugin's frontend package in your app:
 
 ```sh
 npm install --save-dev @wdio/tauri-service
-# optional: richer in-webview integration
-npm install --save-dev @wdio/tauri-plugin
+npm install @wdio/tauri-plugin
 ```
 
-For the embedded WebDriver plugin (recommended — runs the W3C server inside your app, no external `tauri-driver` needed), add the Cargo crate to `src-tauri/Cargo.toml`:
+Import the plugin at the top of your frontend's entry point, such as `src/main.ts`:
+
+```ts
+import '@wdio/tauri-plugin'
+```
+
+Your app needs two Rust plugins: `tauri-plugin-wdio` for `execute`, mocking and log capture, and `tauri-plugin-wdio-webdriver`, the WebDriver server that the default `embedded` provider connects to. Add both to `src-tauri/Cargo.toml`:
 
 ```toml
 [dependencies]
-tauri-plugin-wdio-webdriver = "1"
+tauri-plugin-wdio = "2"
+tauri-plugin-wdio-webdriver = "2"
 ```
 
-…and register it in `src-tauri/src/lib.rs`:
+Register them in `src-tauri/src/lib.rs`. The WebDriver server is only registered in debug builds:
 
 ```rust
-tauri::Builder::default()
-    .plugin(tauri_plugin_wdio_webdriver::init())
-    // ...
+let builder = tauri::Builder::default().plugin(tauri_plugin_wdio::init());
+
+#[cfg(debug_assertions)]
+let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
 ```
 
-Then add the service to your config:
+Allow them in `src-tauri/capabilities/default.json`:
+
+```json
+{
+    "permissions": [
+        "core:default",
+        "wdio:default",
+        "wdio-webdriver:default"
+    ]
+}
+```
+
+Set `app.withGlobalTauri` to `true` in `src-tauri/tauri.conf.json`, then build a debug binary:
+
+```sh
+npm run tauri build -- --debug
+```
+
+Then add the service and capabilities to your config:
 
 ```ts
 // wdio.conf.ts
 export const config: WebdriverIO.Config = {
     // ...
-    services: [['tauri', {
-        appBinaryPath: './src-tauri/target/release/my-tauri-app',
-        driverProvider: 'embedded'
-    }]]
+    services: ['tauri'],
+    capabilities: [{
+        browserName: 'tauri',
+        'tauri:options': {
+            application: './src-tauri/target/debug/my-tauri-app' // my-tauri-app.exe on Windows
+        }
+    }]
 }
 ```
 
 That's it 🎉
 
-Learn more about [configuring the Tauri Service](/docs/desktop-testing/tauri/configuration), [the Tauri plugin setup](/docs/desktop-testing/tauri/plugin-setup), [platform-specific notes](/docs/desktop-testing/tauri/platform-support), and [common usage patterns](/docs/desktop-testing/tauri/usage-examples).
+Learn more about [platform requirements](/docs/desktop-testing/tauri/quick-start), [configuring the Tauri Service](/docs/desktop-testing/tauri/configuration), [the Tauri plugin setup](/docs/desktop-testing/tauri/plugin-setup), and [common usage patterns](/docs/desktop-testing/tauri/usage-examples).
+
+Upgrading from version 1 of the service? See the [v1 to v2 migration guide](https://github.com/webdriverio/desktop-mobile/blob/wdio-tauri-service@v2.0.0/packages/tauri-service/docs/migration/v1-to-v2.md).

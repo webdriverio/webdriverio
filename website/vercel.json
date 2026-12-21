@@ -36,12 +36,6 @@
             "destination": "/:path*",
             "permanent": false
         },
-        {
-            "source": "/:section(docs|community)/:path((?!.*\\.md$).+)",
-            "has": [{ "type": "header", "key": "accept", "value": ".*text/markdown.*" }],
-            "destination": "/:section/:path.md",
-            "permanent": false
-        },
         { "source": "/docs/browserobject", "destination": "/docs/api/browser", "permanent": true },
         { "source": "/docs/options", "destination": "/docs/configuration", "permanent": true },
         { "source": "/docs/what-is-webdriverio", "destination": "/docs/why-webdriverio", "permanent": true },
@@ -58,7 +52,20 @@
         { "source": "/docs/headless-and-xvfb", "destination": "/docs/headless-and-display-servers", "permanent": true },
         { "source": "/docs/wdio-cucumberjs-json-reporter", "destination": "/docs/cucumberjs-json-reporter", "permanent": true },
         { "source": "/docs/wdio-video-reporter", "destination": "/docs/video-reporter", "permanent": true },
-        { "source": "/docs/wdio-html-nice-reporter", "destination": "/docs/html-reporter", "permanent": true }
+        { "source": "/docs/wdio-html-nice-reporter", "destination": "/docs/html-reporter", "permanent": true },
+        { "source": "/docs/desktop-testing/electron/debugging:ext(\\.md)?", "destination": "/docs/desktop-testing/electron/troubleshooting:ext", "permanent": true },
+        { "source": "/docs/desktop-testing/electron/common-issues:ext(\\.md)?", "destination": "/docs/desktop-testing/electron/troubleshooting:ext", "permanent": true },
+        { "source": "/docs/desktop-testing/tauri/platform-support:ext(\\.md)?", "destination": "/docs/desktop-testing/tauri/quick-start:ext", "permanent": true },
+        { "source": "/docs/desktop-testing/dioxus/platform-support:ext(\\.md)?", "destination": "/docs/desktop-testing/dioxus/quick-start:ext", "permanent": true },
+        { "source": "/docs/desktop-testing/dioxus/plugin-setup:ext(\\.md)?", "destination": "/docs/desktop-testing/dioxus/app-setup:ext", "permanent": true },
+        { "source": "/docs/desktop-testing/dioxus/edge-webdriver-windows:ext(\\.md)?", "destination": "/docs/desktop-testing/dioxus/configuration:ext", "permanent": true },
+        { "source": "/docs/desktop-testing/dioxus/coexistence:ext(\\.md)?", "destination": "/docs/desktop-testing/dioxus:ext", "permanent": true },
+        {
+            "source": "/:section(docs|community)/:path((?!.*\\.md$).+)",
+            "has": [{ "type": "header", "key": "accept", "value": ".*text/markdown.*" }],
+            "destination": "/:section/:path.md",
+            "permanent": false
+        }
     ],
     "headers": [
         {
