@@ -1,22 +1,22 @@
 ---
 id: selenium
 title: Selenium DevTools
-description: "Add the DevTools debugging UI to Selenium WebDriver tests in Node.js or Python with any test runner, and enable trace mode."
+description: "Add the DevTools debugging UI to Selenium WebDriver tests in JavaScript or Python with any test runner, and enable trace mode."
 ---
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-Selenium WebDriver adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools), for debugging Selenium tests in **Node.js** or **Python** with any test runner: a live dashboard and replayable trace files with each step's screenshot, page, network requests and console.
+Selenium WebDriver adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools), for debugging Selenium tests in **JavaScript** or **Python** with any test runner: a live dashboard and replayable trace files with each step's screenshot, page, network requests and console.
 
-Node.js works with **Mocha**, **Jest**, **Cucumber**, or a plain script - the plugin auto-detects the runner and wires test boundaries accordingly. Python works with **pytest** or a plain script, and under pytest needs no changes to your test files at all.
+JavaScript works with **Mocha**, **Jest**, **Cucumber**, or a plain script - the plugin auto-detects the runner and wires test boundaries accordingly. Python works with **pytest** or a plain script, and under pytest needs no changes to your test files at all.
 
 Pick your language in the tabs below; the choice follows you down the page.
 
 ## Installation
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 ```bash
 npm install @wdio/selenium-devtools
@@ -49,7 +49,7 @@ A `chromedriver` on `PATH` that does not match your Chrome breaks every Selenium
 ## Setup
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 The minimum is one import, `import '@wdio/selenium-devtools'`, in your test file. Under Mocha, Jest and Cucumber nothing else is needed; `DevTools.configure(...)` is optional and only changes defaults.
 
@@ -347,7 +347,7 @@ A failed row carries a second button beside Rerun. It snapshots the attempt, rer
 ## Configuration Options
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
@@ -367,7 +367,8 @@ A failed row carries a second button beside Rerun. It snapshots the attempt, rer
 | `screenshot` | `'off' \| 'on' \| 'only-on-failure'` | `'off'` | Trace mode + `traceGranularity: 'test'`. Per-test screenshot, attached inline to Allure (`image/png`) via `allure-js-commons` when an Allure runner adapter is active. |
 | `video` | `'off' \| TraceRetentionPolicy` | `'off'` | Trace mode + `traceGranularity: 'test'`. Per-test screencast video, retained per the given policy, attached inline to Allure (`video/webm`) via `allure-js-commons` when an Allure runner adapter is active. |
 | `emitArtifactsManifest` | `boolean` | auto | Write the `devtools-artifacts-<sessionId>.json` manifest — the generic index reporters/CI consume to discover produced artifacts — next to the trace. Off by default; **auto-enables** when an `allure-js-commons` runtime is active. Trace mode only. |
-| `captureAssertions` | `boolean` | `true` | Capture `node:assert` assertions (both passing and failing) as trace action rows. Set `false` to opt out. |
+| `captureAssertions` | `boolean` | `true` | Capture `node:assert`, jest `expect` and chai assertions (passing and failing) as trace action rows. See [Assertions](#assertions). Set `false` to opt out. |
+| `recordOrder` | `boolean` | `false` | Record the order in which each page saw its `fetch`/XHR answers, timers, animation frames and input events, and where each command fell in it (one extra page call per command), kept with a preserved test and in trace files. Replay network then replays in that order. See [Recording the order of page events](/docs/devtools/wdio/preserve-and-rerun#recording-the-order-of-page-events). |
 | `maskInputs` | `boolean` | `true` | Replace the value of password fields with `••••` in the replayed page, and redact what was typed into them and the values of `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` headers from command rows, network, console and the trace, live and trace mode alike. `false` turns both off ([see Password masking](/docs/devtools/dashboard#password-masking) and [Secret redaction](/docs/devtools/dashboard#secret-redaction)) |
 | `maskSelectors` | `string[]` | `[]` | Also mask the text and value of every element these CSS selectors match, and everything inside it, in the replayed page. |
 | `secrets` | `Array<string \| { env: string }>` | `[]` | Values replaced by `••••` in everything the dashboard and the trace receive, on top of the typed passwords `maskInputs` redacts: command rows, console, network, DOM, sources. `{ env: 'NAME' }` reads the value from that variable at start; a value under 4 characters is ignored with a warning ([see Secret redaction](/docs/devtools/dashboard#secret-redaction)) |
@@ -385,6 +386,16 @@ DevTools.configure({
 
 > **For CI**, set both `headless: true` (hide the test browser) and `openUi: false` (don't try to open the dashboard window - CI environments have no display). The backend keeps running on the configured port so you can still open the UI later if needed.
 
+### Assertions
+
+Passing and failing assertions appear as rows in the Actions list and the trace, and failures reach the Errors tab:
+
+- **`node:assert`:** `assert.equal(actual, expected)` is an `assert.equal` row carrying **expected** and **actual**.
+- **jest's global `expect`:** each matcher call is a row named after the call, such as `expect.toBe`, `expect.not.toBe` or `expect.resolves.toEqual`. A failing row carries jest's message and the values the matcher compared. An `expect` a spec imports (`import { expect } from '@jest/globals'`) is its own and is not captured.
+- **chai:** `expect(x).to.equal(y)` and `x.should.equal(y)` are `expect.equal` rows (`expect.not.equal` when negated), and `assert.equal(a, b)` is an `assert.equal` row. The copy of chai your specs resolve is captured; a chai plugin registered after the adapter loads is not.
+
+An assertion on a value read from the page names the element it was read from, so selecting the row boxes that element: `expect(await heading.getText()).toBe('Secure Area')` carries the locator `heading` was found by. jest's and chai's own errors and output are unchanged.
+
 </TabItem>
 <TabItem value="python" label="Python">
 
@@ -399,6 +410,7 @@ There is no options object - nothing devtools-specific has to appear in your tes
 | `--devtools-trace-policy <policy>` | `devtools_trace_policy = "retain-on-failure"` | Which archives are worth keeping. Implies `--devtools-trace` in the same way. See [How many archives, and which ones to keep](#how-many-archives-and-which-ones-to-keep). |
 | `--devtools-no-mask-inputs` | `devtools_mask_inputs = false` | Record password fields as typed in the replayed page, and stop redacting typed passwords and credential headers from what the adapter sends. See [Password masking](/docs/devtools/dashboard#password-masking). |
 | `--devtools-mask-selector <css>` (repeatable) | `devtools_mask_selectors` (one per line) | Also mask the text and value of every element the selector matches in the replayed page. |
+| `--devtools-record-order` | `devtools_record_order = true` | Record the order of each page's answers, timers, frames and input events and place each command in it, so Replay network replays in that order. Also `record_order=True` in `enable()` and `DEVTOOLS_RECORD_ORDER=1`. See [Recording the order of page events](/docs/devtools/wdio/preserve-and-rerun#recording-the-order-of-page-events). |
 | `--devtools-secret <value>` (repeatable) | | Redact this value from everything the adapter sends, from the start of the run. It is dropped from the Run-all and rerun commands the dashboard holds, so a dashboard rerun does not redact it; prefer `--devtools-secret-env`. See [Secret redaction](/docs/devtools/dashboard#secret-redaction). |
 | `--devtools-secret-env <NAME>` (repeatable) | `devtools_secret_envs` (variable names, one per line) | Redact the value of this environment variable, read at start; a rerun inherits it. `DEVTOOLS_SECRET_ENVS=NAME1,NAME2` does the same. |
 
@@ -425,7 +437,7 @@ Highest wins: CLI, then ini, then the environment below. `pytest -o devtools=fal
 
 Set for you rather than by you (listed so an unexpected value is recognisable): `DEVTOOLS_RUNNER_CWD`, `DEVTOOLS_APP_REUSE` / `DEVTOOLS_APP_HOST` / `DEVTOOLS_APP_PORT`, and `DEVTOOLS_RERUN_LAUNCH_COMMAND`.
 
-The backend is a Node application, so **Node.js 22.23.4+, 24.22.1+ or 26.12.1+ must be available in every mode** (the first releases with the CA store fix for the eMudhra intermediate CA compromise; the odd lines 23 and 25 are refused) - even in trace mode, where no dashboard window ever opens. It is not only the UI: the page collector is served by the backend, the whole event stream travels over its WebSocket, and in trace mode it is also what builds the archive. `enable()` checks for Node up front and names what is missing rather than failing later as a spawn timeout. The adapter finds or launches the backend for you, in this order: a backend that spawned this run as a rerun, then `DEVTOOLS_PORT` (attach), then `DEVTOOLS_BACKEND_CMD`, then the backend installed by `selenium-devtools install-backend`, then `npx @wdio/devtools-backend@<pinned version>`. The pin is fixed per adapter release so the backend always speaks the adapter's wire contract. The backend also serves the page scripts the adapter runs after each command (the collector's readiness probe, its injection and drain, and the navigation timing read), so the scripts are the same ones the Node.js adapters run. A backend you start yourself or attach to with `DEVTOOLS_PORT` or `DEVTOOLS_BACKEND_CMD` must be at least as new as the adapter's pinned version: against an older one the run logs a warning and continues with DOM replay and navigation timings off. See [running the backend on its own](/docs/devtools/dashboard#running-the-backend-on-its-own) if you would rather manage it yourself, or point `DEVTOOLS_PORT` at one you are already running, in which case no local Node is needed.
+The backend is a Node application, so **Node.js 22.23.4+, 24.22.1+ or 26.12.1+ must be available in every mode** (the first releases with the CA store fix for the eMudhra intermediate CA compromise; the odd lines 23 and 25 are refused) - even in trace mode, where no dashboard window ever opens. It is not only the UI: the page collector is served by the backend, the whole event stream travels over its WebSocket, and in trace mode it is also what builds the archive. `enable()` checks for Node up front and names what is missing rather than failing later as a spawn timeout. The adapter finds or launches the backend for you, in this order: a backend that spawned this run as a rerun, then `DEVTOOLS_PORT` (attach), then `DEVTOOLS_BACKEND_CMD`, then the backend installed by `selenium-devtools install-backend`, then `npx @wdio/devtools-backend@<pinned version>`. The pin is fixed per adapter release so the backend always speaks the adapter's wire contract. The backend also serves the page scripts the adapter runs after each command (the collector's readiness probe, its injection and drain, and the navigation timing read), so the scripts are the same ones the JavaScript adapters run. A backend you start yourself or attach to with `DEVTOOLS_PORT` or `DEVTOOLS_BACKEND_CMD` must be at least as new as the adapter's pinned version: against an older one the run logs a warning and continues with DOM replay and navigation timings off. See [running the backend on its own](/docs/devtools/dashboard#running-the-backend-on-its-own) if you would rather manage it yourself, or point `DEVTOOLS_PORT` at one you are already running, in which case no local Node is needed.
 
 ### Assertions
 
@@ -447,7 +459,7 @@ Headless capture path, in **both languages** - no DevTools UI window opens, and 
 `DEVTOOLS_CAPTURE_TIMING=1` on a trace-mode run, in either language, times every per-action capture. When the trace is written, the run prints a per-probe table to stderr and appends the raw records to `capture-timing-<pid>.ndjson` beside the trace. It only measures; see [Measuring capture cost](/docs/devtools/wdio/trace-mode#measuring-capture-cost).
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 At session end the adapter writes `trace-<sessionId>.zip` (or a directory) itself, into `test-results/` next to the resolved test / config directory.
 
@@ -491,11 +503,11 @@ devtools.enable(trace=True)           # write a trace.zip instead of opening a d
 
 The archive lands in `test-results/` beside the test file the first captured command came from - the same directory screencast videos already write to - named `trace-<sessionId>.zip`, or named after each test when you ask for [one archive per test](#how-many-archives-and-which-ones-to-keep). When no command carried a source location of yours, it falls back to `test-results/` under the current directory.
 
-**No dashboard window opens.** The artifact is the output, and a live run blocks on the window until you close it - a window would turn writing a file into an interactive session. The backend still starts, because it is what *builds* the archive: the trace transforms are TypeScript, so a Python run asks the backend for them rather than shipping a second copy of them. That is the one way this differs from the Node.js adapter's backend-free trace mode, and the reason [Node.js 22.23.4+, 24.22.1+ or 26.12.1+ is required in every mode](#configuration-options).
+**No dashboard window opens.** The artifact is the output, and a live run blocks on the window until you close it - a window would turn writing a file into an interactive session. The backend still starts, because it is what *builds* the archive: the trace transforms are TypeScript, so a Python run asks the backend for them rather than shipping a second copy of them. That is the one way this differs from the JavaScript adapter's backend-free trace mode, and the reason [Node.js 22.23.4+, 24.22.1+ or 26.12.1+ is required in every mode](#configuration-options).
 
-Trace mode captures the page (a screenshot, plus the A11y tree on a page) only after a command that can change it, as the Node.js adapter does. A read, wait or lookup (`find_element`, `.text`, `is_displayed()`, `is_enabled()`, `current_url`, `title`, `get_attribute`, ...) takes no screenshot, and its row shows the capture of the last command that took one. A command the adapter does not know to be a read is captured, so a script or an `actions` chain that moves the page is. Each test's first command with a row in the trace is captured even when it reads, so a test that opens with reads has a frame, and when reads follow a test's last capture, the test's end takes one more, stamped at that capture and replacing it. On a native app the capture is the screenshot and the page source.
+Trace mode captures the page (a screenshot, plus the A11y tree on a page) only after a command that can change it, as the JavaScript adapter does. A read, wait or lookup (`find_element`, `.text`, `is_displayed()`, `is_enabled()`, `current_url`, `title`, `get_attribute`, ...) takes no screenshot, and its row shows the capture of the last command that took one. A command the adapter does not know to be a read is captured, so a script or an `actions` chain that moves the page is. Each test's first command with a row in the trace is captured even when it reads, so a test that opens with reads has a frame, and when reads follow a test's last capture, the test's end takes one more, stamped at that capture and replacing it. On a native app the capture is the screenshot and the page source.
 
-Without a pushed screencast (a native app, Safari, Firefox) the filmstrip is built from these screenshots, so a command that takes no capture can still take one for the filmstrip alone, with no row screenshot and no A11y tree: every command a `WebDriverWait` issues that returns (a poll that raises, such as `NoSuchElementException`, takes none), and any other read once 200 ms (the Node.js adapter's poll interval) have passed since the last frame. The end-of-test capture is a frame too, so the filmstrip ends where the test did.
+Without a pushed screencast (a native app, Safari, Firefox) the filmstrip is built from these screenshots, so a command that takes no capture can still take one for the filmstrip alone, with no row screenshot and no A11y tree: every command a `WebDriverWait` issues that returns (a poll that raises, such as `NoSuchElementException`, takes none), and any other read once 200 ms (the JavaScript adapter's poll interval) have passed since the last frame. The end-of-test capture is a frame too, so the filmstrip ends where the test did.
 
 Beyond the command rows, screenshots and selectors, console and network described above, the archive carries:
 
@@ -593,7 +605,7 @@ npx show-trace test-results/          # a folder of per-test zips, listed by tes
 pnpm show-trace path/to/trace.zip     # from the devtools monorepo
 ```
 
-The `show-trace` bin ships with `@wdio/selenium-devtools`, so it's available in any project that installs it — no extra dependency. A Python project installs no Node.js adapter, but the same player ships with the backend the adapter already fetches for you: `npx -p @wdio/devtools-backend show-trace path/to/trace.zip`.
+The `show-trace` bin ships with `@wdio/selenium-devtools`, so it's available in any project that installs it — no extra dependency. A Python project installs no JavaScript adapter, but the same player ships with the backend the adapter already fetches for you: `npx -p @wdio/devtools-backend show-trace path/to/trace.zip`.
 
 Because the Selenium adapter captures the page's **DOM mutation stream** and a per-command element / accessibility snapshot alongside each screenshot, a Selenium trace drives the player's full feature set — DOM time-travel, the A11y tab and pick-locator overlay, the Transcript tab with Copy-for-LLM, Cucumber Feature → Scenario → Step nesting, and the scrubbable timeline. A Python trace carries the same mutation stream and per-action snapshot (the element / a11y read is trace mode only there, and on by default); the Gherkin nesting is the one entry that has no pytest equivalent.
 
@@ -604,7 +616,7 @@ To open a trace without installing anything, or to share a link to one, use the 
 ## Public API
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 ```js
 import { DevTools } from '@wdio/selenium-devtools'
@@ -650,7 +662,7 @@ Under pytest the plugin drives all of this from `--devtools` / `--devtools-trace
 ## Examples
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 Working examples live in the repo's top-level `examples/` directory. Build the workspace once (`pnpm install && pnpm build`), then run from the repo root. `pnpm demo:selenium` runs the default (Cucumber) example; the per-runner variants are:
 
@@ -679,20 +691,20 @@ The Python examples live in [`examples/selenium-py/`](https://github.com/webdriv
 
 ## Features
 
-The Selenium adapter provides the same DevTools UI experience as WebdriverIO, in both languages. Every feature below is captured automatically with no per-feature config — the base `DevTools.configure({})` in Node.js, or `pytest --devtools` in Python. Console and network stream via Selenium's BiDi handlers, with an injected-collector fallback in Node.js. Links go to each feature's full reference.
+The Selenium adapter provides the same DevTools UI experience as WebdriverIO, in both languages. Every feature below is captured automatically with no per-feature config — the base `DevTools.configure({})` in JavaScript, or `pytest --devtools` in Python. Console and network stream via Selenium's BiDi handlers, with an injected-collector fallback in JavaScript. Links go to each feature's full reference.
 
 - **[Interactive Test Rerunning & Visualization](/docs/devtools/wdio/interactive-test-rerunning)** - Live browser previews, per-command screenshots, and one-click test/suite rerunning
 - **[Preserve & Rerun (Compare)](/docs/devtools/wdio/preserve-and-rerun)** - Snapshot a failing test, rerun it, and diff the two runs side-by-side
-- **[Multi-Framework Support](/docs/devtools/wdio/multi-framework-support)** - Auto-detects Mocha, Jest, Cucumber, or a plain script in Node.js; pytest or a plain script in Python
+- **[Multi-Framework Support](/docs/devtools/wdio/multi-framework-support)** - Auto-detects Mocha, Jest, Cucumber, or a plain script in JavaScript; pytest or a plain script in Python
 - **[Console Logs](/docs/devtools/wdio/console-logs)** - Capture and inspect browser console output
 - **[Network Logs](/docs/devtools/wdio/network-logs)** - Monitor API calls and network activity
 - **[Metadata](/docs/devtools/wdio/metadata)** - Session capabilities, environment, and timing per browser session
 - **[TestLens](/docs/devtools/wdio/testlens)** - Jump from any command to the source line that triggered it
 - **[Session Screencast](/docs/devtools/wdio/screencast)** - Automatic video recording of browser sessions
 - **Navigation timings** - After every navigation command, load / DOM-ready / response timings, resource counts, cookies and document info are attached to that command row. The row's summary shows the load time in milliseconds to two decimals, such as `246.40 ms`; the full-precision timings stay in the row's performance data
-- **[Trace Mode](/docs/devtools/wdio/trace-mode)** - Headless capture producing a portable `trace.zip` (no UI window), in both languages, with per-test slicing and retention in both (`traceGranularity` / `tracePolicy` in Node.js; `--devtools-trace-granularity` / `--devtools-trace-policy` in Python). Per-test `screenshot` / `video` and inline Allure attachment remain Node.js only; see [Trace mode](#trace-mode)
+- **[Trace Mode](/docs/devtools/wdio/trace-mode)** - Headless capture producing a portable `trace.zip` (no UI window), in both languages, with per-test slicing and retention in both (`traceGranularity` / `tracePolicy` in JavaScript; `--devtools-trace-granularity` / `--devtools-trace-policy` in Python). Per-test `screenshot` / `video` and inline Allure attachment remain JavaScript only; see [Trace mode](#trace-mode)
 
-In Node.js, screencast is the one feature with its own options (see [Configuration Options](#configuration-options)):
+In JavaScript, screencast is the one feature with its own options (see [Configuration Options](#configuration-options)):
 
 ```js
 DevTools.configure({ screencast: { enabled: true, quality: 70, maxWidth: 1280, maxHeight: 720 } })
@@ -705,7 +717,7 @@ In Python screencast needs no configuration: Chrome streams frames over CDP, oth
 ## How It Works
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 The plugin patches `selenium-webdriver`'s `Builder`, `WebDriver`, and `WebElement` prototypes at import time:
 
@@ -731,7 +743,7 @@ There are no prototypes to patch, so the Python adapter wraps the one method eve
 
 Console, JavaScript exceptions and network stream over selenium's BiDi layer (4.44+), which the adapter enables for you by injecting the `webSocketUrl` capability into the `newSession` request. Where the driver exposes no BiDi at all (Safari, and every session Appium serves) the injected page collector fills the Network tab instead, from two sources of the page's own. A `fetch` / `XMLHttpRequest` call goes through its patch and carries method, headers, status and body. Every other load comes from the document's Resource Timing buffer with its timing and size, but no headers or body, and on Safari no status.
 
-The **DOM mutation stream** comes from the same browser-side collector as Node.js, registered at document start through BiDi so a page instruments itself before any of its own script runs. With BiDi disabled (`DEVTOOLS_BIDI=0`) the collector is injected per document with a `<script>` instead. On Chrome the screencast is pushed by the browser over a CDP websocket of its own — separate from the session's command channel, which is what makes a real frame stream safe when a Selenium session is not thread-safe.
+The **DOM mutation stream** comes from the same browser-side collector as JavaScript, registered at document start through BiDi so a page instruments itself before any of its own script runs. With BiDi disabled (`DEVTOOLS_BIDI=0`) the collector is injected per document with a `<script>` instead. On Chrome the screencast is pushed by the browser over a CDP websocket of its own — separate from the session's command channel, which is what makes a real frame stream safe when a Selenium session is not thread-safe.
 
 </TabItem>
 </Tabs>
@@ -740,12 +752,12 @@ The **DOM mutation stream** comes from the same browser-side collector as Node.j
 
 Appium sessions are captured in live and trace mode, in both languages. A mobile-browser session is captured like a desktop one; a native app gets commands, screenshots and element data from the platform's XML tree, with no DOM: in trace mode each action's element list and accessibility tree are built from the app's page source, read beside its screenshot, which on iOS is most of the capture's cost. The Python adapter sends the page source to the dashboard backend, which builds them when it writes the trace. This adapter decides from the startup capabilities, so a hybrid app's webview half is captured as if it were still native (only the WebdriverIO service follows context switches).
 
-Try it with `pnpm demo:selenium:mobile` (Node.js) or `pnpm demo:python:mobile` (Python), run from the root of a built checkout of the devtools repo (setup steps in [Running an example](/docs/devtools/mobile#running-an-example)). `DEVTOOLS_MOBILE_PLATFORM=ios` runs the iOS spec, and `DEVTOOLS_MOBILE=web` drives the device's own browser. Prerequisites are in [`examples/MOBILE.md`](https://github.com/webdriverio/devtools/blob/main/examples/MOBILE.md); see the [Mobile Testing page](/docs/devtools/mobile) for the full mobile reference. A native app's network is captured when the session sets `appium:intercept: true` and Appium runs the appium-interceptor plugin; see [Native app network](/docs/devtools/mobile#native-app-network).
+Try it with `pnpm demo:selenium:mobile` (JavaScript) or `pnpm demo:python:mobile` (Python), run from the root of a built checkout of the devtools repo (setup steps in [Running an example](/docs/devtools/mobile#running-an-example)). `DEVTOOLS_MOBILE_PLATFORM=ios` runs the iOS spec, and `DEVTOOLS_MOBILE=web` drives the device's own browser. Prerequisites are in [`examples/MOBILE.md`](https://github.com/webdriverio/devtools/blob/main/examples/MOBILE.md); see the [Mobile Testing page](/docs/devtools/mobile) for the full mobile reference. A native app's network is captured when the session sets `appium:intercept: true` and Appium runs the appium-interceptor plugin; see [Native app network](/docs/devtools/mobile#native-app-network).
 
 ## Limitations
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 | Limitation | Detail |
 |-----------|--------|
@@ -760,7 +772,7 @@ Try it with `pnpm demo:selenium:mobile` (Node.js) or `pnpm demo:python:mobile` (
 
 | Limitation | Detail |
 |-----------|--------|
-| No per-test screenshot, video or Allure attach | Per-test **trace archives** are supported (`--devtools-trace-granularity test`), but the Node.js adapter's per-test `screenshot` and `video` options and its inline `allure-js-commons` attachment have no Python equivalent - the archives are the artifacts. |
+| No per-test screenshot, video or Allure attach | Per-test **trace archives** are supported (`--devtools-trace-granularity test`), but the JavaScript adapter's per-test `screenshot` and `video` options and its inline `allure-js-commons` attachment have no Python equivalent - the archives are the artifacts. |
 | Retry-aware retention degrades | `retain-on-first-failure`, `on-first-retry`, `on-all-retries` and `retain-on-failure-and-retries` are accepted but behave exactly like `retain-on-failure`: nothing on the wire carries an attempt number, so a retried test overwrites its own earlier outcome. The backend logs the degradation. |
 | Node is required in every mode | The backend is a Node application - it serves the page collector, carries the event stream, and builds the trace archive - so Node.js 22.23.4+, 24.22.1+ or 26.12.1+ must be present even in trace mode, where no window opens. The adapter finds or launches it for you. |
 | Browser options are yours | There is no `headless` option; configure Chrome through selenium's own `Options` object as you normally would. |
