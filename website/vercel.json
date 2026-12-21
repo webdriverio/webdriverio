@@ -58,7 +58,14 @@
         { "source": "/docs/headless-and-xvfb", "destination": "/docs/headless-and-display-servers", "permanent": true },
         { "source": "/docs/wdio-cucumberjs-json-reporter", "destination": "/docs/cucumberjs-json-reporter", "permanent": true },
         { "source": "/docs/wdio-video-reporter", "destination": "/docs/video-reporter", "permanent": true },
-        { "source": "/docs/wdio-html-nice-reporter", "destination": "/docs/html-reporter", "permanent": true }
+        { "source": "/docs/wdio-html-nice-reporter", "destination": "/docs/html-reporter", "permanent": true },
+        { "source": "/docs/desktop-testing/electron/debugging", "destination": "/docs/desktop-testing/electron/troubleshooting", "permanent": true },
+        { "source": "/docs/desktop-testing/electron/common-issues", "destination": "/docs/desktop-testing/electron/troubleshooting", "permanent": true },
+        { "source": "/docs/desktop-testing/tauri/platform-support", "destination": "/docs/desktop-testing/tauri/quick-start", "permanent": true },
+        { "source": "/docs/desktop-testing/dioxus/platform-support", "destination": "/docs/desktop-testing/dioxus/quick-start", "permanent": true },
+        { "source": "/docs/desktop-testing/dioxus/plugin-setup", "destination": "/docs/desktop-testing/dioxus/app-setup", "permanent": true },
+        { "source": "/docs/desktop-testing/dioxus/edge-webdriver-windows", "destination": "/docs/desktop-testing/dioxus/configuration", "permanent": true },
+        { "source": "/docs/desktop-testing/dioxus/coexistence", "destination": "/docs/desktop-testing/dioxus", "permanent": true }
     ],
     "headers": [
         {

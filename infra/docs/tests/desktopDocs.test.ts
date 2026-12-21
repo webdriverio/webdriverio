@@ -38,10 +38,16 @@ describe('applyDesktopTransforms', () => {
         expect(result).toContain('const x: Result<T> = 1')
     })
 
-    it('rewrites leftover relative links and escapes generics for Dioxus', () => {
-        const raw = '# Title\n\nSee [types](../../native-types/src/foo.ts) and Record<string, string>'
+    it('points relative links to unpublished docs at GitHub', () => {
+        const raw = '# Title\n\nSee [migration](./migration/v10-to-v11.md#mocks) and [types](../../native-types/src/foo.ts)'
+        const result = applyDesktopTransforms(raw, ELECTRON_DOCS_CONFIG, helpers)
+        expect(result).toContain('(https://github.example/./migration/v10-to-v11.md#mocks)')
+        expect(result).toContain('(https://github.example/../../native-types/src/foo.ts)')
+    })
+
+    it('escapes generics for Dioxus', () => {
+        const raw = '# Title\n\nUse Record<string, string>'
         const result = applyDesktopTransforms(raw, DIOXUS_DOCS_CONFIG, helpers)
-        expect(result).toContain('https://github.example/../../native-types/src/foo.ts')
         expect(result).toContain('Record\\<string, string>')
     })
 })

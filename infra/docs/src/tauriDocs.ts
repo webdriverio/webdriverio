@@ -8,10 +8,10 @@ import { getRootDir } from '@wdio/repo-utils'
  */
 export const TAURI_DOCS: Record<string, PageProps> = {
     'quick-start': { sourcePath: 'quick-start.md', title: 'Quick Start' },
+    'plugin-setup': { sourcePath: 'plugin-setup.md', title: 'Plugin Setup' },
     configuration: { sourcePath: 'configuration.md', title: 'Configuration' },
     api: { sourcePath: 'api-reference.md', title: 'API Reference' },
-    'plugin-setup': { sourcePath: 'plugin-setup.md', title: 'Plugin Setup' },
-    'platform-support': { sourcePath: 'platform-support.md', title: 'Platform Support' },
+    'browser-mode': { sourcePath: 'browser-mode.md', title: 'Browser Mode' },
     'usage-examples': { sourcePath: 'usage-examples.md', title: 'Usage Examples' },
     'log-forwarding': { sourcePath: 'log-forwarding.md', title: 'Log Forwarding' },
     'edge-webdriver-windows': { sourcePath: 'edge-webdriver-windows.md', title: 'Edge WebDriver on Windows' },
@@ -23,7 +23,7 @@ export const TAURI_DOCS: Record<string, PageProps> = {
 export const TAURI_DOCS_CONFIG: DesktopDocsConfig = {
     allDocs: TAURI_DOCS,
     githubRepo: 'webdriverio/desktop-mobile',
-    docsSha: '37081c940a4528df3bf1994d9a5391d33a8775d5',
+    docsSha: '60c192e174883e9d6ee97081cfdc5d4547b2dbe5',
     docsSourceDir: 'packages/tauri-service/docs',
     websiteDocsPath: ['website', 'docs', 'desktop-testing', 'tauri'],
     publishedUrlPrefix: '/docs/desktop-testing/tauri',

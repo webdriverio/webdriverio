@@ -13,13 +13,9 @@ export interface DesktopDocsConfig {
     publishedUrlPrefix: string
     /**
      * Extra per-line transform applied after shared image/link rewriting.
-     * Used by Tauri (escape `<Result>`) and Dioxus (generics + leftover relative links).
+     * Used by Tauri (escape `<Result>`) and Dioxus (generics).
      */
     transformLine?: (line: string, inCodeBlock: boolean) => string
-    /**
-     * Extra whole-document transform applied after line-by-line processing.
-     */
-    transformContent?: (content: string, helpers: DesktopTransformHelpers) => string
 }
 
 export interface DesktopTransformHelpers {
@@ -50,10 +46,13 @@ export function applyDesktopTransforms(
             (_match, prefix: string, relativePath: string) =>
                 `${prefix}${helpers.resolveRelativePath(relativePath)}`
         )
-
-    if (config.transformContent) {
-        transformed = config.transformContent(transformed, helpers)
-    }
+        // Point relative links rewriteLinks() left, e.g. to a source file or an unpublished
+        // migration guide, at GitHub: on the site they fail Docusaurus' broken-link check
+        .replace(
+            /(\]\()((?:\.\.?\/)[^)\s#]+)((?:#[\w-]+)?)(\))/g,
+            (_match, open: string, relativePath: string, anchor: string, close: string) =>
+                `${open}${helpers.resolveRepoBlobUrl(relativePath)}${anchor}${close}`
+        )
 
     if (config.transformLine) {
         transformed = transformed.split('\n').map((line) => {
