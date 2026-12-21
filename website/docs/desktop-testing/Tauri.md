@@ -22,9 +22,9 @@ To initiate a new WebdriverIO project, run:
 npm create wdio@latest ./
 ```
 
-When the wizard asks what type of testing you'd like to do, select _"Desktop Testing - of Electron, Tauri, Dioxus, or macOS Applications"_, then choose _Tauri_ at the framework prompt. The wizard then asks which WebDriver provider you want to use and whether to install `@wdio/tauri-plugin`. Choose the embedded plugin, the service's default, and install `@wdio/tauri-plugin`: the service needs it.
+When the wizard asks what type of testing you'd like to do, select _"Desktop Testing - of Electron, Tauri, Dioxus, or macOS Applications"_, then choose _Tauri_ at the framework prompt. The wizard then asks which WebDriver provider you want to use and the path to your debug binary. Choose the embedded driver, the service's default. If you leave the path blank, replace the placeholder app name in the generated config.
 
-The wizard installs the npm packages automatically and prints any required Cargo additions to stdout for you to paste into your `src-tauri/Cargo.toml`.
+The wizard installs the npm packages, including `@wdio/tauri-plugin`, and prints the changes to make in your app: the Rust plugins, their permissions, `withGlobalTauri`, the frontend import and the debug build. [Manual Setup](#manual-setup) shows each one for the embedded driver.
 
 ## Manual Setup
 

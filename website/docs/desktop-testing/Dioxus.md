@@ -21,9 +21,9 @@ To initiate a new WebdriverIO project, run:
 npm create wdio@latest ./
 ```
 
-When the wizard asks what type of testing you'd like to do, select _"Desktop Testing - of Electron, Tauri, Dioxus, or macOS Applications"_, then choose _Dioxus_ at the framework prompt. The wizard then asks which WebDriver provider you want to use and the path to your built debug binary. Choose the embedded in-process driver: the service no longer supports the external one.
+When the wizard asks what type of testing you'd like to do, select _"Desktop Testing - of Electron, Tauri, Dioxus, or macOS Applications"_, then choose _Dioxus_ at the framework prompt. The wizard then asks for the path to your debug binary. If you leave it blank, the generated config points at the `dx build --desktop` output: replace the placeholder crate and app names in it.
 
-The wizard installs the npm packages automatically and prints the required Cargo additions to stdout for you to paste into your `Cargo.toml`.
+The wizard installs the npm packages and prints the changes to make in your app: the `wdio-dioxus` crate, its setup in `src/main.rs` and the debug build. [Manual Setup](#manual-setup) shows each one.
 
 ## Manual Setup
 
