@@ -5,9 +5,9 @@
  *
  * - web: the wizard defaults, then the generated example test
  * - android, ios, macos: the Appium setups; the install must succeed (no device needed)
- * - tauri, dioxus: the desktop service setups; the install must succeed (no app needed)
+ * - electron, tauri, dioxus: the desktop service setups; the install must succeed (no app needed)
  *
- * Usage: [CREATE_WDIO_PM=npm|pnpm|yarn|bun] pnpm run test:e2e:create-wdio [-t web|android|ios|macos|tauri|dioxus]
+ * Usage: [CREATE_WDIO_PM=npm|pnpm|yarn|bun] pnpm run test:e2e:create-wdio [-t web|android|ios|macos|electron|tauri|dioxus]
  */
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -36,7 +36,7 @@ const env = Object.fromEntries(Object.entries(process.env)
     .filter(([key]) => USER_NPM_SETTINGS.test(key) || !NOT_A_USER_ENV.test(key)))
 
 interface Setup {
-    name: 'web' | 'android' | 'ios' | 'macos' | 'tauri' | 'dioxus'
+    name: 'web' | 'android' | 'ios' | 'macos' | 'electron' | 'tauri' | 'dioxus'
     flags: string[]
     // packages and the major the wizard must install
     installs: Record<string, number>
@@ -54,6 +54,7 @@ const ALL_SETUPS: Setup[] = [
     { name: 'android', flags: ['--mobile-environment', 'android'], installs: { appium: 3, 'appium-uiautomator2-driver': 8 } },
     { name: 'ios', flags: ['--mobile-environment', 'ios'], installs: { appium: 3, 'appium-xcuitest-driver': 12 } },
     { name: 'macos', flags: ['--runner', 'desktop', '--desktop-framework', 'macos'], installs: { appium: 3, 'appium-mac2-driver': 4 } },
+    { name: 'electron', flags: ['--runner', 'desktop', '--desktop-framework', 'electron'], installs: { '@wdio/electron-service': 11 } },
     { name: 'tauri', flags: ['--runner', 'desktop', '--desktop-framework', 'tauri'], installs: { '@wdio/tauri-service': 2, '@wdio/tauri-plugin': 2 } },
     { name: 'dioxus', flags: ['--runner', 'desktop', '--desktop-framework', 'dioxus'], installs: { '@wdio/dioxus-service': 2 } }
 ]
@@ -83,7 +84,7 @@ const PACKAGE_MANAGERS: Record<PackageManagerName, PackageManager> = {
         start: (tarball) => ['npm', 'exec', '--yes', `--package=file:../${path.posix.basename(tarball)}`, '--', 'create-wdio'],
         override: (dir, tarball) => packageJson(dir, { overrides: { 'create-wdio': `file:../${path.posix.basename(tarball)}` } }),
         lockfile: 'package-lock.json',
-        setups: ['web', 'android', 'ios', 'macos', 'tauri', 'dioxus']
+        setups: ['web', 'android', 'ios', 'macos', 'electron', 'tauri', 'dioxus']
     },
     pnpm: {
         install: 'pnpm',
