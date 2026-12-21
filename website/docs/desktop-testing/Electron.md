@@ -50,7 +50,8 @@ export const config: WebdriverIO.Config = {
     // ...
     services: [['electron', {
         appEntryPoint: './path/to/bundled/electron/main.bundle.js',
-        appArgs: [/** ... */],
+        // replaces the default ['--no-sandbox'], so keep it in the list if your app needs it
+        appArgs: ['--no-sandbox', /** ... */],
     }]]
 }
 ```

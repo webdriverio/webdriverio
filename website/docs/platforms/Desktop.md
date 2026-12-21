@@ -33,7 +33,8 @@ export const config: WebdriverIO.Config = {
         'wdio:electronServiceOptions': {
             // only needed if auto-detection of Electron Forge / electron-builder output fails
             // appBinaryPath: './dist-electron/linux-unpacked/myApp',
-            appArgs: []
+            // app arguments replace the default ['--no-sandbox']
+            // appArgs: ['--no-sandbox']
         }
     }],
     services: ['electron'],
