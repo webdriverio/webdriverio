@@ -74,6 +74,8 @@ custom_edit_url: https://github.com/${githubRepo}/edit/main/${remotePath}
 
 export async function generateDesktopServiceDocs (config: DesktopDocsConfig, rootDir = getRootDir()) {
     const docsPath = path.join(rootDir, ...config.websiteDocsPath)
+    // drop pages an earlier run generated that are no longer in `allDocs`
+    await fs.rm(docsPath, { recursive: true, force: true })
     await fs.mkdir(docsPath, { recursive: true })
 
     for (const [id, { sourcePath, title }] of Object.entries(config.allDocs)) {
