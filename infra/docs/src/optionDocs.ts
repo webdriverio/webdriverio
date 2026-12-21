@@ -173,7 +173,8 @@ export function formatOptionDocs (markdown: string) {
         }
         let heading = part.slice(0, newline)
         let sectionBody = part.slice(newline + 1)
-        const optionHeading = heading.match(/^(#{2,6} `[^`]+`) \((.+)\)\s*$/)
+        // `(type)` or `(type, optional)`, but not a qualifier such as `(Windows, external provider)`
+        const optionHeading = heading.match(/^(#{2,6} `[^`]+`) \(([^,]+|.+,\s*(?:optional|required)\b[^,]*)\)\s*$/i)
         if (optionHeading) {
             // keep the anchor GitHub gives the full heading, which the source docs link to
             heading = `${optionHeading[1]} {#${githubSlug(heading.replace(/^#+ /, ''))}}`

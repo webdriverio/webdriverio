@@ -15,4 +15,9 @@ describe('formatOptionDocs', () => {
         const result = formatOptionDocs("### `driverProvider` ('embedded' | 'external', optional)\n\nWhich driver.\n")
         expect(result).toContain('### `driverProvider` {#driverprovider-embedded--external-optional}')
     })
+
+    it('leaves a heading whose suffix is not a type and a required flag', () => {
+        const doc = '### `webviewOptions` (Windows, external provider)\n\nWebView2 options.\n'
+        expect(formatOptionDocs(doc)).toBe(doc)
+    })
 })
