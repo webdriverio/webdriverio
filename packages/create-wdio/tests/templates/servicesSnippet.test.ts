@@ -153,7 +153,7 @@ describe('generated config', () => {
 })
 
 describe('generated desktop config', () => {
-    const renderDesktop = (purpose: 'tauri' | 'dioxus', rawAnswers: Record<string, string> = {}) =>
+    const renderDesktop = (purpose: 'tauri' | 'dioxus', rawAnswers: Record<string, string> = {}, isUsingTypeScript = false) =>
         renderFile(CONFIG, {
             answers: {
                 services: [purpose],
@@ -162,12 +162,12 @@ describe('generated desktop config', () => {
                 reporters: ['spec'],
                 specs: './test/specs/**/*.js',
                 esmSupport: false,
-                isUsingTypeScript: false,
+                isUsingTypeScript,
                 purpose,
                 ...rawAnswers,
                 rawAnswers
             },
-            _: new EjsHelpers({ useEsm: false, useTypeScript: false })
+            _: new EjsHelpers({ useEsm: false, useTypeScript: isUsingTypeScript })
         })
 
     const evaluate = (config: string, platform: string) => {
@@ -194,6 +194,13 @@ describe('generated desktop config', () => {
 
         expect(config.services).toEqual([['tauri', { driverProvider: 'external' }]])
         expect(config.capabilities[0]['tauri:options'].application).toBe('./src-tauri/target/debug/app')
+    })
+
+    it('types the Dioxus binary paths in a TypeScript config', async () => {
+        const config = await renderDesktop('dioxus', {}, true)
+
+        expect(config).toContain('const dioxusAppPaths: Record<string, string> = {')
+        expect(config).toContain('application: dioxusAppPaths[process.platform]')
     })
 
     it('points Dioxus at the dx debug binary for the OS', async () => {

@@ -70,13 +70,7 @@ capabilities: [{<%
         if (answers.dioxusAppBinaryPath) { %>
             application: <%- JSON.stringify(answers.dioxusAppBinaryPath) %><%
         } else { %>
-            // your debug binary from `dx build --desktop`, which differs on each OS:
-            // replace `my_app` / `MyApp` with your crate's and app's names
-            application: process.platform === 'darwin'
-                ? './target/dx/my_app/debug/macos/MyApp.app/Contents/MacOS/my_app'
-                : process.platform === 'win32'
-                    ? './target/dx/my_app/debug/windows/app/my_app.exe'
-                    : './target/dx/my_app/debug/linux/app/my_app'<%
+            application: dioxusAppPaths[process.platform]<%
         } %>
         }<%
     } else {
