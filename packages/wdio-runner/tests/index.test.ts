@@ -67,6 +67,7 @@ describe('wdio-runner', () => {
             const runner = new WDIORunner()
             runner['_config'] = { afterSession: [vi.fn()] } as any
             await runner.endSession()
+            await runner.endSession({ cid: '0-0', command: 'endSession', args: {} })
             expect(executeHooksWithArgs).not.toBeCalled()
             expect(attach).not.toBeCalled()
         })
@@ -176,6 +177,17 @@ describe('wdio-runner', () => {
             runner['_shutdown'] = vi.fn()
             await runner.run({ args: {}, configFile: '/foo/bar' } as any)
             expect(runner['_shutdown']).toBeCalledWith(1, undefined, true)
+        })
+
+        it('should emit exit when config initialization fails before reporter is created', async () => {
+            vi.spyOn(ConfigParser.prototype, 'initialize').mockRejectedValueOnce(new Error('bad config'))
+            const runner = new WDIORunner()
+            const exitSpy = vi.fn()
+            runner.on('exit', exitSpy)
+
+            const failures = await runner.run({ cid: '0-0', args: {}, specs: [], caps: {}, configFile: '/foo/bar', retries: 0 } as any)
+            expect(failures).toBe(1)
+            expect(exitSpy).toHaveBeenCalledWith(1)
         })
 
         it('should run session hooks and return framework failures', async () => {
