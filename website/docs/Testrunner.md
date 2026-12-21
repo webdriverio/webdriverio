@@ -202,7 +202,7 @@ npx wdio install service sauce --config="./path/to/wdio.conf.ts"
 
 ```
 visual, ai, vite, nuxt, firefox-profile, gmail, sauce, testingbot,
-browserstack, lighthouse, vscode, electron, tauri, tauri-plugin, dioxus,
+browserstack, lighthouse, vscode, electron, tauri, dioxus,
 appium, camera, eslinter, lambdatest, tvlabs, zafira-listener, reportportal,
 docker, ui5, wiremock, ng-apimock, slack, cucumber-viewport-logger, intercept,
 novus-visual-regression, rerun, winappdriver, ywinappdriver, performancetotal,

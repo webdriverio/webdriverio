@@ -547,6 +547,13 @@ export async function npmInstall(parsedAnswers: ParsedAnswers, npmTag: string) {
     }
 
     /**
+     * add Tauri service frontend plugin
+     */
+    if (parsedAnswers.purpose === 'tauri') {
+        parsedAnswers.packagesToInstall.push('@wdio/tauri-plugin')
+    }
+
+    /**
      * add visual service if user selected support for it
      */
     if (parsedAnswers.includeVisualTesting) {

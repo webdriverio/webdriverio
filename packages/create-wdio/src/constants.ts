@@ -169,7 +169,6 @@ export const SUPPORTED_PACKAGES = {
         { name: 'vscode', value: 'wdio-vscode-service$--$vscode' },
         { name: 'electron', value: '@wdio/electron-service$--$electron' },
         { name: 'tauri', value: '@wdio/tauri-service$--$tauri' },
-        { name: 'tauri-plugin', value: '@wdio/tauri-plugin$--$tauri-plugin' },
         { name: 'dioxus', value: '@wdio/dioxus-service$--$dioxus' },
         { name: 'appium', value: '@wdio/appium-service$--$appium' },
         // external
@@ -264,105 +263,92 @@ export function usesSerenity (answers: Questionnair) {
 
 /**
  * Build the post-install instructions for Tauri users. The npm side is auto-installed,
- * but the Rust side (Cargo.toml + plugin registration) needs manual edits.
+ * but the app needs its plugins added and registered by hand.
  */
-export function buildTauriBanner (
-    driverProvider: TauriDriverProviderChoice | undefined,
-    useFrontendPlugin: boolean | undefined
-) {
+export function buildTauriBanner (driverProvider: TauriDriverProviderChoice | undefined) {
+    const embedded = driverProvider === TauriDriverProviderChoice.Embedded
     const lines = [
         '',
-        '🦀 Tauri requires a couple of Rust-side additions before tests can run:',
+        '🦀 Tauri requires a few app-side additions before tests can run:',
+        '',
+        '  1. Add the plugins to `src-tauri/Cargo.toml`:',
+        '',
+        '       [dependencies]',
+        '       tauri-plugin-wdio = "2"',
+        ...(embedded ? ['       tauri-plugin-wdio-webdriver = "2"'] : []),
+        '',
+        '  2. Register them in `src-tauri/src/lib.rs`:',
+        '',
+        '       let builder = tauri::Builder::default().plugin(tauri_plugin_wdio::init());',
+        ...(embedded ? [
+            '       #[cfg(debug_assertions)]',
+            '       let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());'
+        ] : []),
+        '',
+        `  3. Allow them in \`src-tauri/capabilities/default.json\`: "wdio:default"${embedded ? ', "wdio-webdriver:default"' : ''}`,
+        '  4. Set `app.withGlobalTauri` to `true` in `src-tauri/tauri.conf.json`.',
+        '  5. Import the frontend plugin at the top of your frontend\'s entry point:',
+        '',
+        '       import \'@wdio/tauri-plugin\'',
+        '',
+        '  6. Build a debug binary: npm run tauri build -- --debug',
         ''
     ]
 
-    if (driverProvider === TauriDriverProviderChoice.Embedded) {
+    if (driverProvider === TauriDriverProviderChoice.External) {
         lines.push(
-            '  1. Add the embedded WebDriver crate to `src-tauri/Cargo.toml`:',
-            '',
-            '       [dependencies]',
-            '       tauri-plugin-wdio-webdriver = "1"',
-            '',
-            '  2. Register the plugin in `src-tauri/src/lib.rs`:',
-            '',
-            '       tauri::Builder::default()',
-            '           .plugin(tauri_plugin_wdio_webdriver::init())',
-            '           // ...',
-            ''
-        )
-    } else if (driverProvider === TauriDriverProviderChoice.Official) {
-        lines.push(
-            '  1. Install the official tauri-driver via Cargo:',
+            '  The `external` provider (Windows and Linux) also needs tauri-driver:',
             '',
             '       cargo install tauri-driver --locked',
-            '',
-            '  2. On Linux, set `WEBKIT_DISABLE_DMABUF_RENDERER=1` in your shell when running tests.',
             ''
         )
     } else if (driverProvider === TauriDriverProviderChoice.CrabNebula) {
         lines.push(
-            '  1. Follow the CrabNebula tauri-driver setup guide:',
-            '       🔗 https://crabnebula.dev/docs/tauri-driver',
-            ''
-        )
-    }
-
-    if (useFrontendPlugin) {
-        lines.push(
-            '  Frontend plugin (@wdio/tauri-plugin) was added to your npm dependencies.',
-            '  See https://webdriver.io/docs/desktop-testing/tauri/plugin-setup for wiring instructions.',
+            '  The `crabnebula` provider also needs the CrabNebula driver:',
+            '',
+            '       npm install -D @crabnebula/tauri-driver',
+            '',
+            '  macOS (which needs a CN_API_KEY) and Linux need further setup:',
+            '       🔗 https://webdriver.io/docs/desktop-testing/tauri/crabnebula-setup',
             ''
         )
     }
 
     lines.push(
         'Full Tauri setup docs:',
-        '  🔗 https://webdriver.io/docs/desktop-testing/tauri'
+        '  🔗 https://webdriver.io/docs/desktop-testing/tauri/plugin-setup'
     )
     return lines.join('\n')
 }
 
 /**
  * Build the post-install instructions for Dioxus users. The npm side is auto-installed,
- * but the Rust side (the wdio-dioxus-bridge crate + its registration) needs manual edits.
+ * but the app needs the wdio-dioxus crate added and installed by hand.
  */
-export function buildDioxusBanner (
-    driverProvider: DioxusDriverProviderChoice | undefined
-) {
-    const lines = [
+export function buildDioxusBanner () {
+    return [
         '',
-        '🦀 Dioxus requires a couple of Rust-side additions before tests can run:',
+        '🦀 Dioxus requires a couple of app-side additions before tests can run:',
         '',
-        '  1. Add the WebdriverIO bridge crate to your Cargo.toml:',
+        '  1. Add the WebdriverIO crate to your Cargo.toml:',
         '',
         '       [dependencies]',
-        '       wdio-dioxus-bridge = "1"',
+        '       wdio-dioxus = "2"',
         '',
         '  2. Install it into your desktop config in `src/main.rs` (debug builds only):',
         '',
         '       let mut config = dioxus::desktop::Config::new();',
         '       #[cfg(debug_assertions)]',
         '       {',
-        '           config = wdio_dioxus_bridge::install(config);',
+        '           config = wdio_dioxus::install(config);',
         '       }',
         '       dioxus::LaunchBuilder::desktop().with_cfg(config).launch(App);',
-        ''
-    ]
-
-    if (driverProvider === DioxusDriverProviderChoice.External) {
-        lines.push(
-            '  The `external` provider (Windows only) also needs the driver binary:',
-            '',
-            '       cargo install wdio-dioxus-driver --locked',
-            ''
-        )
-    }
-
-    lines.push(
+        '',
+        '  3. Build a debug binary with the Dioxus CLI: dx build --desktop',
+        '',
         'Full Dioxus setup docs:',
-        '  🔗 https://webdriver.io/docs/desktop-testing/dioxus'
-    )
-    return lines.join('\n')
+        '  🔗 https://webdriver.io/docs/desktop-testing/dioxus/app-setup'
+    ].join('\n')
 }
 
 enum ProtocolOptions {
@@ -397,14 +383,9 @@ export enum DesktopFrameworkChoice {
 }
 
 export enum TauriDriverProviderChoice {
-    Official = 'Official tauri-driver (cross-platform, Cargo-installed)',
-    CrabNebula = 'CrabNebula tauri-driver (managed cloud / drop-in)',
-    Embedded = 'Embedded driver via tauri-plugin-wdio-webdriver crate'
-}
-
-export enum DioxusDriverProviderChoice {
-    Embedded = 'Embedded in-process driver (recommended — no external driver, all platforms)',
-    External = 'External driver via wdio-dioxus-driver (Windows only)'
+    Embedded = 'Embedded driver via the tauri-plugin-wdio-webdriver crate (recommended, all platforms)',
+    External = 'External tauri-driver (Windows and Linux, Cargo-installed)',
+    CrabNebula = 'CrabNebula tauri-driver (all platforms, npm-installed, needs an API key on macOS)'
 }
 
 export const SUPPORTED_BROWSER_RUNNER_PRESETS = [
@@ -531,26 +512,14 @@ export const QUESTIONNAIRE = [{
     choices: Object.values(TauriDriverProviderChoice),
     when: /* istanbul ignore next */ (answers: Questionnair) => getResolvedPurpose(answers) === 'tauri'
 }, {
-    type: 'confirm',
-    name: 'tauriUseFrontendPlugin',
-    message: 'Install @wdio/tauri-plugin for richer in-webview integration (browser.tauri.execute, mocking)?',
-    default: true,
-    when: /* istanbul ignore next */ (answers: Questionnair) => getResolvedPurpose(answers) === 'tauri'
-}, {
     type: 'input',
     name: 'tauriAppBinaryPath',
-    message: 'Path to your built Tauri binary (leave blank to use the default `cargo tauri build` output)?',
+    message: 'Path to your Tauri debug binary (leave blank to fill it in later)?',
     when: /* istanbul ignore next */ (answers: Questionnair) => getResolvedPurpose(answers) === 'tauri'
-}, {
-    type: 'select',
-    name: 'dioxusDriverProvider',
-    message: 'Which WebDriver provider would you like to use for Dioxus?',
-    choices: Object.values(DioxusDriverProviderChoice),
-    when: /* istanbul ignore next */ (answers: Questionnair) => getResolvedPurpose(answers) === 'dioxus'
 }, {
     type: 'input',
     name: 'dioxusAppBinaryPath',
-    message: 'Path to your built Dioxus debug binary (e.g. ./target/debug/my-app)?',
+    message: 'Path to your Dioxus debug binary (leave blank to fill it in later)?',
     when: /* istanbul ignore next */ (answers: Questionnair) => getResolvedPurpose(answers) === 'dioxus'
 }, {
     type: 'select',
@@ -864,11 +833,7 @@ export const QUESTIONNAIRE = [{
         } else if (getResolvedPurpose(answers) === 'electron') {
             return [SUPPORTED_PACKAGES.service.find(({ name }) => name === 'electron')]
         } else if (getResolvedPurpose(answers) === 'tauri') {
-            const tauriEntries = [SUPPORTED_PACKAGES.service.find(({ name }) => name === 'tauri')]
-            if (answers.tauriUseFrontendPlugin) {
-                tauriEntries.push(SUPPORTED_PACKAGES.service.find(({ name }) => name === 'tauri-plugin'))
-            }
-            return tauriEntries
+            return [SUPPORTED_PACKAGES.service.find(({ name }) => name === 'tauri')]
         } else if (getResolvedPurpose(answers) === 'dioxus') {
             return [SUPPORTED_PACKAGES.service.find(({ name }) => name === 'dioxus')]
         } else if (getResolvedPurpose(answers) === 'macos') {
@@ -894,9 +859,6 @@ export const QUESTIONNAIRE = [{
             defaultServices.push('electron')
         } else if (getResolvedPurpose(answers) === 'tauri') {
             defaultServices.push('tauri')
-            if (answers.tauriUseFrontendPlugin) {
-                defaultServices.push('tauri-plugin')
-            }
         } else if (getResolvedPurpose(answers) === 'dioxus') {
             defaultServices.push('dioxus')
         } else if (getResolvedPurpose(answers) === 'roku') {

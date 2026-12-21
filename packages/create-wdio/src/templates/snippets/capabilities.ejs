@@ -40,21 +40,38 @@ capabilities: [{<%
     } else if (answers.purpose === 'electron') { %>
         browserName: 'electron',
         // Electron service options
-        // see https://webdriver.io/docs/desktop-testing/electron/configuration/#service-options
+        // see https://webdriver.io/docs/desktop-testing/electron/configuration#service-options
         'wdio:electronServiceOptions': {<%
             if (answers.electronAppBinaryPath) { %>
             // custom path to app binary
-            appBinaryPath: '<%- answers.electronAppBinaryPath %>',<%
+            appBinaryPath: <%- JSON.stringify(answers.electronAppBinaryPath) %>,<%
             } %>
-            // custom application args
-            appArgs: []
+            // custom application args; they replace the default ['--no-sandbox']
+            // appArgs: ['--no-sandbox']
+        }<%
+    } else if (answers.purpose === 'tauri') { %>
+        browserName: 'tauri',
+        // see https://webdriver.io/docs/desktop-testing/tauri/configuration
+        'tauri:options': {<%
+        if (answers.tauriAppBinaryPath) { %>
+            application: <%- JSON.stringify(answers.tauriAppBinaryPath) %><%
+        } else { %>
+            // your debug binary from `npm run tauri build -- --debug`:
+            // replace `my-app` with your app's name
+            application: process.platform === 'win32'
+                ? './src-tauri/target/debug/my-app.exe'
+                : './src-tauri/target/debug/my-app'<%
+        } %>
         }<%
     } else if (answers.purpose === 'dioxus') { %>
         browserName: 'dioxus',
-        // path to your built Dioxus debug binary
         // see https://webdriver.io/docs/desktop-testing/dioxus/configuration
-        'dioxus:options': {
-            application: <%- JSON.stringify(answers.dioxusAppBinaryPath || './target/debug/my-app') %>
+        'dioxus:options': {<%
+        if (answers.dioxusAppBinaryPath) { %>
+            application: <%- JSON.stringify(answers.dioxusAppBinaryPath) %><%
+        } else { %>
+            application: dioxusAppPaths[process.platform]<%
+        } %>
         }<%
     } else {
         %>

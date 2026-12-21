@@ -6,8 +6,7 @@ import {
     RegionOptions,
     ElectronBuildToolChoice,
     DesktopFrameworkChoice,
-    TauriDriverProviderChoice,
-    DioxusDriverProviderChoice
+    TauriDriverProviderChoice
 } from './constants.js'
 import type { Questionnair } from './types.js'
 
@@ -108,29 +107,15 @@ export const ANSWER_FLAGS: AnswerFlag[] = [{
     type: 'string',
     desc: 'WebDriver provider for Tauri (with --desktop-framework tauri)',
     choices: () => ({
-        official: TauriDriverProviderChoice.Official,
-        crabnebula: TauriDriverProviderChoice.CrabNebula,
-        embedded: TauriDriverProviderChoice.Embedded
+        embedded: TauriDriverProviderChoice.Embedded,
+        external: TauriDriverProviderChoice.External,
+        crabnebula: TauriDriverProviderChoice.CrabNebula
     })
-}, {
-    name: 'tauriFrontendPlugin',
-    answer: 'tauriUseFrontendPlugin',
-    type: 'boolean',
-    desc: 'Install @wdio/tauri-plugin (with --desktop-framework tauri)'
 }, {
     name: 'tauriAppBinaryPath',
     answer: 'tauriAppBinaryPath',
     type: 'string',
-    desc: 'Path to the built Tauri binary (with --desktop-framework tauri)'
-}, {
-    name: 'dioxusDriverProvider',
-    answer: 'dioxusDriverProvider',
-    type: 'string',
-    desc: 'WebDriver provider for Dioxus (with --desktop-framework dioxus)',
-    choices: () => ({
-        embedded: DioxusDriverProviderChoice.Embedded,
-        external: DioxusDriverProviderChoice.External
-    })
+    desc: 'Path to the Tauri debug binary (with --desktop-framework tauri)'
 }, {
     name: 'dioxusAppBinaryPath',
     answer: 'dioxusAppBinaryPath',

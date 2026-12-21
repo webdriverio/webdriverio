@@ -35,36 +35,20 @@ services: [<%- answers.services.map((service) => {
     ]`
     } else if (service === 'tauri') {
         const providerMap = {
-            'Official tauri-driver (cross-platform, Cargo-installed)': 'official',
-            'CrabNebula tauri-driver (managed cloud / drop-in)': 'crabnebula',
-            'Embedded driver via tauri-plugin-wdio-webdriver crate': 'embedded',
+            'Embedded driver via the tauri-plugin-wdio-webdriver crate (recommended, all platforms)': 'embedded',
+            'External tauri-driver (Windows and Linux, Cargo-installed)': 'external',
+            'CrabNebula tauri-driver (all platforms, npm-installed, needs an API key on macOS)': 'crabnebula',
         }
-        const provider = providerMap[answers.rawAnswers.tauriDriverProvider] ?? 'official'
-        const binaryLine = answers.rawAnswers.tauriAppBinaryPath
-            ? `\n            appBinaryPath: ${JSON.stringify(answers.rawAnswers.tauriAppBinaryPath)},`
-            : ''
+        const provider = providerMap[answers.rawAnswers.tauriDriverProvider] ?? 'embedded'
         return /*js*/`[
         'tauri',
         {
-            driverProvider: '${provider}',${binaryLine}
+            driverProvider: '${provider}',
             // see https://webdriver.io/docs/desktop-testing/tauri/configuration for all options
         }
     ]`
-    } else if (service === 'tauri-plugin') {
-        return /*js*/`'tauri-plugin'`
     } else if (service === 'dioxus') {
-        const providerMap = {
-            'Embedded in-process driver (recommended — no external driver, all platforms)': 'embedded',
-            'External driver via wdio-dioxus-driver (Windows only)': 'external',
-        }
-        const provider = providerMap[answers.rawAnswers.dioxusDriverProvider] ?? 'embedded'
-        return /*js*/`[
-        'dioxus',
-        {
-            driverProvider: '${provider}',
-            // see https://webdriver.io/docs/desktop-testing/dioxus/configuration for all options
-        }
-    ]`
+        return /*js*/`'dioxus'`
     } else if (service === 'ai') {
         return /*js*/`[
         'ai',

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 
 import { convertPackageHashToObject } from '../src/utils.js'
-import { buildTauriBanner, buildDioxusBanner, getResolvedPurpose, QUESTIONNAIRE, SUPPORTED_PACKAGES, DesktopFrameworkChoice, TauriDriverProviderChoice, DioxusDriverProviderChoice } from '../src/constants.js'
+import { buildTauriBanner, buildDioxusBanner, getResolvedPurpose, QUESTIONNAIRE, SUPPORTED_PACKAGES, DesktopFrameworkChoice, TauriDriverProviderChoice } from '../src/constants.js'
 
 const supportedInstallations = [
     ...SUPPORTED_PACKAGES.runner.map(({ value }) => convertPackageHashToObject(value)),
@@ -52,11 +52,10 @@ describe('constants', () => {
             expect(convertPackageHashToObject(electron.value).package).toBe('@wdio/electron-service')
         })
 
-        it('exposes @wdio/tauri-service and @wdio/tauri-plugin', () => {
+        it('exposes @wdio/tauri-service, and not the frontend plugin as a service', () => {
             const tauri = SUPPORTED_PACKAGES.service.find(({ name }) => name === 'tauri')!
-            const tauriPlugin = SUPPORTED_PACKAGES.service.find(({ name }) => name === 'tauri-plugin')!
             expect(convertPackageHashToObject(tauri.value).package).toBe('@wdio/tauri-service')
-            expect(convertPackageHashToObject(tauriPlugin.value).package).toBe('@wdio/tauri-plugin')
+            expect(SUPPORTED_PACKAGES.service.find(({ name }) => name === 'tauri-plugin')).toBeUndefined()
         })
 
         it('exposes @wdio/dioxus-service', () => {
@@ -74,33 +73,40 @@ describe('constants', () => {
     })
 
     describe('buildTauriBanner', () => {
-        it('emits Cargo crate instructions for the embedded driver', () => {
-            const banner = buildTauriBanner(TauriDriverProviderChoice.Embedded, false)
-            expect(banner).toContain('tauri-plugin-wdio-webdriver = "1"')
-            expect(banner).toContain('Register the plugin')
+        it('emits both 2.x plugins for the embedded driver', () => {
+            const banner = buildTauriBanner(TauriDriverProviderChoice.Embedded)
+            expect(banner).toContain('tauri-plugin-wdio = "2"')
+            expect(banner).toContain('tauri-plugin-wdio-webdriver = "2"')
+            expect(banner).toContain('"wdio-webdriver:default"')
+            expect(banner).toContain("import '@wdio/tauri-plugin'")
         })
 
-        it('emits cargo install instructions for the official driver', () => {
-            const banner = buildTauriBanner(TauriDriverProviderChoice.Official, false)
+        it('emits tauri-driver instructions, without the WebDriver plugin, for the external driver', () => {
+            const banner = buildTauriBanner(TauriDriverProviderChoice.External)
+            expect(banner).toContain('tauri-plugin-wdio = "2"')
+            expect(banner).not.toContain('tauri-plugin-wdio-webdriver')
             expect(banner).toContain('cargo install tauri-driver')
         })
 
-        it('appends frontend-plugin guidance when selected', () => {
-            const banner = buildTauriBanner(TauriDriverProviderChoice.Embedded, true)
-            expect(banner).toContain('@wdio/tauri-plugin')
+        it('emits the npm driver, without the WebDriver plugin, for CrabNebula', () => {
+            const banner = buildTauriBanner(TauriDriverProviderChoice.CrabNebula)
+            expect(banner).not.toContain('tauri-plugin-wdio-webdriver')
+            expect(banner).not.toContain('cargo install')
+            expect(banner).toContain('npm install -D @crabnebula/tauri-driver')
+        })
+
+        it('offers the embedded driver first, so --yes picks it', () => {
+            const question = QUESTIONNAIRE.find((q) => (q as any).name === 'tauriDriverProvider') as any
+            expect(question.choices[0]).toBe(TauriDriverProviderChoice.Embedded)
         })
     })
 
     describe('buildDioxusBanner', () => {
-        it('emits the Cargo bridge-crate instructions', () => {
-            const banner = buildDioxusBanner(DioxusDriverProviderChoice.Embedded)
-            expect(banner).toContain('wdio-dioxus-bridge = "1"')
-            expect(banner).toContain('wdio_dioxus_bridge::install')
-        })
-
-        it('adds driver-install instructions for the external provider', () => {
-            const banner = buildDioxusBanner(DioxusDriverProviderChoice.External)
-            expect(banner).toContain('cargo install wdio-dioxus-driver')
+        it('emits the wdio-dioxus 2.x crate and the dx build', () => {
+            const banner = buildDioxusBanner()
+            expect(banner).toContain('wdio-dioxus = "2"')
+            expect(banner).toContain('wdio_dioxus::install')
+            expect(banner).toContain('dx build --desktop')
         })
     })
 })
