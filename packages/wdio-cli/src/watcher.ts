@@ -3,9 +3,9 @@ import url from 'node:url'
 import path from 'node:path'
 
 import chokidar from 'chokidar'
-import pickBy from 'lodash.pickby'
-import flattenDeep from 'lodash.flattendeep'
-import union from 'lodash.union'
+import flattenDeep from 'es-toolkit/compat/flattenDeep'
+import pickBy from 'es-toolkit/compat/pickBy'
+import union from 'es-toolkit/compat/union'
 import { minimatch } from 'minimatch'
 
 import logger from '@wdio/logger'
@@ -221,7 +221,7 @@ export default class Watcher {
 
     /**
      * helper method to get workers from worker pool of wdio runner
-     * @param  predicate         filter by property value (see lodash.pickBy)
+     * @param  predicate         filter workers by value and key
      * @param  includeBusyWorker don't filter out busy worker (default: false)
      * @return                   Object with workers, e.g. {'0-0': { ... }}
      */

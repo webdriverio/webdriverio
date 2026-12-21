@@ -1039,18 +1039,12 @@ importers:
       dotenv:
         specifier: ^18.0.6
         version: 18.0.9
+      es-toolkit:
+        specifier: ^1.51.0
+        version: 1.51.0
       import-meta-resolve:
         specifier: ^4.0.0
         version: 4.2.0
-      lodash.flattendeep:
-        specifier: ^4.4.0
-        version: 4.4.0
-      lodash.pickby:
-        specifier: ^4.6.0
-        version: 4.6.0
-      lodash.union:
-        specifier: ^4.6.0
-        version: 4.6.0
       minimatch:
         specifier: ^11.0.1
         version: 11.0.5
@@ -1070,15 +1064,6 @@ importers:
       '@types/async-exit-hook':
         specifier: ^2.0.0
         version: 2.0.2
-      '@types/lodash.flattendeep':
-        specifier: ^4.4.7
-        version: 4.4.9
-      '@types/lodash.pickby':
-        specifier: ^4.6.7
-        version: 4.6.9
-      '@types/lodash.union':
-        specifier: ^4.6.7
-        version: 4.6.9
       '@types/yargs':
         specifier: ^17.0.24
         version: 17.0.35
@@ -6946,15 +6931,6 @@ packages:
   '@types/lodash.clonedeep@4.5.9':
     resolution: {integrity: sha512-19429mWC+FyaAhOLzsS8kZUsI+/GmBAQ0HFiCPsKGU+7pBXOQWhyrY6xNNDwUSX8SMZMJvuFVMF9O5dQOlQK9Q==}
 
-  '@types/lodash.flattendeep@4.4.9':
-    resolution: {integrity: sha512-Oacs/ZMuMvVWkhMqvj+Spad457Beln5pnkauif+6s65fE2cSL7J7NoMfwkxjuQsOsr4DUCDH/iDbmuZo81Nypw==}
-
-  '@types/lodash.pickby@4.6.9':
-    resolution: {integrity: sha512-SPI248FYnyd3jOxDeJq2vX2UKQnDzqacuqdeOVqwE1MPSk8gN8TA3FcHSMQWLlpBnuHgXvgKInvywbOFbidpJA==}
-
-  '@types/lodash.union@4.6.9':
-    resolution: {integrity: sha512-l/GEj9Xp2DptsfFYZ1JUczg6W/6JGbbDi0mVK8urg8XLUMguNJ2L1ya0QJzMctrtlP9+t5lfyL4QLF6P9/6ssQ==}
-
   '@types/lodash@4.17.19':
     resolution: {integrity: sha512-NYqRyg/hIQrYPT9lbOeYc3kIRabJDn/k4qQHIXUpx88CBDww2fD15Sg5kbXlW86zm2XEW4g0QxkTI3/Kfkc7xQ==}
 
@@ -11580,9 +11556,6 @@ packages:
   lodash.debounce@4.0.8:
     resolution: {integrity: sha512-FT1yDzDYEoYWhnSGnpE/4Kj1fLZkDFyqRb7fNt6FdYOSxlUWAtp42Eh6Wb0rGIv/m9Bgo7x4GhQbm5Ys4SG5ow==}
 
-  lodash.flattendeep@4.4.0:
-    resolution: {integrity: sha512-uHaJFihxmJcEX3kT4I23ABqKKalJ/zDrDg0lsFtc1h+3uw49SIJ5beyhx5ExVRti3AvKoOJngIj7xz3oylPdWQ==}
-
   lodash.memoize@4.1.2:
     resolution: {integrity: sha512-t7j+NzmgnQzTAYXcsHYLgimltOV1MXHtlOWf6GjL9Kj8GK5FInw5JotxvbOs+IvV1/Dzo04/fCGfLVs7aXb4Ag==}
 
@@ -11592,14 +11565,8 @@ packages:
   lodash.mergewith@4.6.2:
     resolution: {integrity: sha512-GK3g5RPZWTRSeLSpgP8Xhra+pnjBC56q9FZYe1d5RN3TJ35dbkGy3YqBSMbyCrlbi+CM9Z3Jk5yTL7RCsqboyQ==}
 
-  lodash.pickby@4.6.0:
-    resolution: {integrity: sha512-AZV+GsS/6ckvPOVQPXSiFFacKvKB4kOQu6ynt9wz0F3LO4R9Ij4K1ddYsIytDpSgLz88JHd9P+oaLeej5/Sl7Q==}
-
   lodash.sortby@4.7.0:
     resolution: {integrity: sha512-HDWXG8isMntAyRF5vZ7xKuEvOhT4AhlRt/3czTSjvGUxjYCBVRQY48ViDHyfYz9VIoBkW4TMGQNapx+l3RUwdA==}
-
-  lodash.union@4.6.0:
-    resolution: {integrity: sha512-c4pB2CdGrGdjMKYLA+XiRDO7Y0PRQbm/Gzg8qMj+QH+pFVAoTp5sBpO0odL3FjoPCGjK96p6qsP+yQoiLoOBcw==}
 
   lodash.uniq@4.5.0:
     resolution: {integrity: sha512-xfBaXQd9ryd9dlSDvnvI0lvxfLJlYAZzXomUYzLKtUeOQvOP5piqAWuGtrhWeqaXK9hhoM/iyJc5AV+XfsX3HQ==}
@@ -21255,18 +21222,6 @@ snapshots:
     dependencies:
       '@types/lodash': 4.17.19
 
-  '@types/lodash.flattendeep@4.4.9':
-    dependencies:
-      '@types/lodash': 4.17.19
-
-  '@types/lodash.pickby@4.6.9':
-    dependencies:
-      '@types/lodash': 4.17.19
-
-  '@types/lodash.union@4.6.9':
-    dependencies:
-      '@types/lodash': 4.17.19
-
   '@types/lodash@4.17.19': {}
 
   '@types/mdast@4.0.4':
@@ -26672,19 +26627,13 @@ snapshots:
 
   lodash.debounce@4.0.8: {}
 
-  lodash.flattendeep@4.4.0: {}
-
   lodash.memoize@4.1.2: {}
 
   lodash.merge@4.6.2: {}
 
   lodash.mergewith@4.6.2: {}
 
-  lodash.pickby@4.6.0: {}
-
   lodash.sortby@4.7.0: {}
-
-  lodash.union@4.6.0: {}
 
   lodash.uniq@4.5.0: {}
 

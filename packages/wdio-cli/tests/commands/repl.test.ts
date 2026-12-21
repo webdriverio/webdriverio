@@ -33,9 +33,13 @@ describe('repl commandDir', () => {
         expect(client.deleteSession).toHaveBeenCalledTimes(1)
     })
 
-    it('it should properly build command', () => {
+    it('keeps REPL and connection options but omits test runner options', () => {
         builder(yargs)
-        expect(yargs.options).toHaveBeenCalled()
+        expect(yargs.options).toHaveBeenCalledWith(expect.objectContaining({
+            deviceName: expect.any(Object),
+            port: expect.any(Object)
+        }))
+        expect(yargs.options).not.toHaveBeenCalledWith(expect.objectContaining({ spec: expect.anything() }))
         expect(yargs.example).toHaveBeenCalled()
         expect(yargs.epilogue).toHaveBeenCalled()
         expect(yargs.help).toHaveBeenCalled()

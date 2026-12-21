@@ -1,5 +1,5 @@
 
-import pickBy from 'lodash.pickby'
+import pickBy from 'es-toolkit/compat/pickBy'
 import logger from '@wdio/logger'
 import { SevereServiceError } from 'webdriverio'
 import { ConfigParser } from '@wdio/config/node'

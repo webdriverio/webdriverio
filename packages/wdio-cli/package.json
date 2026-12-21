@@ -52,10 +52,8 @@
     "chokidar": "^6.0.0",
     "create-wdio": "workspace:*",
     "dotenv": "^18.0.6",
+    "es-toolkit": "^1.51.0",
     "import-meta-resolve": "^4.0.0",
-    "lodash.flattendeep": "^4.4.0",
-    "lodash.pickby": "^4.6.0",
-    "lodash.union": "^4.6.0",
     "minimatch": "^11.0.1",
     "read-package-up": "^12.0.0",
     "tsx": "^4.7.2",
@@ -64,9 +62,6 @@
   },
   "devDependencies": {
     "@types/async-exit-hook": "^2.0.0",
-    "@types/lodash.flattendeep": "^4.4.7",
-    "@types/lodash.pickby": "^4.6.7",
-    "@types/lodash.union": "^4.6.7",
     "@types/yargs": "^17.0.24"
   },
   "publishConfig": {
