@@ -20,7 +20,7 @@ pnpm run test:component        # e2e/browser-runner (needs @wdio/browser-runner)
 pnpm run test:e2e:session      # @wdio/session (Chrome, Firefox, Electron)
 pnpm run test:e2e:display-server # @wdio/display-server
 pnpm run test:e2e:chromedriver # Chromedriver setup; needs CHROMIUM_130_BINARY (see test-chromedriver.yml)
-pnpm run test:e2e:create-wdio  # npm init wdio with the local wizard: web test + Appium installs (one setup: -t web|android|ios|macos)
+pnpm run test:e2e:create-wdio  # npm init wdio with the local wizard: web test + Appium and desktop service installs (one setup: -t web|android|ios|macos|tauri|dioxus)
 CREATE_WDIO_PM=pnpm pnpm run test:e2e:create-wdio  # the same with pnpm, yarn or bun (latest release; web + android)
 pnpm run test:e2e:cucumberjs-json-reporter # @wdio/cucumberjs-json-reporter in Chrome, with its multiple-cucumber-html-reporter report (local only)
 pnpm run test:e2e:video-reporter # @wdio/video-reporter + Allure in Chrome; needs ffmpeg on PATH (also in the CI testrunner lane)

@@ -17,7 +17,8 @@ Unit tests import `src/` directly. They do not prove a generated project runs;
 `npm exec` (as `npm init wdio` does) and `--yes`. An npm override gives the
 `@wdio/cli` from npm the local create-wdio, so the local wizard runs. It sets up
 a web project and runs its test in one Chrome window, then the Android, iOS and
-macOS Appium setups and checks the installed Appium and driver majors
+macOS Appium setups and the Tauri and Dioxus setups, and checks the majors of
+the Appium drivers and desktop services they install
 (`pnpm run test:e2e:create-wdio -t android` for one). The other packages come from
 npm. CI runs it on Ubuntu, Windows and macOS (`.github/workflows/test-create-wdio.yml`).
 
