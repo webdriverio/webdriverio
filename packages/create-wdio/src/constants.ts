@@ -304,7 +304,11 @@ export function buildTauriBanner (driverProvider: TauriDriverProviderChoice | un
         )
     } else if (driverProvider === TauriDriverProviderChoice.CrabNebula) {
         lines.push(
-            '  The `crabnebula` provider needs the CrabNebula driver, and on macOS a CN_API_KEY:',
+            '  The `crabnebula` provider also needs the CrabNebula driver:',
+            '',
+            '       npm install -D @crabnebula/tauri-driver',
+            '',
+            '  macOS (which needs a CN_API_KEY) and Linux need further setup:',
             '       🔗 https://webdriver.io/docs/desktop-testing/tauri/crabnebula-setup',
             ''
         )
@@ -381,7 +385,7 @@ export enum DesktopFrameworkChoice {
 export enum TauriDriverProviderChoice {
     Embedded = 'Embedded driver via the tauri-plugin-wdio-webdriver crate (recommended, all platforms)',
     External = 'External tauri-driver (Windows and Linux, Cargo-installed)',
-    CrabNebula = 'CrabNebula tauri-driver (managed cloud / drop-in)'
+    CrabNebula = 'CrabNebula tauri-driver (all platforms, npm-installed, needs an API key on macOS)'
 }
 
 export const SUPPORTED_BROWSER_RUNNER_PRESETS = [
@@ -510,12 +514,12 @@ export const QUESTIONNAIRE = [{
 }, {
     type: 'input',
     name: 'tauriAppBinaryPath',
-    message: 'Path to your built Tauri debug binary (leave blank to fill it in later)?',
+    message: 'Path to your Tauri debug binary (leave blank to fill it in later)?',
     when: /* istanbul ignore next */ (answers: Questionnair) => getResolvedPurpose(answers) === 'tauri'
 }, {
     type: 'input',
     name: 'dioxusAppBinaryPath',
-    message: 'Path to your Dioxus debug binary (leave blank for the `dx build --desktop` output)?',
+    message: 'Path to your Dioxus debug binary (leave blank to fill it in later)?',
     when: /* istanbul ignore next */ (answers: Questionnair) => getResolvedPurpose(answers) === 'dioxus'
 }, {
     type: 'select',

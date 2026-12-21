@@ -4,7 +4,7 @@ import vm from 'node:vm'
 import { describe, it, expect } from 'vitest'
 
 import { renderFile } from '../../src/utils.js'
-import { SUPPORTED_PACKAGES, QUESTIONNAIRE } from '../../src/constants.js'
+import { SUPPORTED_PACKAGES, QUESTIONNAIRE, TauriDriverProviderChoice } from '../../src/constants.js'
 import { EjsHelpers } from '../../src/templates/EjsHelpers.js'
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url))
@@ -186,13 +186,17 @@ describe('generated desktop config', () => {
         expect(evaluate(config, 'win32').capabilities[0]['tauri:options'].application).toBe('./src-tauri/target/debug/my-app.exe')
     })
 
-    it('writes the chosen Tauri provider and binary path', async () => {
+    it.each([
+        [TauriDriverProviderChoice.Embedded, 'embedded'],
+        [TauriDriverProviderChoice.External, 'external'],
+        [TauriDriverProviderChoice.CrabNebula, 'crabnebula']
+    ])('writes the chosen Tauri provider and binary path: %s', async (tauriDriverProvider, driverProvider) => {
         const config = evaluate(await renderDesktop('tauri', {
-            tauriDriverProvider: 'External tauri-driver (Windows and Linux, Cargo-installed)',
+            tauriDriverProvider,
             tauriAppBinaryPath: './src-tauri/target/debug/app'
         }), 'linux')
 
-        expect(config.services).toEqual([['tauri', { driverProvider: 'external' }]])
+        expect(config.services).toEqual([['tauri', { driverProvider }]])
         expect(config.capabilities[0]['tauri:options'].application).toBe('./src-tauri/target/debug/app')
     })
 

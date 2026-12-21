@@ -115,7 +115,7 @@ export const ANSWER_FLAGS: AnswerFlag[] = [{
     name: 'tauriAppBinaryPath',
     answer: 'tauriAppBinaryPath',
     type: 'string',
-    desc: 'Path to the built Tauri binary (with --desktop-framework tauri)'
+    desc: 'Path to the Tauri debug binary (with --desktop-framework tauri)'
 }, {
     name: 'dioxusAppBinaryPath',
     answer: 'dioxusAppBinaryPath',

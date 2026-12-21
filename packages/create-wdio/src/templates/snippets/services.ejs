@@ -37,7 +37,7 @@ services: [<%- answers.services.map((service) => {
         const providerMap = {
             'Embedded driver via the tauri-plugin-wdio-webdriver crate (recommended, all platforms)': 'embedded',
             'External tauri-driver (Windows and Linux, Cargo-installed)': 'external',
-            'CrabNebula tauri-driver (managed cloud / drop-in)': 'crabnebula',
+            'CrabNebula tauri-driver (all platforms, npm-installed, needs an API key on macOS)': 'crabnebula',
         }
         const provider = providerMap[answers.rawAnswers.tauriDriverProvider] ?? 'embedded'
         return /*js*/`[

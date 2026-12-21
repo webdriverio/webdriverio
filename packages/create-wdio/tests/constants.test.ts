@@ -88,6 +88,13 @@ describe('constants', () => {
             expect(banner).toContain('cargo install tauri-driver')
         })
 
+        it('emits the npm driver, without the WebDriver plugin, for CrabNebula', () => {
+            const banner = buildTauriBanner(TauriDriverProviderChoice.CrabNebula)
+            expect(banner).not.toContain('tauri-plugin-wdio-webdriver')
+            expect(banner).not.toContain('cargo install')
+            expect(banner).toContain('npm install -D @crabnebula/tauri-driver')
+        })
+
         it('offers the embedded driver first, so --yes picks it', () => {
             const question = QUESTIONNAIRE.find((q) => (q as any).name === 'tauriDriverProvider') as any
             expect(question.choices[0]).toBe(TauriDriverProviderChoice.Embedded)
