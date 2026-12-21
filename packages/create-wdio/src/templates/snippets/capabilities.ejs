@@ -49,12 +49,35 @@ capabilities: [{<%
             // custom application args
             appArgs: []
         }<%
+    } else if (answers.purpose === 'tauri') { %>
+        browserName: 'tauri',
+        // see https://webdriver.io/docs/desktop-testing/tauri/configuration
+        'tauri:options': {<%
+        if (answers.tauriAppBinaryPath) { %>
+            application: <%- JSON.stringify(answers.tauriAppBinaryPath) %><%
+        } else { %>
+            // your debug binary from `npm run tauri build -- --debug`:
+            // replace `my-app` with your app's name
+            application: process.platform === 'win32'
+                ? './src-tauri/target/debug/my-app.exe'
+                : './src-tauri/target/debug/my-app'<%
+        } %>
+        }<%
     } else if (answers.purpose === 'dioxus') { %>
         browserName: 'dioxus',
-        // path to your built Dioxus debug binary
         // see https://webdriver.io/docs/desktop-testing/dioxus/configuration
-        'dioxus:options': {
-            application: <%- JSON.stringify(answers.dioxusAppBinaryPath || './target/debug/my-app') %>
+        'dioxus:options': {<%
+        if (answers.dioxusAppBinaryPath) { %>
+            application: <%- JSON.stringify(answers.dioxusAppBinaryPath) %><%
+        } else { %>
+            // your debug binary from `dx build --desktop`, which differs on each OS:
+            // replace `my_app` / `MyApp` with your crate's and app's names
+            application: process.platform === 'darwin'
+                ? './target/dx/my_app/debug/macos/MyApp.app/Contents/MacOS/my_app'
+                : process.platform === 'win32'
+                    ? './target/dx/my_app/debug/windows/app/my_app.exe'
+                    : './target/dx/my_app/debug/linux/app/my_app'<%
+        } %>
         }<%
     } else {
         %>

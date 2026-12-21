@@ -33,15 +33,10 @@ export async function runConfigCommand(parsedAnswers: ParsedAnswers, npmTag: str
         extraInfoParts.push(buildDevtoolsBanner(Boolean(parsedAnswers.npmInstall)))
     }
     if (parsedAnswers.purpose === 'tauri') {
-        extraInfoParts.push(buildTauriBanner(
-            parsedAnswers.rawAnswers.tauriDriverProvider,
-            parsedAnswers.rawAnswers.tauriUseFrontendPlugin
-        ))
+        extraInfoParts.push(buildTauriBanner(parsedAnswers.rawAnswers.tauriDriverProvider))
     }
     if (parsedAnswers.purpose === 'dioxus') {
-        extraInfoParts.push(buildDioxusBanner(
-            parsedAnswers.rawAnswers.dioxusDriverProvider
-        ))
+        extraInfoParts.push(buildDioxusBanner())
     }
     console.log(
         configHelperSuccessMessage({

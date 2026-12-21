@@ -151,3 +151,68 @@ describe('generated config', () => {
         expect(() => new vm.Script(config)).not.toThrow()
     })
 })
+
+describe('generated desktop config', () => {
+    const renderDesktop = (purpose: 'tauri' | 'dioxus', rawAnswers: Record<string, string> = {}) =>
+        renderFile(CONFIG, {
+            answers: {
+                services: [purpose],
+                framework: 'mocha',
+                runner: 'local',
+                reporters: ['spec'],
+                specs: './test/specs/**/*.js',
+                esmSupport: false,
+                isUsingTypeScript: false,
+                purpose,
+                ...rawAnswers,
+                rawAnswers
+            },
+            _: new EjsHelpers({ useEsm: false, useTypeScript: false })
+        })
+
+    const evaluate = (config: string, platform: string) => {
+        const exports: { config?: any } = {}
+        vm.runInNewContext(config, { exports, process: { platform, env: {} } })
+        return exports.config
+    }
+
+    it('drives the Tauri app with the embedded driver by default', async () => {
+        const config = await renderDesktop('tauri')
+
+        const linux = evaluate(config, 'linux')
+        expect(linux.services).toEqual([['tauri', { driverProvider: 'embedded' }]])
+        expect(linux.capabilities[0].browserName).toBe('tauri')
+        expect(linux.capabilities[0]['tauri:options'].application).toBe('./src-tauri/target/debug/my-app')
+        expect(evaluate(config, 'win32').capabilities[0]['tauri:options'].application).toBe('./src-tauri/target/debug/my-app.exe')
+    })
+
+    it('writes the chosen Tauri provider and binary path', async () => {
+        const config = evaluate(await renderDesktop('tauri', {
+            tauriDriverProvider: 'External tauri-driver (Windows and Linux, Cargo-installed)',
+            tauriAppBinaryPath: './src-tauri/target/debug/app'
+        }), 'linux')
+
+        expect(config.services).toEqual([['tauri', { driverProvider: 'external' }]])
+        expect(config.capabilities[0]['tauri:options'].application).toBe('./src-tauri/target/debug/app')
+    })
+
+    it('points Dioxus at the dx debug binary for the OS', async () => {
+        const config = await renderDesktop('dioxus')
+
+        const macos = evaluate(config, 'darwin')
+        expect(macos.services).toEqual(['dioxus'])
+        expect(macos.capabilities[0]['dioxus:options'].application).toBe('./target/dx/my_app/debug/macos/MyApp.app/Contents/MacOS/my_app')
+        expect(evaluate(config, 'linux').capabilities[0]['dioxus:options'].application).toBe('./target/dx/my_app/debug/linux/app/my_app')
+        expect(evaluate(config, 'win32').capabilities[0]['dioxus:options'].application).toBe('./target/dx/my_app/debug/windows/app/my_app.exe')
+    })
+
+    it.each([['tauri', 'Tauri'], ['dioxus', 'Dioxus']] as const)('generates a %s example that reads the app, not a website', async (purpose, name) => {
+        const spec = await renderFile(path.resolve(TEMPLATES, 'exampleFiles', 'mochaJasmine', 'test.e2e.js.ejs'), {
+            answers: { purpose, usePageObjects: false }
+        })
+
+        expect(spec).toContain(`describe('${name} Testing'`)
+        expect(spec).toContain('browser.getTitle()')
+        expect(spec).not.toContain('browser.url(')
+    })
+})
