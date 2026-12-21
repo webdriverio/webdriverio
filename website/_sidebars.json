@@ -282,9 +282,20 @@
               ]
             },
             {
-              "type": "doc",
-              "id": "visual-testing/integrate-with-smartui",
-              "label": "SmartUI"
+              "type": "category",
+              "label": "SmartUI",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "visual-testing/integrate-with-smartui",
+                  "label": "For Web Application"
+                },
+                {
+                  "type": "doc",
+                  "id": "visual-testing/integrate-with-app-smartui",
+                  "label": "For Mobile Application"
+                }
+              ]
             },
             {
               "type": "doc",
