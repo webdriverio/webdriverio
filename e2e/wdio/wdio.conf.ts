@@ -43,7 +43,8 @@ export const config: WebdriverIO.Config = {
                  * events move the pointer away from where `moveTo()` put it.
                  */
                 'headless',
-                'disable-gpu'
+                'disable-gpu',
+                ...(os.platform() === 'linux' ? ['no-sandbox'] : [])
             ]
         }
     }],
