@@ -722,6 +722,30 @@ describe('watcher', () => {
         expect(emitSpy).toHaveBeenCalledTimes(2) // Both Workers called
     })
 
+    it('should handle multi-remote capabilities object in watch()', async () => {
+        const fooPath = testPath('foo')
+        const wdioConf = path.join(__dirname, '__fixtures__', 'wdio.conf')
+        const watcher = new Watcher(wdioConf, {})
+        watcher['_launcher'] = {
+            run: vi.fn(),
+            initialize: vi.fn(),
+            isMultiRemote: false,
+            interface: { finalise: vi.fn() },
+            configParser: {
+                getConfig: vi.fn().mockReturnValue({ filesToWatch: [] }),
+                getSpecs: vi.fn().mockReturnValue([toFileUrl(fooPath)]),
+                getCapabilities: vi.fn().mockReturnValue({
+                    browserA: { capabilities: { browserName: 'chrome' } },
+                    browserB: { capabilities: { browserName: 'firefox' } }
+                })
+            },
+            runner: { workerPool: {} }
+        } as any
+
+        await watcher.watch()
+        expect(chokidar.watch).toHaveBeenCalledWith([fooPath], expect.any(Object))
+    })
+
     afterEach(() => {
         vi.mocked(chokidar.watch).mockClear()
         // @ts-ignore mock feature

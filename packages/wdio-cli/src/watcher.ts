@@ -75,10 +75,11 @@ export default class Watcher {
          * specs from the `wdio:specs` capability need to be resolved like the launcher does,
          * so we get file URLs for them rather than the plain paths or globs from the config
          */
-        const capSpecs = this._launcher.isMultiRemote
+        const capabilities = this._launcher.configParser.getCapabilities()
+        const capSpecs = this._launcher.isMultiRemote || !Array.isArray(capabilities)
             ? []
             : union(flattenDeep(
-                (this._launcher.configParser.getCapabilities() as Capabilities.RequestedStandaloneCapabilities[]).map((cap) => {
+                (capabilities as Capabilities.RequestedStandaloneCapabilities[]).map((cap) => {
                     const caps = 'alwaysMatch' in cap ? cap.alwaysMatch : cap
                     const capSpecs = caps['wdio:specs']
                     return Array.isArray(capSpecs)
