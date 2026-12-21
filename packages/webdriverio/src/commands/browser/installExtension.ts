@@ -57,24 +57,37 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
  * Point a directory argument at the extension root (the folder that contains `manifest.json`).
  * Path arguments run in Node. In the browser runner, pass `{ base64 }` instead.
  *
+ * Firefox can enable the installed extension in private browsing windows. Pass
+ * `{ allowPrivateBrowsing: true }` as the second argument, or on the `{ base64 }`
+ * object. The flag is sent as `moz:allowPrivateBrowsing` only when it is specified,
+ * so Firefox versions without it do not reject the request.
+ *
  * @alias browser.installExtension
  * @param {string|object} extension unpacked directory, `.zip` / `.xpi` / `.crx` path, or `{ base64: string }`
+ * @param {object} [options] Firefox options, e.g. `{ allowPrivateBrowsing: true }`
  * @return {String} extension id
  * @type utility
  * @uses protocol/webExtensionInstall
  */
 export async function installExtension (
     this: WebdriverIO.Browser,
-    extension: string | { base64: string }
+    extension: ExtensionInput,
+    options: InstallExtensionOptions | boolean = {}
 ): Promise<string> {
     if (!this.isBidi) {
         throw new Error('installExtension requires a WebDriver BiDi session (webExtension.install)')
     }
 
     const extensionData = await extensionDataFor.call(this, extension)
+    const allowPrivateBrowsing = allowPrivateBrowsingFor(extension, options)
+    const params: FirefoxWebExtensionInstallParameters = { extensionData }
+    if (typeof allowPrivateBrowsing === 'boolean') {
+        params['moz:allowPrivateBrowsing'] = allowPrivateBrowsing
+    }
+
     let result: Awaited<ReturnType<WebdriverIO.Browser['webExtensionInstall']>>
     try {
-        result = await this.webExtensionInstall({ extensionData })
+        result = await this.webExtensionInstall(params)
     } catch (err) {
         throw annotateWebExtensionError(err, 'webExtension.install')
     }
@@ -85,9 +98,18 @@ export async function installExtension (
     return id
 }
 
+interface InstallExtensionOptions {
+    allowPrivateBrowsing?: boolean
+}
+
+type ExtensionInput = string | ({ base64: string } & InstallExtensionOptions)
+type FirefoxWebExtensionInstallParameters = remote.WebExtensionInstallParameters & {
+    'moz:allowPrivateBrowsing'?: boolean
+}
+
 async function extensionDataFor (
     this: WebdriverIO.Browser,
-    extension: string | { base64: string }
+    extension: ExtensionInput
 ): Promise<remote.WebExtensionExtensionData> {
     if (isBase64Payload(extension)) {
         return { type: 'base64', value: extension.base64 }
@@ -99,12 +121,28 @@ async function extensionDataFor (
     return environment.value.extensionDataFromPath(extension, isRemoteSession(this))
 }
 
-function isBase64Payload (value: unknown): value is { base64: string } {
+function allowPrivateBrowsingFor (
+    extension: ExtensionInput,
+    options: InstallExtensionOptions | boolean
+): boolean | undefined {
+    if (typeof options === 'boolean') {
+        return options
+    }
+    if (typeof options.allowPrivateBrowsing === 'boolean') {
+        return options.allowPrivateBrowsing
+    }
+    return typeof extension === 'object' ? extension.allowPrivateBrowsing : undefined
+}
+
+function isBase64Payload (value: unknown): value is ExtensionInput & { base64: string } {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
         return false
     }
     const record = value as Record<string, unknown>
-    return Object.keys(record).length === 1 && typeof record.base64 === 'string'
+    const keys = Object.keys(record)
+    return keys.every((key) => key === 'base64' || key === 'allowPrivateBrowsing') &&
+        typeof record.base64 === 'string' &&
+        (typeof record.allowPrivateBrowsing === 'undefined' || typeof record.allowPrivateBrowsing === 'boolean')
 }
 
 /**

@@ -59,7 +59,7 @@ export default {
         POST: {
             command: 'installAddOn',
             description:
-                'Installs a new addon with the current session. This function will return an ID that may later be used to uninstall the addon using `uninstallAddon`.',
+                'Installs a new addon with the current session. This function will return an ID that may later be used to uninstall the addon using `uninstallAddon`. Set `allowPrivateBrowsing` to `true` to also enable the addon in private browsing windows (geckodriver 0.36 and later).',
             ref: 'https://github.com/SeleniumHQ/selenium/blob/586affe0cf675b1d5c8abc756defa4a46d95391b/javascript/node/selenium-webdriver/firefox.js#L647-L668',
             examples: [
                 [
@@ -67,6 +67,8 @@ export default {
                     "const extension = await fs.promises.readFile('/path/to/extension.zip')",
                     '// Load extension in Firefox',
                     "const id = await browser.installAddOn(extension.toString('base64'), false);",
+                    '// Also enable it in private browsing windows',
+                    "const privateId = await browser.installAddOn(extension.toString('base64'), true, true);",
                 ],
             ],
             parameters: [
@@ -82,6 +84,13 @@ export default {
                     description:
                         'temporary Flag indicating whether the extension should be installed temporarily - gets removed on restart',
                     required: true,
+                },
+                {
+                    name: 'allowPrivateBrowsing',
+                    type: 'boolean',
+                    description:
+                        'allowPrivateBrowsing If true, enable the addon in private browsing windows. Only send this when needed so older geckodriver versions do not reject the request.',
+                    required: false,
                 },
             ],
             returns: {
