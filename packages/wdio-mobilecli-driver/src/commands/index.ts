@@ -19,6 +19,7 @@ import { setTimeouts } from './browser/setTimeouts.js'
 import { elementClear } from './element/elementClear.js'
 import { elementClick } from './element/elementClick.js'
 import { elementSendKeys } from './element/elementSendKeys.js'
+import { getElementAttribute } from './element/getElementAttribute.js'
 import { getElementProperty } from './element/getElementProperty.js'
 import { getElementText } from './element/getElementText.js'
 import { isElementDisplayed } from './element/isElementDisplayed.js'
@@ -133,6 +134,7 @@ export const ELEMENT_COMMANDS: Record<string, Command> = {
     elementClear,
     elementClick,
     elementSendKeys,
+    getElementAttribute,
     getElementProperty,
     getElementText,
     isElementDisplayed,

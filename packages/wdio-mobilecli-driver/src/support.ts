@@ -27,6 +27,7 @@ export const SUPPORTED_PROTOCOL_COMMANDS: readonly string[] = [
     'elementClear',
     'elementClick',
     'elementSendKeys',
+    'getElementAttribute',
     'getElementProperty',
     'getElementText',
     'isElementDisplayed',
@@ -42,6 +43,7 @@ export const SUPPORTED_PROTOCOL_COMMANDS: readonly string[] = [
 export const PROTOCOL_COMMAND_NOTES: Readonly<Record<string, string>> = {
     findElement: 'Only the strategies `accessibility id`, `id`, `class name`, and a `css selector` that is only a class, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
     findElements: 'Only the strategies `accessibility id`, `id`, `class name`, and a `css selector` that is only a class, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
+    getElementAttribute: 'Not every attribute of Appium, see [Read an attribute](/docs/mobile-testing/mobilecli/writing-tests#read-an-attribute).',
     getElementProperty: 'Only the property `value`, other properties fail.',
     getTimeouts: 'Returns only `implicit`.',
     setTimeouts: 'Only `implicit` has an effect, see [Timeouts](/docs/mobile-testing/mobilecli/waiting#timeouts). `pageLoad` and `script` are ignored.'
@@ -122,6 +124,11 @@ export const SUPPORTED_COMMANDS: readonly SupportedCommand[] = [
         scope: 'element',
         command: 'getValue',
         note: 'See [Read an element](/docs/mobile-testing/mobilecli/writing-tests#read-an-element).'
+    },
+    {
+        scope: 'element',
+        command: 'getAttribute',
+        note: 'Returns what Appium returns, and does not wait. Not every attribute of Appium, see [Read an attribute](/docs/mobile-testing/mobilecli/writing-tests#read-an-attribute).'
     },
     {
         scope: 'element',

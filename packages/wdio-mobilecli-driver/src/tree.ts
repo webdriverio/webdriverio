@@ -47,6 +47,20 @@ export interface TreeNode {
     checked?: boolean
     selected?: boolean
     clickable?: boolean
+    /**
+     * Android only, from mobilecli 1.0.30: only there when true, `visible`
+     * only when false
+     */
+    checkable?: boolean
+    focusable?: boolean
+    longClickable?: boolean
+    password?: boolean
+    scrollable?: boolean
+    /**
+     * Android only, from mobilecli 1.0.30: the package of the app the
+     * element belongs to
+     */
+    package?: string
     children?: TreeNode[]
 }
 

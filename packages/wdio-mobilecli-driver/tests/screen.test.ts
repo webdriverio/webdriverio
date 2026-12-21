@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
-import { waitForActionable, waitForVisible } from '../src/screen.js'
+import { NOT_IN_TREE_HINT, waitForActionable, waitForVisible } from '../src/screen.js'
 import { IOS_TREE } from './__fixtures__/trees.js'
 import { NO_WAIT, createSession, findElementId, getMethods, mockScreen } from './__fixtures__/session.js'
 
@@ -145,11 +145,11 @@ describe('waitForActionable', () => {
     })
 
     it.each([
-        ['no matching element found', undefined],
-        ['element found but not visible', withGeneral({ rect: { x: 0, y: 0, width: 0, height: 0 } })],
-        ['element found but not visible', withGeneral({ visible: false })],
-        ['element found but not enabled', withGeneral({ enabled: false })]
-    ])('fails with "%s" after the timeout of WebdriverIO', async (reason, tree) => {
+        ['no matching element found', undefined, `. ${NOT_IN_TREE_HINT}`],
+        ['element found but not visible', withGeneral({ rect: { x: 0, y: 0, width: 0, height: 0 } }), ''],
+        ['element found but not visible', withGeneral({ visible: false }), ''],
+        ['element found but not enabled', withGeneral({ enabled: false }), '']
+    ])('fails with "%s" after the timeout of WebdriverIO', async (reason, tree, hint) => {
         const session = createSession(undefined, { timeout: 2000, interval: 100 })
         const { screen, fetchMock } = mockScreen(IOS_TREE)
         const general = await findElementId(session, 'accessibility id', GENERAL)
@@ -164,7 +164,7 @@ describe('waitForActionable', () => {
 
         expect(await waiting).toEqual(expect.objectContaining({
             name: 'MobilecliTimeoutError',
-            message: `Element with the selector "${GENERAL}" (accessibility id): ${reason} after 2000ms`
+            message: `Element with the selector "${GENERAL}" (accessibility id): ${reason} after 2000ms${hint}`
         }))
     })
 })
