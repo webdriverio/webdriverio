@@ -40,14 +40,14 @@ capabilities: [{<%
     } else if (answers.purpose === 'electron') { %>
         browserName: 'electron',
         // Electron service options
-        // see https://webdriver.io/docs/desktop-testing/electron/configuration/#service-options
+        // see https://webdriver.io/docs/desktop-testing/electron/configuration#service-options
         'wdio:electronServiceOptions': {<%
             if (answers.electronAppBinaryPath) { %>
             // custom path to app binary
-            appBinaryPath: '<%- answers.electronAppBinaryPath %>',<%
+            appBinaryPath: <%- JSON.stringify(answers.electronAppBinaryPath) %>,<%
             } %>
-            // custom application args
-            appArgs: []
+            // custom application args; they replace the default ['--no-sandbox']
+            // appArgs: ['--no-sandbox']
         }<%
     } else if (answers.purpose === 'tauri') { %>
         browserName: 'tauri',

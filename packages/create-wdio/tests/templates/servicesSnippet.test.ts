@@ -153,7 +153,7 @@ describe('generated config', () => {
 })
 
 describe('generated desktop config', () => {
-    const renderDesktop = (purpose: 'tauri' | 'dioxus', rawAnswers: Record<string, string> = {}, isUsingTypeScript = false) =>
+    const renderDesktop = (purpose: 'electron' | 'tauri' | 'dioxus', rawAnswers: Record<string, string> = {}, isUsingTypeScript = false) =>
         renderFile(CONFIG, {
             answers: {
                 services: [purpose],
@@ -194,6 +194,14 @@ describe('generated desktop config', () => {
 
         expect(config.services).toEqual([['tauri', { driverProvider: 'external' }]])
         expect(config.capabilities[0]['tauri:options'].application).toBe('./src-tauri/target/debug/app')
+    })
+
+    it('keeps the Electron service\'s default app args and escapes a Windows binary path', async () => {
+        const config = evaluate(await renderDesktop('electron', {
+            electronAppBinaryPath: 'C:\\Users\\me\\out\\app.exe'
+        }), 'win32')
+
+        expect(config.capabilities[0]['wdio:electronServiceOptions']).toEqual({ appBinaryPath: 'C:\\Users\\me\\out\\app.exe' })
     })
 
     it('types the Dioxus binary paths in a TypeScript config', async () => {
