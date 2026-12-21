@@ -16,5 +16,14 @@ runs:
         path: ${{ inputs.path }}
 
     - name: Extract Archive
-      run: unzip -q -o ${{ inputs.path }}/${{ inputs.filename }} -d ${{ inputs.path }}
+      # Git for Windows no longer ships unzip (git-for-windows/git#6585), so Windows uses 7-Zip.
+      run: |
+        if command -v unzip > /dev/null 2>&1; then
+          unzip -q -o "$ARCHIVE_DIR/$ARCHIVE_FILE" -d "$ARCHIVE_DIR"
+        else
+          7z x -y -bso0 -bsp0 "$ARCHIVE_DIR/$ARCHIVE_FILE" -o"$ARCHIVE_DIR"
+        fi
       shell: bash
+      env:
+        ARCHIVE_DIR: ${{ inputs.path }}
+        ARCHIVE_FILE: ${{ inputs.filename }}
