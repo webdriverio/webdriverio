@@ -359,6 +359,12 @@ describe('selector strategies helper', () => {
         expect(element.value).toBe('**/XCUIElementTypeCell[`name BEGINSWITH "D"`]/**/XCUIElementTypeButton')
     })
 
+    it('should find an element by class chain strategy (android only)', () => {
+        const element = findStrategy('-android class chain:**/android.widget.Button[`text == \'OK\'`]')
+        expect(element.using).toBe('-android class chain')
+        expect(element.value).toBe('**/android.widget.Button[`text == \'OK\'`]')
+    })
+
     it('should find an element by accessibility id', () => {
         const element = findStrategy('~foo')
         expect(element.using).toBe('accessibility id')
