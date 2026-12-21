@@ -1,5 +1,5 @@
 /// <reference types="@wdio/globals/types" />
-import pickBy from 'lodash.pickby'
+import pickBy from 'es-toolkit/compat/pickBy'
 import { remote } from 'webdriverio'
 import type { Argv, Options } from 'yargs'
 
