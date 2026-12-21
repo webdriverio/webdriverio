@@ -107,6 +107,16 @@ describe('getElementAttribute on Android', () => {
         expect(await read('checked')).toBe('false')
     })
 
+    it('asks for the version again if the server did not answer the first time', async () => {
+        const { read, session } = await onScreen([{ ...SWITCH, checkable: true }], { android: true })
+        const call = vi.spyOn(session.rpc, 'call').mockRejectedValueOnce(new Error('Could not reach the mobilecli server'))
+
+        await expect(read('checkable')).rejects.toThrow('Could not reach the mobilecli server')
+        expect(await read('checkable')).toBe('true')
+        expect(await read('checkable')).toBe('true')
+        expect(call.mock.calls.filter(([method]) => method === 'server.info')).toHaveLength(2)
+    })
+
     it('fails for an attribute that the UI tree does not have, without looking at the screen', async () => {
         const { read, fetchMock } = await onScreen([SWITCH], { android: true })
 

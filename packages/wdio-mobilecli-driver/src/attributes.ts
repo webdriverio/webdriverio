@@ -229,10 +229,11 @@ function isAtLeast (a: string, b: string) {
 /**
  * The version of the mobilecli server (`server.info`), asked once in a
  * session. A local build says `dev`.
+ * @throws if the server does not answer. That is not remembered: the next
+ *         attribute asks again.
  */
 async function getMobilecliVersion (session: Session) {
-    session.mobilecliVersion ??= await session.rpc.call<{ version?: string }>('server.info')
-        .then((info) => info?.version || 'unknown', () => 'unknown')
+    session.mobilecliVersion ??= (await session.rpc.call<{ version?: string }>('server.info'))?.version || 'unknown'
     return session.mobilecliVersion
 }
 
