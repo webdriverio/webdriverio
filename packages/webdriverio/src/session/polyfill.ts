@@ -22,7 +22,7 @@ export class PolyfillManager extends SessionManager {
     #registerScriptsListener = this.#registerScripts.bind(this)
 
     constructor(browser: WebdriverIO.Browser) {
-        super(browser, PolyfillManager.name)
+        super(browser, 'PolyfillManager')
         this.#browser = browser
 
         /**
