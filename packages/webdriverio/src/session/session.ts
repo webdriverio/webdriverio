@@ -1,6 +1,9 @@
 import { environment } from '../environment.js'
 
-const sessionManager = new Map<string, Map<WebdriverIO.Browser, SessionManager>>()
+/**
+ * keyed by the manager class, not by its name: a minifier can give two classes the same name or none
+ */
+const sessionManager = new Map<Function, Map<WebdriverIO.Browser, SessionManager>>()
 
 const listenerRegisteredSession = new Set<string>()
 
@@ -35,7 +38,7 @@ export class SessionManager {
 
     #onCommand(ev: { command: string }) {
         if (ev.command === 'deleteSession') {
-            const sessionManagerInstances = sessionManager.get(this.#scope)
+            const sessionManagerInstances = sessionManager.get(this.constructor)
             const sessionManagerInstance = sessionManagerInstances?.get(this.#browser)
             if (sessionManagerInstance && sessionManagerInstances) {
                 sessionManagerInstance.removeListeners()
@@ -87,11 +90,10 @@ export class SessionManager {
     }
 
     static getSessionManager<T extends SessionManager>(browser: WebdriverIO.Browser, Manager: new (browser: WebdriverIO.Browser) => T): T {
-        const scope = Manager.name
-        let sessionManagerInstances = sessionManager.get(scope)
+        let sessionManagerInstances = sessionManager.get(Manager)
         if (!sessionManagerInstances) {
             sessionManagerInstances = new Map()
-            sessionManager.set(scope, sessionManagerInstances)
+            sessionManager.set(Manager, sessionManagerInstances)
         }
 
         let sessionManagerInstance = sessionManagerInstances.get(browser)

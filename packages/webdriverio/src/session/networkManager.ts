@@ -31,7 +31,7 @@ export class NetworkManager extends SessionManager {
     #fetchErrorListener = this.#fetchError.bind(this)
 
     constructor(browser: WebdriverIO.Browser) {
-        super(browser, NetworkManager.name)
+        super(browser, 'NetworkManager')
         this.#browser = browser
 
         /**

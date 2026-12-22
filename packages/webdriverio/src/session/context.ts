@@ -179,7 +179,7 @@ export class ContextManager extends SessionManager {
     #destroyedListener: (destroyed: local.BrowsingContextInfo) => void
 
     constructor(browser: WebdriverIO.Browser) {
-        super(browser, ContextManager.name)
+        super(browser, 'ContextManager')
         this.#browser = browser
         const capabilities = this.#browser.capabilities
         /**
