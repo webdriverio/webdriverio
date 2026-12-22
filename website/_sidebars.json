@@ -387,7 +387,8 @@
               "items": [
                 "devtools/debug-webdriverio-tests",
                 "devtools/debug-selenium-tests",
-                "devtools/debug-nightwatch-tests"
+                "devtools/debug-nightwatch-tests",
+                "devtools/debug-with-an-agent"
               ]
             },
             {
