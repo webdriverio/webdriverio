@@ -36,11 +36,13 @@ export function nativeCandidates (node: SelectorNode): SnapshotCandidate[] {
     }
     if ((node.platform === 'ios' || node.platform === 'mac') && node.name) {
         out.push({ kind: 'predicate', selector: `-ios predicate string:name == ${JSON.stringify(node.name)}` })
-        out.push({ kind: 'class-chain', selector: `-ios class chain:**/${node.tag}[\`name == ${JSON.stringify(node.name)}\`]` })
+        if (!node.name.includes('`')) {
+            out.push({ kind: 'class-chain', selector: `-ios class chain:**/${node.tag}[\`name == ${JSON.stringify(node.name)}\`]` })
+        }
     }
     if (node.platform === 'android' && node.text) {
         const klass = node.className || node.tag
-        out.push({ kind: 'uiautomator', selector: `android=new UiSelector().text(${JSON.stringify(node.text)})` })
+        out.push({ kind: 'uiautomator', selector: `android=new UiSelector().text(${uiSelectorLiteral(node.text)})` })
         out.push({ kind: 'xpath', selector: `//${klass}[@text=${toXPathStringLiteral(node.text)}]` })
     }
     if (node.platform === 'windows' && node.name) {

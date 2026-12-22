@@ -248,7 +248,8 @@ function selectorInfo (platform: NativePlatform, tag: string, attrs: Record<stri
     return {
         platform,
         tag: platform === 'windows' ? (attrs.ControlType || localName(tag)) : macTag,
-        name: name || undefined,
+        // A Windows display name can fall back to AutomationId, but a Name XPath cannot.
+        name: (platform === 'windows' ? attrs.Name : name) || undefined,
         text: attrs.text || undefined,
         resourceId: attrs['resource-id'] || undefined,
         accessibilityId: platform === 'android'
@@ -299,7 +300,7 @@ const POSITIONAL_ATTRS: Record<'ios' | 'mac' | 'windows', string[]> = {
 function positionalOf (platform: NativePlatform, tag: string, attrs: Record<string, string>) {
     const bare = `//${tag}`
     if (platform === 'android') {
-        const keyOf = (method: string, value: string) => `android=new UiSelector().${method}(${method === 'resourceId' ? uiSelectorLiteral(value) : JSON.stringify(value)})`
+        const keyOf = (method: string, value: string) => `android=new UiSelector().${method}(${uiSelectorLiteral(value)})`
         const matches = ([['description', attrs['content-desc']], ['resourceId', attrs['resource-id']], ['text', attrs.text]] as const)
             .filter(([, value]) => value)
             .map(([method, value]) => keyOf(method, value))
@@ -317,28 +318,45 @@ function positionalOf (platform: NativePlatform, tag: string, attrs: Record<stri
     return { own, all: [bare, ...present.map(keyOf)], at: (n: number) => `(${own})[${n}]` }
 }
 
+interface IndexedNode {
+    name: string
+    candidates: SnapshotCandidate[]
+    selector: string
+    matches: string[]
+}
+
 function indexedSelectors (root: XmlNode, platform: NativePlatform) {
-    const seen = new Map<string, number>()
-    const out = new Map<XmlNode, { selector: string, matches: string[] }>()
+    const positions = new Map<string, number>()
+    const counts = new Map<string, number>()
+    const indexed = new Map<XmlNode, IndexedNode>()
     const visit = (xml: XmlNode) => {
         if (!isStructural(xml)) {
-            const { own, all, at } = positionalOf(platform, selectorInfo(platform, xml.name, xml.attrs, '').tag, xml.attrs)
-            out.set(xml, { selector: at((seen.get(own) || 0) + 1), matches: all })
-            for (const key of new Set(all)) {
-                seen.set(key, (seen.get(key) || 0) + 1)
+            const name = nameOf(platform, xml.name, xml.attrs)
+            const info = selectorInfo(platform, xml.name, xml.attrs, name)
+            const candidates = nativeCandidates(info)
+            const { own, all, at } = positionalOf(platform, info.tag, xml.attrs)
+            // Only actual positional matches contribute to the document-order index.
+            for (const key of all) {
+                positions.set(key, (positions.get(key) || 0) + 1)
             }
+            // Appium can match a hidden node even when build() omits its entire subtree.
+            // Count each selector once per element, including a candidate that is also positional.
+            for (const key of new Set([...all, ...candidates.map((candidate) => candidate.selector)])) {
+                counts.set(key, (counts.get(key) || 0) + 1)
+            }
+            indexed.set(xml, { name, candidates, selector: at(positions.get(own)!), matches: all })
         }
         xml.children.forEach(visit)
     }
     visit(root)
-    return out
+    return { indexed, counts }
 }
 
 interface BuildContext {
     platform: NativePlatform
     all?: boolean
     allocate: () => string
-    indexed: Map<XmlNode, { selector: string, matches: string[] }>
+    indexed: Map<XmlNode, IndexedNode>
 }
 
 function build (xml: XmlNode, ctx: BuildContext): Built | undefined {
@@ -357,7 +375,7 @@ function build (xml: XmlNode, ctx: BuildContext): Built | undefined {
         return undefined
     }
     const role = roleOf(platform, xml.name, xml.attrs)
-    const name = nameOf(platform, xml.name, xml.attrs)
+    const { name, candidates, matches, selector } = ctx.indexed.get(xml)!
     const children = xml.children.map((child) => build(child, ctx)).filter((child): child is Built => Boolean(child))
     const node: SnapshotNode = {
         role,
@@ -369,15 +387,13 @@ function build (xml: XmlNode, ctx: BuildContext): Built | undefined {
     }
     const refs = children.flatMap((child) => child.refs)
     const located = children.flatMap((child) => child.located)
-    const tagged = nativeCandidates(selectorInfo(platform, xml.name, xml.attrs, name))
     if (wantsRef(platform, xml.name, xml.attrs, role, name)) {
         const id = ctx.allocate()
         node.ref = id
         node.interactive = true
-        refs.push({ id, role, name: name || undefined, candidates: tagged })
+        refs.push({ id, role, name: name || undefined, candidates })
     }
-    const position = ctx.indexed.get(xml)!
-    located.push({ node, candidates: tagged.map((candidate) => candidate.selector), matches: position.matches, fallback: position.selector })
+    located.push({ node, candidates: candidates.map((candidate) => candidate.selector), matches, fallback: selector })
     return { node, refs, located }
 }
 
@@ -391,20 +407,15 @@ export interface ParsedNative {
 export function parseNativeSource (xml: string, platform: NativePlatform, opts: { all?: boolean, counter?: number } = {}): ParsedNative {
     let counter = opts.counter || 0
     const root = parseXml(xml)
-    const built = build(root, { platform, all: opts.all, allocate: () => `e${++counter}`, indexed: indexedSelectors(root, platform) })
+    const { indexed, counts } = indexedSelectors(root, platform)
+    const built = build(root, { platform, all: opts.all, allocate: () => `e${++counter}`, indexed })
     const tree = built?.node || { role: 'document' }
     const located = built?.located || []
-    const counts = new Map<string, number>()
-    for (const { candidates, matches } of located) {
-        for (const candidate of new Set([...candidates, ...matches])) {
-            counts.set(candidate, (counts.get(candidate) || 0) + 1)
-        }
-    }
     const fallbacks = new Map(located.flatMap(({ node, fallback }) => node.ref ? [[node.ref, fallback] as const] : []))
     const refs = (built?.refs || []).map((ref) => {
         const unique = ref.candidates.filter((candidate) => counts.get(candidate.selector) === 1)
-        const indexed: SnapshotCandidate = { kind: 'indexed', selector: fallbacks.get(ref.id)! }
-        return { ...ref, candidates: unique.length ? unique : [indexed] }
+        const fallback: SnapshotCandidate = { kind: 'indexed', selector: fallbacks.get(ref.id)! }
+        return { ...ref, candidates: unique.length ? unique : [fallback] }
     })
     return { tree, refs, located, counter }
 }

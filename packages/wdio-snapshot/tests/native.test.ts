@@ -59,6 +59,27 @@ describe('native snapshots', () => {
         expect(text('windows.xml', 'windows', { boxes: true })).toContain('[box=10,10,80,30]')
     })
 
+    it('does not count a Windows AutomationId as a match for a Name XPath', () => {
+        const xml = '<Window><Button AutomationId="save"/><Button Name="save"/></Window>'
+        const parsed = parseNativeSource(xml, 'windows')
+        expect(parsed.refs.map((ref) => ref.candidates)).toEqual([
+            [{ kind: 'accessibility-id', selector: '~save' }],
+            [{ kind: 'xpath', selector: '//Button[@Name="save"]' }]
+        ])
+        expect(parsed.located[1].fallback).toBe('(//Button[@Name="save"])[1]')
+    })
+
+    it('numbers Windows Name matches across hidden buttons but skips ID-only buttons', () => {
+        const parsed = parseNativeSource(`<Window>
+  <Button AutomationId="save"/>
+  <Button Name="save" IsOffscreen="True"/>
+  <Button Name="save"/>
+</Window>`, 'windows')
+        expect(parsed.refs[1].candidates).toEqual([
+            { kind: 'indexed', selector: '(//Button[@Name="save"])[2]' }
+        ])
+    })
+
     it('keeps only the candidates that one element has, and an indexed selector when none is left', () => {
         const xml = `<hierarchy>
   <android.widget.Button text="One" content-desc="go" clickable="true" displayed="true" bounds="[0,0][10,10]" resource-id="com.example:id/one" />
@@ -99,6 +120,49 @@ describe('native snapshots', () => {
         expect(selectors(ios.refs)).toEqual([
             ['(//XCUIElementTypeButton[@name="go"])[1]'],
             ['(//XCUIElementTypeButton[@name="go"])[2]']
+        ])
+    })
+
+    it('counts hidden subtrees for uniqueness without exposing them in the snapshot', () => {
+        const xml = `<hierarchy>
+  <group displayed="false"><button resource-id="app:id/save" clickable="true"/></group>
+  <button resource-id="app:id/save" clickable="true"/>
+  <button resource-id="app:id/save" displayed="false" clickable="true"/>
+</hierarchy>`
+        const visible = parseNativeSource(xml, 'android')
+        expect(visible.located).toHaveLength(1)
+        expect(visible.refs).toHaveLength(1)
+        expect(visible.refs[0].candidates).toEqual([
+            { kind: 'indexed', selector: 'android=new UiSelector().resourceId("app:id/save").instance(1)' }
+        ])
+        const all = parseNativeSource(xml, 'android', { all: true })
+        expect(all.refs[1].candidates).toEqual(visible.refs[0].candidates)
+    })
+
+    it('drops only the ambiguous candidates when the hidden copy comes later', () => {
+        const parsed = parseNativeSource(`<AppiumAUT>
+  <XCUIElementTypeButton name="Save" visible="true"/>
+  <XCUIElementTypeStaticText name="Save" visible="false"/>
+</AppiumAUT>`, 'ios')
+        expect(parsed.refs[0].candidates).toEqual([
+            { kind: 'class-chain', selector: '-ios class chain:**/XCUIElementTypeButton[`name == "Save"`]' }
+        ])
+    })
+
+    it('keeps literal backslashes in both unique and indexed UiSelectors', () => {
+        const parsed = parseNativeSource(`<hierarchy>
+  <button text="C:\\path &quot;x&quot;" clickable="true"/>
+  <button text="a\\b" clickable="true"/>
+  <button text="a\\b" clickable="true"/>
+  <button content-desc="c\\d" clickable="true"/>
+  <button content-desc="c\\d" clickable="true"/>
+</hierarchy>`, 'android')
+        expect(parsed.refs.map((ref) => ref.candidates[0].selector)).toEqual([
+            'android=new UiSelector().text("C:\\path \\"x\\"")',
+            'android=new UiSelector().text("a\\b").instance(0)',
+            'android=new UiSelector().text("a\\b").instance(1)',
+            'android=new UiSelector().description("c\\d").instance(0)',
+            'android=new UiSelector().description("c\\d").instance(1)'
         ])
     })
 
