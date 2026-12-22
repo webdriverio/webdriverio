@@ -68,7 +68,7 @@ Locator resolution (`$`, `$$`, `findElement(s)`), Selenium's `executeScript` pol
 
 A trace-mode action row carries a capture of the page: a screenshot, the accessibility tree and element list, plus the page source on a native app. Each capture costs page reads through the driver, so every adapter takes one only for commands that can change the page. Reads and waits (`getText`, `isDisplayed`, `waitForDisplayed`, …) and assertions take none: their rows still appear in the trace and show the capture of the last command that took one. The first traced command of each test is captured even when it is a read, so a test that starts by reading has a frame to show (on Nightwatch's `describe`/`it` interface, the first command of each module).
 
-Selenium, Nightwatch and Python capture every other command, including ones that can navigate without being in the allow-list (`executeScript`, `actions`, Nightwatch `submitForm`), and take one more capture at a test's end when reads follow its last capture, so reads after a click that navigates show the page the click led to. On a native app the Python capture is the screenshot alone.
+Selenium, Nightwatch and Python capture every other command, including ones that can navigate without being in the allow-list (`executeScript`, `actions`, Nightwatch `submitForm`), and take one more capture at a test's end when reads follow its last capture, so reads after a click that navigates show the page the click led to.
 
 ### Waits
 
@@ -84,8 +84,8 @@ What each adapter shows:
 |---|---|---|
 | WebdriverIO | `waitUntil` and the `waitFor*` family | The commands a `waitUntil` condition issued, and the polls of an element wait (such as `isExisting`). |
 | Nightwatch | `waitUntil` and the `waitForElement*` family | The commands a `waitUntil` condition issued. A `waitForElement*` row has no children: Nightwatch polls for the element through its own transport, which the plugin does not see. |
-| Selenium (Node.js) | `driver.wait(...)`. `until.elementLocated` is `waitForElementLocated` (`Element.waitForExist`) on its locator, `until.elementIsVisible` is `waitForElementVisible` (`Element.waitForDisplayed`), and any other condition is `wait` (`Browser.waitForFunction`), labelled with the condition's description. | The commands the condition issued. An element wait's `findElement(s)` polls nest in the live dashboard but are left out of the trace, like every locator lookup. |
-| Selenium (Python) | `WebDriverWait(...).until(...)` and `until_not(...)`. `EC.presence_of_element_located` is `waitForElementLocated` (`Element.waitForExist`), `EC.visibility_of_element_located` is `waitForElementVisible` (`Element.waitForDisplayed`), and any other condition, every `until_not` included, is `wait` (`Browser.waitForFunction`), labelled with the condition (an `expected_conditions` condition by its name and arguments). | As for Node.js. |
+| Selenium (JavaScript) | `driver.wait(...)`. `until.elementLocated` is `waitForElementLocated` (`Element.waitForExist`) on its locator, `until.elementIsVisible` is `waitForElementVisible` (`Element.waitForDisplayed`), and any other condition is `wait` (`Browser.waitForFunction`), labelled with the condition's description. | The commands the condition issued. An element wait's `findElement(s)` polls nest in the live dashboard but are left out of the trace, like every locator lookup. |
+| Selenium (Python) | `WebDriverWait(...).until(...)` and `until_not(...)`. `EC.presence_of_element_located` is `waitForElementLocated` (`Element.waitForExist`), `EC.visibility_of_element_located` is `waitForElementVisible` (`Element.waitForDisplayed`), and any other condition, every `until_not` included, is `wait` (`Browser.waitForFunction`), labelled with the condition (an `expected_conditions` condition by its name and arguments). | As for JavaScript. |
 
 ## Output format — `traceFormat`
 
@@ -232,12 +232,14 @@ Writes a `devtools-artifacts-<sessionId>.json` next to the trace — a generic i
 - **Off by default.** It **auto-enables** when an Allure reporter is detected — WebdriverIO's `@wdio/allure-reporter` in the config, or an active Selenium `allure-js-commons` runtime.
 - **Nightwatch is opt-in**: it has no live Allure signal to auto-detect against (`nightwatch-allure` is post-hoc), so it never auto-enables — set it explicitly if you want the manifest.
 
+The manifest is format version 2 (`manifestVersion: 2`). Artifact paths are relative to the manifest's directory, so the directory can move; a path on another Windows drive stays absolute. The attempt that decided a test carries `final: true`. A `specFile` under the run's working directory is stored relative to it, and one outside it stays as the adapter reported it, so it can still be absolute. Without a `TRACEPARENT`, every attempt of one test shares a trace id derived from `DEVTOOLS_RUN_ID` and the test's uid. Field-level reference: [`artifacts-manifest.ts`](https://github.com/webdriverio/devtools/blob/main/packages/shared/src/artifacts-manifest.ts).
+
 ## Assertions — `captureAssertions`
 
 Assertions surface as first-class action rows in the trace (on by default; set `captureAssertions: false` to opt out):
 
 - **`node:assert`** — captured across all three JavaScript adapters as `assert.<method>` rows. The Python adapter captures Python's own `assert` statement the same way; see the Python tab of [Selenium → Assertions](/docs/devtools/selenium#assertions).
-- **WebdriverIO `expect`** — passing *and* failing `expect(...)` matchers (`expect($el).toHaveText(...)`, `toBeExisting()`, …) appear as `expect.<matcher>` rows carrying the expected value, the element's source location, and a snapshot; the matcher's internal polling commands are suppressed so only the assertion shows.
+- **WebdriverIO `expect`** — passing *and* failing `expect(...)` matchers (`expect($el).toHaveText(...)`, `toBeExisting()`, …) appear as `expect.<matcher>` rows carrying the expected value, the element's source location, and a snapshot; the matcher's internal polling commands are suppressed so only the assertion shows. An `expect` on a plain value (`expect(text).toContain('x')`) runs the matcher bundled from Jest, which fires none of WebdriverIO's assertion hooks; it is still an `expect.<matcher>` row, passing or failing, placed at the `expect` call, and a failing one carries the matcher's message. This covers the global `expect` and `import { expect } from '@wdio/globals'`; an `expect` in a `waitUntil` condition nests under the wait's row, one row that each poll replaces. An element or browser matcher given its own options, such as `toHaveText('x', { wait: 0 })`, fires no hook either in expect-webdriverio up to 8.1.0; it still folds into the read it made, as one `expect.<matcher>` row.
 - **Nightwatch `browser.assert.*` / `browser.verify.*`** — native assertions surface as `assert.<m>` / `verify.<m>` rows.
 
 Passing assertions render green; failing ones render red with the error message.
@@ -256,7 +258,7 @@ When the trace is written, the run prints a table to stderr with each read's cou
 
 - The JavaScript adapters issue every read of a capture at once and the driver serves them in order, so a read's time from issue to settle includes waiting behind the reads before it. The `svc` columns subtract that wait and give the read's own cost; `process` is the in-process step that turns the reads into a snapshot, and `capture` the whole capture.
 - With no CDP screencast (Safari, Appium), the [`filmstrip`](#dense-filmstrip--filmstrip) recorder polls a screenshot every 200 ms, sharing the driver with the captures. A last `filmstrip recorder:` line counts the screenshots it took and their time from issue to settle, the ticks it let pass and why (`driver busy`: a command or a capture held the driver; `fresh frame`: a capture's screenshot taken less than one interval earlier is already the frame; `shot in flight`: its previous screenshot had not answered yet), and how many per-action capture screenshots it kept as frames. CDP push mode takes no screenshots and prints no line.
-- The Python adapter reads one thing at a time and times the screenshot and the two page reads, in the same record format. It times only the commands that take a capture; on a native app it reads the screenshot alone, and a filmstrip-only frame is not timed.
+- The Python adapter reads one thing at a time and times the screenshot and the two page reads, in the same record format. It times only the commands that take a capture; on a native app it reads the screenshot and the page source, and a filmstrip-only frame is not timed.
 
 The variable only measures: nothing is captured differently, and with it unset nothing is timed or written. It works the same on every adapter.
 
