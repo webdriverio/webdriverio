@@ -252,8 +252,6 @@ The player frames the recording as the device it ran on. Then:
 
 A selector that fails with "element not found" while the screenshot shows the element usually means the element's id, label or text differs from the selector; the **A11y** tab shows what the app really exposes. Locators there read in Appium's form, such as `android=new UiSelector()…` or `-ios predicate string:…`.
 
-![The trace player stepping through a native iOS Settings test: selecting each Appium command shows the device screen after it, the A11y tab shows the app's element tree, and the Log tab shows the command's parameters and result](/img/devtools/debug-appium-trace.gif)
-
 To open a trace without installing anything, drop the folder on [trace.webdriver.io](https://trace.webdriver.io); the file is read in your browser tab and uploaded nowhere.
 
 ## Replay a test that fails only in CI
@@ -290,7 +288,7 @@ Each attempt writes its own folder, with a `-retry1` suffix on the retry. Open b
 
 Leave out `mode: 'trace'` (or the `--devtools-trace-*` options under pytest, and pass `--devtools` instead) to open the DevTools dashboard while the test runs. It shows each command and its screenshot as it happens. The element tree per step is recorded in trace mode only.
 
-![A native iOS Settings test on an iPhone simulator in the DevTools dashboard, with each Appium command listed next to the device screen](/img/devtools/mobile-tests.gif)
+![A native iOS Settings test on an iPhone simulator in the DevTools dashboard, with each test's Appium commands listed under it and the device screen beside them](/img/devtools/mobile-tests.gif)
 
 ## Hand a failure to a coding agent
 
