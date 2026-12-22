@@ -77,7 +77,7 @@ The DevTools dashboard opens in a new browser window and fills in as the test ru
 
 `browser.assert` and `browser.verify` checks, including `.not` ones, are rows of their own carrying the expected and actual values.
 
-## Debug a test that fails only in CI
+## Debug a test that passes locally but fails in CI
 
 CI has no screen to open a dashboard on, so record a trace instead. Switch to trace mode only in CI:
 

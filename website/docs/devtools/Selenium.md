@@ -11,6 +11,8 @@ Selenium WebDriver adapter for [WebdriverIO DevTools](https://github.com/webdriv
 
 JavaScript works with **Mocha**, **Jest**, **Cucumber**, or a plain script - the plugin auto-detects the runner and wires test boundaries accordingly. Python works with **pytest** or a plain script, and under pytest needs no changes to your test files at all.
 
+To find out why a test fails, on your machine or only in CI, follow [Debug Selenium Tests](/docs/devtools/debug-selenium-tests). This page is the reference for every setup and option.
+
 Pick your language in the tabs below; the choice follows you down the page.
 
 ## Installation
