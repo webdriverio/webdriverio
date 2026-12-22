@@ -33,6 +33,12 @@ describe('native selectors', () => {
         })[0]).toEqual({ kind: 'resource-id', selector: 'android=new UiSelector().resourceId("text_input")' })
     })
 
+    it('keeps the predicate but skips the class chain when a name contains a backtick', () => {
+        expect(nativeCandidates({ platform: 'ios', tag: 'XCUIElementTypeButton', name: 'a `b' })).toEqual([
+            { kind: 'predicate', selector: '-ios predicate string:name == "a `b"' }
+        ])
+    })
+
     it('builds an iOS predicate and class chain', () => {
         expect(nativeCandidates({
             platform: 'ios',

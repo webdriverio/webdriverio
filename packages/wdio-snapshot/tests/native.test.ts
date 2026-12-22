@@ -102,6 +102,49 @@ describe('native snapshots', () => {
         ])
     })
 
+    it('counts hidden subtrees for uniqueness without exposing them in the snapshot', () => {
+        const xml = `<hierarchy>
+  <group displayed="false"><button resource-id="app:id/save" clickable="true"/></group>
+  <button resource-id="app:id/save" clickable="true"/>
+  <button resource-id="app:id/save" displayed="false" clickable="true"/>
+</hierarchy>`
+        const visible = parseNativeSource(xml, 'android')
+        expect(visible.located).toHaveLength(1)
+        expect(visible.refs).toHaveLength(1)
+        expect(visible.refs[0].candidates).toEqual([
+            { kind: 'indexed', selector: 'android=new UiSelector().resourceId("app:id/save").instance(1)' }
+        ])
+        const all = parseNativeSource(xml, 'android', { all: true })
+        expect(all.refs[1].candidates).toEqual(visible.refs[0].candidates)
+    })
+
+    it('drops only the ambiguous candidates when the hidden copy comes later', () => {
+        const parsed = parseNativeSource(`<AppiumAUT>
+  <XCUIElementTypeButton name="Save" visible="true"/>
+  <XCUIElementTypeStaticText name="Save" visible="false"/>
+</AppiumAUT>`, 'ios')
+        expect(parsed.refs[0].candidates).toEqual([
+            { kind: 'class-chain', selector: '-ios class chain:**/XCUIElementTypeButton[`name == "Save"`]' }
+        ])
+    })
+
+    it('keeps literal backslashes in both unique and indexed UiSelectors', () => {
+        const parsed = parseNativeSource(`<hierarchy>
+  <button text="C:\\path &quot;x&quot;" clickable="true"/>
+  <button text="a\\b" clickable="true"/>
+  <button text="a\\b" clickable="true"/>
+  <button content-desc="c\\d" clickable="true"/>
+  <button content-desc="c\\d" clickable="true"/>
+</hierarchy>`, 'android')
+        expect(parsed.refs.map((ref) => ref.candidates[0].selector)).toEqual([
+            'android=new UiSelector().text("C:\\path \\"x\\"")',
+            'android=new UiSelector().text("a\\b").instance(0)',
+            'android=new UiSelector().text("a\\b").instance(1)',
+            'android=new UiSelector().description("c\\d").instance(0)',
+            'android=new UiSelector().description("c\\d").instance(1)'
+        ])
+    })
+
     it('numbers indexed selectors in document order across hidden nodes', () => {
         const android = parseNativeSource(`<hierarchy>
   <android.widget.TextView text="x" displayed="false" bounds="[0,0][0,0]" />
