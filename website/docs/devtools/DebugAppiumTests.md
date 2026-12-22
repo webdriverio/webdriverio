@@ -288,6 +288,8 @@ Each attempt writes its own folder, with a `-retry1` suffix on the retry. Open b
 
 Leave out `mode: 'trace'` (or the `--devtools-trace-*` options under pytest, and pass `--devtools` instead) to open the DevTools dashboard while the test runs. It shows each command and its screenshot as it happens. The element tree per step is recorded in trace mode only.
 
+![A native iOS Settings test on an iPhone simulator in the DevTools dashboard, with each Appium command listed next to the device screen](/img/devtools/mobile-tests.gif)
+
 ## Hand a failure to a coding agent
 
 Every trace contains `transcript.md`, a Markdown summary of the test's commands with their selectors, values and errors. Point your agent at the failed test's trace and ask it to read `transcript.md` first, or click **Copy** on the player's **Transcript** tab. [AI Agents](/docs/ai-agents) covers the rest of that setup.
