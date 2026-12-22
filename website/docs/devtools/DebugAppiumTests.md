@@ -252,6 +252,8 @@ The player frames the recording as the device it ran on. Then:
 
 A selector that fails with "element not found" while the screenshot shows the element usually means the element's id, label or text differs from the selector; the **A11y** tab shows what the app really exposes. Locators there read in Appium's form, such as `android=new UiSelector()…` or `-ios predicate string:…`.
 
+![The trace player stepping through a native iOS Settings test: selecting each Appium command shows the device screen after it, the A11y tab shows the app's element tree, and the Log tab shows the command's parameters and result](/img/devtools/debug-appium-trace.gif)
+
 To open a trace without installing anything, drop the folder on [trace.webdriver.io](https://trace.webdriver.io); the file is read in your browser tab and uploaded nowhere.
 
 ## Replay a test that fails only in CI
