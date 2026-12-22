@@ -94,6 +94,11 @@ const SERIALIZER_HELPER = `
         return !Object.prototype.hasOwnProperty.call(value, Symbol.toStringTag);
     }
 
+    function __wdioIsWindow(value) {
+        // The window of a frame belongs to another realm, so \`instanceof Window\` misses it.
+        return __wdioTag(value) === '[object Window]' && !Object.prototype.hasOwnProperty.call(value, Symbol.toStringTag);
+    }
+
     function __wdioArrayBufferToBase64(buffer) {
         if (typeof btoa !== 'function') {
             throw new Error('Unable to encode Blob data: btoa is not available');
@@ -147,7 +152,7 @@ const SERIALIZER_HELPER = `
         if (typeof Node !== 'undefined' && value instanceof Node) {
             return true;
         }
-        if (typeof Window !== 'undefined' && value instanceof Window) {
+        if (__wdioIsWindow(value)) {
             return true;
         }
         if (value instanceof Date || value instanceof RegExp) {
