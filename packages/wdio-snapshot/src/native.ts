@@ -248,7 +248,8 @@ function selectorInfo (platform: NativePlatform, tag: string, attrs: Record<stri
     return {
         platform,
         tag: platform === 'windows' ? (attrs.ControlType || localName(tag)) : macTag,
-        name: name || undefined,
+        // A Windows display name can fall back to AutomationId, but a Name XPath cannot.
+        name: (platform === 'windows' ? attrs.Name : name) || undefined,
         text: attrs.text || undefined,
         resourceId: attrs['resource-id'] || undefined,
         accessibilityId: platform === 'android'
@@ -325,6 +326,7 @@ interface IndexedNode {
 }
 
 function indexedSelectors (root: XmlNode, platform: NativePlatform) {
+    const positions = new Map<string, number>()
     const counts = new Map<string, number>()
     const indexed = new Map<XmlNode, IndexedNode>()
     const visit = (xml: XmlNode) => {
@@ -333,12 +335,16 @@ function indexedSelectors (root: XmlNode, platform: NativePlatform) {
             const info = selectorInfo(platform, xml.name, xml.attrs, name)
             const candidates = nativeCandidates(info)
             const { own, all, at } = positionalOf(platform, info.tag, xml.attrs)
+            // Only actual positional matches contribute to the document-order index.
+            for (const key of all) {
+                positions.set(key, (positions.get(key) || 0) + 1)
+            }
             // Appium can match a hidden node even when build() omits its entire subtree.
             // Count each selector once per element, including a candidate that is also positional.
             for (const key of new Set([...all, ...candidates.map((candidate) => candidate.selector)])) {
                 counts.set(key, (counts.get(key) || 0) + 1)
             }
-            indexed.set(xml, { name, candidates, selector: at(counts.get(own)!), matches: all })
+            indexed.set(xml, { name, candidates, selector: at(positions.get(own)!), matches: all })
         }
         xml.children.forEach(visit)
     }

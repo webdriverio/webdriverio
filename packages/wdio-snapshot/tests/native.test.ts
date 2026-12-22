@@ -59,6 +59,27 @@ describe('native snapshots', () => {
         expect(text('windows.xml', 'windows', { boxes: true })).toContain('[box=10,10,80,30]')
     })
 
+    it('does not count a Windows AutomationId as a match for a Name XPath', () => {
+        const xml = '<Window><Button AutomationId="save"/><Button Name="save"/></Window>'
+        const parsed = parseNativeSource(xml, 'windows')
+        expect(parsed.refs.map((ref) => ref.candidates)).toEqual([
+            [{ kind: 'accessibility-id', selector: '~save' }],
+            [{ kind: 'xpath', selector: '//Button[@Name="save"]' }]
+        ])
+        expect(parsed.located[1].fallback).toBe('(//Button[@Name="save"])[1]')
+    })
+
+    it('numbers Windows Name matches across hidden buttons but skips ID-only buttons', () => {
+        const parsed = parseNativeSource(`<Window>
+  <Button AutomationId="save"/>
+  <Button Name="save" IsOffscreen="True"/>
+  <Button Name="save"/>
+</Window>`, 'windows')
+        expect(parsed.refs[1].candidates).toEqual([
+            { kind: 'indexed', selector: '(//Button[@Name="save"])[2]' }
+        ])
+    })
+
     it('keeps only the candidates that one element has, and an indexed selector when none is left', () => {
         const xml = `<hierarchy>
   <android.widget.Button text="One" content-desc="go" clickable="true" displayed="true" bounds="[0,0][10,10]" resource-id="com.example:id/one" />
