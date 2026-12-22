@@ -24,6 +24,7 @@ import { runProgram, getPackageVersion, detectPackageManager,
 
 } from '../src/utils.js'
 import { parseAnswers } from '../src/cli/utils.js'
+import { resolve as resolveModule } from 'import-meta-resolve'
 import path from 'node:path'
 import { readPackageUp } from 'read-package-up'
 import type { Questionnair } from '../src/types.js'
@@ -51,6 +52,11 @@ vi.mock('child_process', () => {
     }
     return m
 })
+vi.mock('import-meta-resolve', () => ({
+    resolve: vi.fn().mockImplementation(() => {
+        throw new Error('Cannot find package')
+    })
+}))
 vi.mock('inquirer')
 vi.mock('read-package-up')
 vi.mock('ejs')
@@ -627,6 +633,47 @@ test('npmInstall', async () => {
     await npmInstall(parsedAnswers, 'next')
     expect(installPackages).toBeCalledTimes(1)
     expect(vi.mocked(installPackages).mock.calls).toMatchSnapshot()
+})
+
+// the generated "wdio" script needs a local @wdio/cli (#13774)
+describe('npmInstall adds the CLI itself', () => {
+    const answers = () => ({
+        rawAnswers: { services: [], preset: '' },
+        projectRootCorrect: false,
+        projectRoot: '/foo/bar',
+        isUsingTypeScript: false,
+        framework: 'mocha',
+        packagesToInstall: [],
+        // assert on the package list alone, without invoking the installer
+        npmInstall: false
+    } as any)
+
+    it('installs @wdio/cli when the project cannot resolve it', async () => {
+        const parsedAnswers = answers()
+        await npmInstall(parsedAnswers, 'latest')
+        expect(parsedAnswers.packagesToInstall).toContain('@wdio/cli@latest')
+    })
+
+    it('respects the npm tag when adding @wdio/cli', async () => {
+        const parsedAnswers = answers()
+        await npmInstall(parsedAnswers, 'next')
+        expect(parsedAnswers.packagesToInstall).toContain('@wdio/cli@next')
+    })
+
+    it('does not add @wdio/cli when the project already resolves it', async () => {
+        vi.mocked(resolveModule).mockReturnValueOnce('file:///foo/bar/node_modules/@wdio/cli/index.js')
+        const parsedAnswers = answers()
+        await npmInstall(parsedAnswers, 'latest')
+        expect(parsedAnswers.packagesToInstall).not.toContain('@wdio/cli@latest')
+        expect(parsedAnswers.packagesToInstall).not.toContain('@wdio/cli')
+    })
+
+    // a bare directory URL would resolve from the parent, missing its node_modules
+    it('resolves the CLI from inside the project, not from its parent', async () => {
+        vi.mocked(resolveModule).mockClear()
+        await npmInstall(answers(), 'latest')
+        expect(resolveModule).toHaveBeenCalledWith('@wdio/cli', expect.stringMatching(/\/package\.json$/))
+    })
 })
 
 test.each([

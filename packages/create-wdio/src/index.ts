@@ -1,14 +1,11 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { execSync } from 'node:child_process'
 
 import chalk from 'chalk'
 import semver from 'semver'
 import { Command, Option } from 'commander'
-import { resolve } from 'import-meta-resolve'
 
-import { runProgram, getPackageVersion } from './utils.js'
+import { runProgram, getPackageVersion, isCLIInstalled } from './utils.js'
 import {
     ANSWER_FLAGS, ANSWER_FLAGS_HELP, AnswerFlagError, answerFlagUsage, answerFlagsToArgs, describeAnswerFlag, parseAnswerFlags
 } from './answerFlags.js'
@@ -148,29 +145,4 @@ export async function createWebdriverIO(opts: ProgramOpts) {
         ...(opts.npmTag ? ['--npm-tag', opts.npmTag] : []),
         ...answerFlagsToArgs(opts)
     ].filter(i => !!i), { cwd: root }, true)
-}
-
-async function isCLIInstalled(path: string) {
-    try {
-        // can be replaced with import.meta.resolve('@wdio/cli', new URL(`file:///${root}`).href) in the future
-        // check if the cli is installed in the project
-        resolve('@wdio/cli', pathToFileURL(path).href)
-        return true
-    } catch {
-        // check of the cli is installed globally
-        // wrap in try/catch as it can fail on Windows
-        try {
-            const output = execSync('npm ls -g', {
-                encoding: 'utf-8',
-                stdio: ['ignore', 'pipe', 'ignore']
-            })
-            if (output.includes('@wdio/cli')) {
-                return true
-            }
-        } catch {
-            return false
-        }
-
-        return false
-    }
 }
