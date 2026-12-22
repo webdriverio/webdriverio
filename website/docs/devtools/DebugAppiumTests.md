@@ -1,13 +1,13 @@
 ---
 id: debug-appium-tests
 title: Debug Appium Tests
-description: "Record an Appium test run step by step, with a screenshot and the app's element tree for every command, and replay it after it fails, on Android and iOS, on your machine and in CI."
+description: "Record an Appium test run step by step, with a screenshot and the app's element tree after each step that changes the screen, and replay it after it fails, on Android and iOS, on your machine and in CI."
 ---
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-A failing Appium test gives you an error, such as a `NoSuchElementError` or a timed-out wait, but not what the screen showed or which elements were on it at that moment. [WebdriverIO DevTools](/docs/devtools) records an Appium test run step by step: every command with its arguments and result, a screenshot after it, and, in a native app, the element tree the app had at that point. You replay the recording after the run, so you can see why a test failed without running it again. It works with WebdriverIO, Selenium (JavaScript), Nightwatch and Python with the Appium client, on Android and iOS, for native apps, hybrid apps and mobile browsers. It runs on your machine and in your CI, and the recording is a file you keep.
+A failing Appium test gives you an error, such as a `NoSuchElementError` or a timed-out wait, but not what the screen showed or which elements were on it at that moment. [WebdriverIO DevTools](/docs/devtools) records an Appium test run step by step: every command with its arguments and result and, after each command that can change the screen (a tap, typing, a swipe), a screenshot and, in a native app, the element tree the app had at that point. You replay the recording after the run, so you can see why a test failed without running it again. It works with WebdriverIO, Selenium (JavaScript), Nightwatch and Python with the Appium client, on Android and iOS, for native apps, hybrid apps and mobile browsers. It runs on your machine and in your CI, and the recording is a file you keep.
 
 ## What a recording contains
 
@@ -204,7 +204,7 @@ pytest --devtools-trace-granularity test --devtools-trace-policy retain-on-failu
 </TabItem>
 </Tabs>
 
-The trace of each failed test is written to a `test-results/` folder (next to your WebdriverIO config, or next to the test files for the other adapters). Open it in the trace player:
+The trace of each failed test is written to a `test-results/` folder: next to your WebdriverIO config (or inside `outputDir` if you set one), and next to the test files for the other adapters. With the examples above, open it in the trace player from the project root:
 
 <Tabs groupId="devtools-appium">
 <TabItem value="wdio" label="WebdriverIO" default>
@@ -217,21 +217,21 @@ npx show-trace test-results/
 <TabItem value="selenium" label="Selenium (JavaScript)">
 
 ```sh
-npx show-trace test-results/
+npx show-trace test/test-results/
 ```
 
 </TabItem>
 <TabItem value="nightwatch" label="Nightwatch">
 
 ```sh
-npx show-trace test-results/
+npx show-trace tests/test-results/
 ```
 
 </TabItem>
 <TabItem value="python" label="Python">
 
 ```sh
-npx -p @wdio/devtools-backend show-trace test-results/
+npx -p @wdio/devtools-backend show-trace tests/test-results/
 ```
 
 </TabItem>
@@ -240,7 +240,7 @@ npx -p @wdio/devtools-backend show-trace test-results/
 The player frames the recording as the device it ran on. Then:
 
 1. Select the failed test. The **Actions** list shows its Appium commands in the order they ran, and the one that failed is marked.
-2. Step through the commands, or scrub the filmstrip. The screen shows the screenshot taken after each command.
+2. Step through the commands, or scrub the filmstrip. The screen shows the screenshot taken after the selected command. Reads, waits and element lookups take no capture of their own: they show the one from the last command that could change the screen. A wait that timed out therefore shows the app as it was when the wait began, not when it gave up.
 3. Use the bottom tabs to find the cause:
 
 | You want to know | Look at |
@@ -256,7 +256,7 @@ To open a trace without installing anything, drop the folder on [trace.webdriver
 
 ## Replay a test that fails only in CI
 
-The same configuration works in CI, where no window can open. Upload `test-results/` as a build artifact and open it as above; with `retain-on-failure`, a green run leaves nothing to upload. On GitHub Actions:
+The same configuration works in CI, where no window can open. Upload the `test-results/` folders as a build artifact and open it as above; with `retain-on-failure`, a green run leaves nothing to upload. On GitHub Actions:
 
 ```yaml title=".github/workflows/test.yml"
       - name: Upload DevTools traces
