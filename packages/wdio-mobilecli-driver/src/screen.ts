@@ -3,7 +3,7 @@ import { ELEMENT_KEY } from 'webdriver'
 
 import { PACKAGE_NAME, SUPPORTED_STRATEGIES } from './constants.js'
 import { ElementError, type Observation } from './elements.js'
-import { findNodes, isNodeEnabled, isNodeVisible, toTreeSelector, type DumpResult, type TreeNode } from './tree.js'
+import { findNodes, isNodeEnabled, isNodeOnScreen, isNodeVisible, toTreeSelector, type DumpResult, type TreeNode } from './tree.js'
 import type { DeviceInfo, DeviceInfoResult, Session, TextOptions } from './types.js'
 
 const log = logger(PACKAGE_NAME)
@@ -230,7 +230,7 @@ export async function waitForStillScreen (session: Session) {
     }
 }
 
-type Check = 'visible' | 'actionable'
+type Check = 'visible' | 'onScreen' | 'actionable'
 
 /**
  * Why an element that Appium finds may not be in the UI tree of mobilecli,
@@ -258,6 +258,8 @@ function getReason (node: TreeNode | undefined, check: Check) {
  * Wait until an element passes a check.
  * - `visible`, for a command that reads from the element. It is
  *   `locator.resolveVisible()` of Mobilewright.
+ * - `onScreen`, for a command that reads where the element is: it is
+ *   visible, and at least a part of it is on the screen, see `isOnScreen`.
  * - `actionable`, for a command that uses the element: it is visible,
  *   enabled, and at the same place in two looks at the screen, so it is not
  *   moving. It is `locator.resolveActionable()` of Mobilewright.
@@ -276,14 +278,17 @@ async function waitFor (session: Session, elementId: string, check: Check): Prom
 
     while (true) {
         seen = seen || await look(session, elementId)
-        const reason = getReason(seen?.node, check)
+        let reason = getReason(seen?.node, check)
+        if (!reason && check === 'onScreen' && !await isOnScreen(session, seen!.node)) {
+            reason = 'element found but not on the screen'
+        }
 
         if (seen && !reason) {
             /**
              * an element that keeps moving is used where it is when the
              * time is up, the same as in Mobilewright
              */
-            if (check === 'visible' || seen.stable || Date.now() >= deadline) {
+            if (check !== 'actionable' || seen.stable || Date.now() >= deadline) {
                 return seen.node
             }
             await sleep(stabilityDelay)
@@ -310,8 +315,31 @@ export function waitForVisible (session: Session, elementId: string) {
     return waitFor(session, elementId, 'visible')
 }
 
+export function waitForOnScreen (session: Session, elementId: string) {
+    return waitFor(session, elementId, 'onScreen')
+}
+
 export function waitForActionable (session: Session, elementId: string) {
     return waitFor(session, elementId, 'actionable')
+}
+
+/**
+ * Whether at least a part of an element is on the screen. On iOS the UI
+ * tree also has the elements that are scrolled away, so the driver looks
+ * whether the element is on the screen, as XCUITest does. On Android these
+ * elements are not in the tree.
+ */
+export async function isOnScreen (session: Session, node: TreeNode) {
+    const size = session.device.screenSize
+    if (session.device.platform === 'android' || !size) {
+        return true
+    }
+    /**
+     * most elements are on the screen in portrait and in landscape, which
+     * saves a call
+     */
+    const shortest = Math.min(size.width, size.height)
+    return isNodeOnScreen(node, { width: shortest, height: shortest }) || isNodeOnScreen(node, await getScreenSize(session))
 }
 
 /**

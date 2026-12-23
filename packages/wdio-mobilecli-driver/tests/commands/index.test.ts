@@ -166,7 +166,7 @@ describe('addApiCommands', () => {
         const fetchMock = mockServer({ 'device.io.text': () => ({ status: 'ok' }), 'device.io.keys': () => ({ status: 'ok' }) })
         const original = vi.fn()
 
-        await getBrowserCommands(session).keys.call({ options: { hostname: 'example.com' } }, original, ['hi', 'Enter'])
+        await getBrowserCommands(session).keys.call({ emit: vi.fn(), options: { hostname: 'example.com' } }, original, ['hi', 'Enter'])
 
         expect(getRequests(fetchMock)).toEqual([
             { method: 'device.io.text', params: { deviceId: ANDROID_DEVICE.id, text: 'hi' } },
@@ -186,10 +186,38 @@ describe('addApiCommands', () => {
         const fetchMock = mockServer({ 'device.io.swipe': () => ({ status: 'ok' }), 'device.dump.ui': () => ({ elements: [] }) })
         const original = vi.fn()
 
-        await getBrowserCommands(session).swipe.call({}, original, { from: { x: 10, y: 20 }, to: { x: 30, y: 40 } })
+        await getBrowserCommands(session).swipe.call({ emit: vi.fn() }, original, { from: { x: 10, y: 20 }, to: { x: 30, y: 40 } })
 
         expect(getRequests(fetchMock)[0]).toEqual({ method: 'device.io.swipe', params: { deviceId: ANDROID_DEVICE.id, x1: 10, y1: 20, x2: 30, y2: 40 } })
         expect(original).not.toHaveBeenCalled()
+    })
+
+    it('runs swipe() and keys() of the browser as a command of the session: logged, with the timeout of now', async () => {
+        const session = createSession(ANDROID_DEVICE)
+        session.timeouts.implicit = 0
+        mockServer({ 'device.io.swipe': () => ({ status: 'ok' }), 'device.dump.ui': () => ({ elements: [] }), 'device.io.text': () => ({ status: 'ok' }) })
+        const browser = { emit: vi.fn(), options: { hostname: 'example.com' } }
+        const commands = getBrowserCommands(session)
+
+        await commands.swipe.call(browser, vi.fn(), { from: { x: 10, y: 20 }, to: { x: 30, y: 40 } })
+        expect(session.wait.timeout).toBe(0)
+        await commands.keys.call(browser, vi.fn(), 'hi')
+
+        expect(browser.emit.mock.calls.map(([event, { command }]) => `${event} ${command}`))
+            .toEqual(['command swipe', 'result swipe', 'command keys', 'result keys'])
+    })
+
+    it('does not run swipe() or keys() of the browser after the session has ended', async () => {
+        const session = createSession(ANDROID_DEVICE)
+        const fetchMock = mockServer({})
+        session.ended = true
+        const commands = getBrowserCommands(session)
+        const browser = { emit: vi.fn() }
+
+        await expect(commands.swipe.call(browser, vi.fn(), { from: { x: 10, y: 20 }, to: { x: 30, y: 40 } }))
+            .rejects.toThrow('Can not run "swipe": the session session-1 has ended')
+        await expect(commands.keys.call(browser, vi.fn(), 'hi')).rejects.toThrow('Can not run "keys": the session session-1 has ended')
+        expect(fetchMock).not.toHaveBeenCalled()
     })
 
     /**

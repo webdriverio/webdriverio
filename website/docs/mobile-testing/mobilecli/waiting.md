@@ -19,7 +19,8 @@ export const config: WebdriverIO.Config = {
 | Command | Waits until the element |
 |---|---|
 | `click()`, `tap()`, `setValue()`, `addValue()`, `clearValue()`, and a finger that moves to an element in `dragAndDrop()`, `longPress()` or `browser.action('pointer')` | is on the screen, is visible, is enabled, and does not move: it is at the same place in two reads of the screen. |
-| `getText()`, `getValue()`, `getLocation()`, `getSize()` | is on the screen and is visible. |
+| `getText()`, `getValue()` | is on the screen and is visible. |
+| `getLocation()`, `getSize()` | is visible, and at least a part of it is on the screen. On iOS the UI tree also has the elements that are scrolled away: the engine waits until such an element is scrolled onto the screen, the same as `isDisplayed()` says. |
 
 An element is visible if mobilecli says so, or else if it has a size. An element that keeps moving is used where it is when the time is up.
 

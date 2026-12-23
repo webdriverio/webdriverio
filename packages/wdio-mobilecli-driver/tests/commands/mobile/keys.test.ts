@@ -82,6 +82,15 @@ describe('keys', () => {
         ])
     })
 
+    it('types the shifted character of a digit or punctuation with only shift held, as on a US keyboard of the WebDriver spec', async () => {
+        expect(await send([KEY.Shift, '1;/', KEY.Semicolon, KEY.Equals, 'é'])).toEqual([['text', { text: '!:?:+É' }]])
+        expect(await send([KEY.Shift, '`1234567890-=[]\\;\',./'])).toEqual([['text', { text: '~!@#$%^&*()_+{}|:"<>?' }]])
+    })
+
+    it('types the digits of the numpad with shift held, and the characters that have no shifted one', async () => {
+        expect(await send([KEY.Shift, KEY['Numpad 1'], KEY.Add, '€'])).toEqual([['text', { text: '1+€' }]])
+    })
+
     it('presses Command for Key.Ctrl on a Mac and Control elsewhere, as the key actions of WebdriverIO do', async () => {
         expect(await send(['WDIO_CONTROL', 'a'], { browser: A_MAC })).toEqual([['keys', { keys: ['cmd+a'] }]])
         expect(await send(['WDIO_CONTROL', 'a'], { browser: NOT_A_MAC })).toEqual([['keys', { keys: ['ctrl+a'] }]])

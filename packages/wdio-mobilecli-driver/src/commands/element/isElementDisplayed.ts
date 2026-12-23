@@ -1,5 +1,5 @@
-import { getNode, getScreenSize } from '../../screen.js'
-import { isNodeOnScreen, isNodeVisible } from '../../tree.js'
+import { getNode, isOnScreen } from '../../screen.js'
+import { isNodeVisible } from '../../tree.js'
 import type { Session } from '../../types.js'
 
 /**
@@ -18,17 +18,5 @@ import type { Session } from '../../types.js'
  */
 export async function isElementDisplayed (session: Session, elementId: string) {
     const node = await getNode(session, elementId)
-    if (node === null || !isNodeVisible(node)) {
-        return false
-    }
-    const size = session.device.screenSize
-    if (session.device.platform === 'android' || !size) {
-        return true
-    }
-    /**
-     * most elements are on the screen in portrait and in landscape, which
-     * saves a call
-     */
-    const shortest = Math.min(size.width, size.height)
-    return isNodeOnScreen(node, { width: shortest, height: shortest }) || isNodeOnScreen(node, await getScreenSize(session))
+    return node !== null && isNodeVisible(node) && isOnScreen(session, node)
 }

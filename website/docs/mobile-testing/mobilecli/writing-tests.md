@@ -133,6 +133,7 @@ import { Key } from 'webdriverio'
 await $('~input-email').click()
 await browser.keys('Hello')                      // types the text
 await browser.keys([Key.Shift, 'abc'])           // types "ABC"
+await browser.keys([Key.Shift, '1'])             // types "!"
 await browser.keys([Key.ArrowLeft, Key.Backspace])
 await browser.keys([Key.Command, 'a'])           // selects all on iOS; use Key.Control on Android
 await browser.keys(Key.Enter)
@@ -140,6 +141,7 @@ await browser.keys(Key.Enter)
 
 A modifier holds for every key after it in the same call, until `Key.NULL`. The engine types text with mobilecli, as `setValue()` does, and presses other keys with `device.io.keys`. It knows Backspace, Tab, Enter, Return, Escape, Space, Delete, the arrows, Home, End, Page Up, Page Down and F1 to F12, with Shift, Control, Alt and Command. Some keys work differently than with Appium:
 
+- With only Shift held, the engine types the text: a letter as its capital, and a digit or punctuation as on a US keyboard (`!` for `1`, `:` for `;`), as the WebDriver spec says.
 - `Key.Ctrl` is Command when the test runs on a Mac, as in WebdriverIO. Android does not select all with Command+A, so use `Key.Control` there.
 - On iOS, Appium only types: it leaves out modifiers, arrows and function keys. The engine presses them.
 - On Android a modifier only works with a to z, 0 to 9 and Space. iOS takes any character.
@@ -250,7 +252,7 @@ await $('~button-LOGIN').click()
 |---|---|
 | `getText()` | The text of the element. If it has none, its label (the `content-desc` on Android). If it has none either, its value. |
 | `getValue()` | The value of the element, for example what is typed in a field. An empty string if it has none. |
-| `getLocation()`, `getSize()` | The place or size of the element, in points on iOS and in pixels on Android, as with Appium. They wait until the element is visible, and never return the place of an element that can not be seen, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting). |
+| `getLocation()`, `getSize()` | The place or size of the element, in points on iOS and in pixels on Android, as with Appium. They wait until the element is visible and on the screen, and never return the place of an element that can not be seen, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting). |
 | `isDisplayed()` | Whether the element is on the screen and visible. `false` for an element that is not there. |
 | `isEnabled()` | Whether the element is enabled. `false` for an element that is not there. |
 

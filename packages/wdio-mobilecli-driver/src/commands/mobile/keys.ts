@@ -68,6 +68,17 @@ const CHARACTERS: Record<string, string> = {
 }
 
 /**
+ * What a key types together with Shift, from the table of shifted keys of
+ * the WebDriver spec (a US keyboard). A letter types its capital, every
+ * other key the same character. The keys of the numpad are not in it.
+ */
+const SHIFTED: Record<string, string> = {
+    ...Object.fromEntries([...'`1234567890-=[]\\;\',./'].map((key, i) => [key, '~!@#$%^&*()_+{}|:"<>?'[i]])),
+    [UNICODE_CHARACTERS.Semicolon]: ':',
+    [UNICODE_CHARACTERS.Equals]: '+'
+}
+
+/**
  * what the driver sends: text to type, or keys to press
  */
 type Step = { text: string } | { keys: string[] }
@@ -163,7 +174,7 @@ export function toSteps (sequence: string[], platform: Session['device']['platfo
                 throw notSupported(key)
             }
             if ([...held].every((modifier) => modifier === 'shift')) {
-                type(held.has('shift') ? character.toUpperCase() : character)
+                type(held.has('shift') ? SHIFTED[key] ?? character.toUpperCase() : character)
                 continue
             }
             const name = character === ' ' ? 'space' : character.toLowerCase()

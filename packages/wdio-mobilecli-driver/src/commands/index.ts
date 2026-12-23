@@ -113,12 +113,22 @@ export function getApiCommands (session: Session): Record<string, ApiCommand> {
  *   `device.io.swipe`, see `swipe`.
  */
 export function getBrowserApiCommands (session: Session): Record<string, BrowserApiCommand> {
+    /**
+     * through `wrapCommand`, as the commands of the session: it takes the
+     * timeout that `browser.setTimeout()` set, fails once the session has
+     * ended, and logs the command
+     */
+    const swipeCommand = wrapCommand(session, 'swipe', swipe)
+    const keysCommand = wrapCommand(session, 'keys', function (this: Client, session: Session, value: unknown) {
+        return keys(session, value, this)
+    })
+
     return {
         swipe (_original, options?: SwipeOptions) {
-            return swipe(session, options)
+            return swipeCommand.call(this, options)
         },
         keys (_original, value?: unknown) {
-            return keys(session, value, this)
+            return keysCommand.call(this, value)
         }
     }
 }
@@ -263,7 +273,7 @@ function wrapCommand (session: Session, name: string, command: Command) {
             session.wait = getWaitOptions(session, this.options)
             log.info('COMMAND', commandCallStructure(name, shownArgs))
             this.emit('command', event)
-            const value = await command(session, ...args as never[])
+            const value = await command.call(this, session, ...args as never[])
             log.info('RESULT', value)
             this.emit('result', { ...event, result: { value } })
             return value
