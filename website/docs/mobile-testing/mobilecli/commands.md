@@ -12,13 +12,26 @@ The Mobilecli engine is in beta and supports a part of the WebdriverIO API. This
 The command "<name>" is not supported by @wdio/mobilecli-driver
 ```
 
-The name in that message is the protocol command that WebdriverIO sent, which can differ from the command in your test. For example `$('~login').click({ x: 10 })` reports `performActions`.
+The name in that message is the protocol command that WebdriverIO sent, which can differ from the command in your test. For example `browser.saveScreenshot()` reports `takeScreenshot`.
 
 ## Supported
 
 <SupportedCommands />
 
 The `expect` matchers that use these commands work as well, such as `toHaveText()`, `toBeDisplayed()` and `toBeEnabled()`.
+
+## Not supported
+
+These need a keyboard or a mouse, or keep a finger on the screen from one command to the next. mobilecli plays a gesture as one movement of the fingers, and lifts all of them at the end, so the engine does not support them:
+
+| What | Use instead |
+|---|---|
+| Key actions: `browser.action('key')` | [`browser.keys()`](/docs/mobile-testing/mobilecli/writing-tests#press-keys), or `setValue()` and `addValue()` to type into a field |
+| Wheel actions: `browser.action('wheel')` | `swipe()` or `scrollIntoView()` |
+| A finger that stays on the screen after `perform()`: `perform(true)`, and `releaseActions()` after it | One `browser.action('pointer')` with the whole movement, which ends with `up()` |
+| Mouse buttons: `click({ button: 'right' })`, `down({ button: 1 })` | `click()`, or `longPress()`, which opens a context menu on a touch screen |
+
+They fail with an error that names what is not supported.
 
 ## Not supported yet
 
@@ -27,7 +40,7 @@ These work with [Appium](/docs/appium) and are not built for the Mobilecli engin
 | Area | Examples |
 |---|---|
 | Selectors | XPath, `-ios predicate string`, `-ios class chain`, chained `$('~list').$('~item')` |
-| Gestures | `swipe()`, `scrollIntoView()`, `longPress()`, `pinch()`, `zoom()`, `dragAndDrop()`, `click()` and `tap()` with options, `browser.tap({ x, y })` |
+| Gestures | `pinch()`, `zoom()`, `tap()` with options, `browser.tap({ x, y })` |
 | Screen | `takeScreenshot()`, `saveScreenshot()`, orientation |
 | Apps during a test | `launchApp()`, `closeApp()`, installing or stopping an app. To start an app, use [`mobilecli:app`](/docs/mobile-testing/mobilecli/configuration#apps). |
 | Hybrid apps | `getContexts()`, `switchContext()`, webviews |

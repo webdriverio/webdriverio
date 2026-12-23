@@ -187,6 +187,14 @@ export function isNodeVisible (node: TreeNode) {
 }
 
 /**
+ * Whether a part of an element is on a screen of this size. The UI tree of
+ * iOS also has the elements that are scrolled away.
+ */
+export function isNodeOnScreen ({ rect }: TreeNode, screen: { width: number, height: number }) {
+    return rect.x < screen.width && rect.y < screen.height && rect.x + rect.width > 0 && rect.y + rect.height > 0
+}
+
+/**
  * mobilecli only sends `enabled` for an element that is not
  */
 export function isNodeEnabled (node: TreeNode) {

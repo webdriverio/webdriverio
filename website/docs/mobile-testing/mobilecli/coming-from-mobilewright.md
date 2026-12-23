@@ -30,8 +30,12 @@ describe('Login', () => {
 | `locator.clear()` | `$(selector).clearValue()` | `device.io.tap`, `device.io.fill` with no text |
 | | `$(selector).addValue(text)` | `device.io.tap`, `device.io.text` |
 | | `$(selector).setValue(text)`, `addValue(text)` on an iOS picker wheel | `device.io.picker.set` |
+| `locator.swipe({ direction })`, `screen.swipe(direction)` | `browser.swipe({ direction, scrollableElement })` | `device.io.swipe` |
+| `locator.scrollIntoViewIfNeeded()` | `$(selector).scrollIntoView({ scrollableElement })` | `device.dump.ui`, `device.io.swipe` |
+| `screen.gesture()` | `browser.action('pointer')` | `device.io.gesture` |
+| `locator.boundingBox()` | `$(selector).getLocation()` | `device.dump.ui` |
 | `locator.getText()`, `getValue()` | `$(selector).getText()`, `getValue()` | `device.dump.ui` |
-| `locator.isVisible()`, `isEnabled()` | `$(selector).isDisplayed()`, `isEnabled()` | `device.dump.ui` |
+| `locator.isVisible()`, `isEnabled()` | `$(selector).isDisplayed()`, `isEnabled()`. On iOS, `isDisplayed()` is `false` for an element that is scrolled off the screen, where `isVisible()` is `true` | `device.dump.ui` |
 | `locator.isChecked()`, `isSelected()`, `isFocused()` | `$(selector).getAttribute(name)` with `checked` (on iOS `value`, which is `'1'` or `'0'` for a switch), `selected` or `focused`, see [Read an attribute](/docs/mobile-testing/mobilecli/writing-tests#read-an-attribute) | `device.dump.ui` |
 | `screen.keyboard.hide()`, `isVisible()` | `browser.hideKeyboard()`, `isKeyboardShown()` | `device.io.keyboard.hide`, `device.io.keyboard.status` |
 | `screen.viewTree()` | `browser.getPageSource()` | `device.dump.ui` |

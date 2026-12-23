@@ -18,10 +18,12 @@ export const config: WebdriverIO.Config = {
 
 | Command | Waits until the element |
 |---|---|
-| `click()`, `tap()`, `setValue()`, `addValue()`, `clearValue()` | is on the screen, is visible, is enabled, and does not move: it is at the same place in two reads of the screen. |
-| `getText()`, `getValue()` | is on the screen and is visible. |
+| `click()`, `tap()`, `setValue()`, `addValue()`, `clearValue()`, and a finger that moves to an element in `dragAndDrop()`, `longPress()` or `browser.action('pointer')` | is on the screen, is visible, is enabled, and does not move: it is at the same place in two reads of the screen. |
+| `getText()`, `getValue()`, `getLocation()`, `getSize()` | is on the screen and is visible. |
 
 An element is visible if mobilecli says so, or else if it has a size. An element that keeps moving is used where it is when the time is up.
+
+The engine never reads the text, place or size of an element that can not be seen. This differs from Appium and the WebDriver protocol: there `getLocation()` and `getSize()` return at once, also for a hidden element, and a finger moves to an element without waiting for it.
 
 If the time is up, the command fails with the reason:
 

@@ -4,9 +4,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import logger from '@wdio/logger'
 import { CommandRuntimeOptions } from 'webdriver'
 
-import { addElementCommands, getProtocolCommands, getShownArgs } from '../../src/commands/index.js'
+import { addApiCommands, getProtocolCommands, getShownArgs } from '../../src/commands/index.js'
 import type { Session } from '../../src/types.js'
-import { IOS_DEVICE, getRequests } from '../__fixtures__/server.js'
+import { ANDROID_DEVICE, IOS_DEVICE, getRequests, mockServer } from '../__fixtures__/server.js'
 import { createSession, findElementId, getMethods, mockInput } from '../__fixtures__/session.js'
 
 vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdio/logger')))
@@ -33,8 +33,8 @@ describe('getProtocolCommands', () => {
     it('has the browser and the element commands of the driver', () => {
         for (const name of [
             'deleteSession', 'findElement', 'findElements', 'getPageSource', 'getTimeouts', 'getWindowHandle', 'hideKeyboard',
-            'isKeyboardShown', 'setTimeouts', 'elementClear', 'elementClick', 'elementSendKeys', 'getElementAttribute',
-            'getElementProperty', 'getElementText', 'isElementDisplayed', 'isElementEnabled'
+            'isKeyboardShown', 'performActions', 'releaseActions', 'setTimeouts', 'elementClear', 'elementClick', 'elementSendKeys',
+            'getElementAttribute', 'getElementProperty', 'getElementRect', 'getElementText', 'isElementDisplayed', 'isElementEnabled'
         ]) {
             expect(client[name]).toEqual(expect.any(Function))
         }
@@ -143,15 +143,54 @@ describe('getShownArgs', () => {
     })
 })
 
-describe('addElementCommands', () => {
-    const getCommands = (session = createSession()) => {
-        const client = { overwriteCommand: vi.fn() }
-        expect(addElementCommands(client, session)).toBe(client)
-        return Object.fromEntries(client.overwriteCommand.mock.calls.map(([name, command, options]) => {
-            expect(options).toEqual({ attachToElement: true })
-            return [name, command]
-        }))
+describe('addApiCommands', () => {
+    /**
+     * the commands that the driver replaces, of an element or of the browser
+     */
+    const getReplaced = (session: Session, attachToElement: boolean) => {
+        const client = { overwriteCommand: vi.fn(), swipe: vi.fn(), keys: vi.fn() }
+        expect(addApiCommands(client, session)).toBe(client)
+        return Object.fromEntries(client.overwriteCommand.mock.calls
+            .filter(([, , options]) => options.attachToElement === attachToElement)
+            .map(([name, command]) => [name, command]))
     }
+    const getCommands = (session = createSession()) => getReplaced(session, true)
+    const getBrowserCommands = (session = createSession()) => getReplaced(session, false)
+
+    it('changes swipe() and keys() of the browser and no other command of the browser', () => {
+        expect(Object.keys(getBrowserCommands())).toEqual(['swipe', 'keys'])
+    })
+
+    it('makes keys() of the browser device.io.text and device.io.keys, and not the key actions of WebdriverIO', async () => {
+        const session = createSession(ANDROID_DEVICE)
+        const fetchMock = mockServer({ 'device.io.text': () => ({ status: 'ok' }), 'device.io.keys': () => ({ status: 'ok' }) })
+        const original = vi.fn()
+
+        await getBrowserCommands(session).keys.call({ options: { hostname: 'example.com' } }, original, ['hi', 'Enter'])
+
+        expect(getRequests(fetchMock)).toEqual([
+            { method: 'device.io.text', params: { deviceId: ANDROID_DEVICE.id, text: 'hi' } },
+            { method: 'device.io.keys', params: { deviceId: ANDROID_DEVICE.id, keys: ['return'] } }
+        ])
+        expect(original).not.toHaveBeenCalled()
+    })
+
+    it('does not change swipe() of a client that does not have it, as one of the webdriver package', () => {
+        const client = { overwriteCommand: vi.fn() }
+        addApiCommands(client, createSession())
+        expect(client.overwriteCommand.mock.calls.map(([name]) => name)).toEqual(['tap', 'setValue'])
+    })
+
+    it('makes swipe() of the browser one device.io.swipe and not the actions of WebdriverIO', async () => {
+        const session = createSession(ANDROID_DEVICE)
+        const fetchMock = mockServer({ 'device.io.swipe': () => ({ status: 'ok' }), 'device.dump.ui': () => ({ elements: [] }) })
+        const original = vi.fn()
+
+        await getBrowserCommands(session).swipe.call({}, original, { from: { x: 10, y: 20 }, to: { x: 30, y: 40 } })
+
+        expect(getRequests(fetchMock)[0]).toEqual({ method: 'device.io.swipe', params: { deviceId: ANDROID_DEVICE.id, x1: 10, y1: 20, x2: 30, y2: 40 } })
+        expect(original).not.toHaveBeenCalled()
+    })
 
     /**
      * an element of WebdriverIO, for the commands that the driver replaces

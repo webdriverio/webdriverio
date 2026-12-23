@@ -6,7 +6,7 @@ import { getEnvironmentVars } from 'webdriver'
 import type { Automation, Capabilities } from '@wdio/types'
 
 import { installAndLaunchApp } from './apps.js'
-import { addElementCommands, getProtocolCommands } from './commands/index.js'
+import { addApiCommands, getProtocolCommands } from './commands/index.js'
 import { ElementRegistry } from './elements.js'
 import { MobilecliNotFoundError, findMobilecli } from './binary.js'
 import { DEFAULT_HOSTNAME, DEFAULT_REQUEST_TIMEOUT, LOCAL_HOSTNAMES, PACKAGE_NAME, PLATFORM_NAMES } from './constants.js'
@@ -83,7 +83,7 @@ export default class MobilecliDriver {
         )
 
         log.info(`Session ${session.id} runs on ${device.name} (${device.platform} ${device.version || ''}, ${device.id})`)
-        return addElementCommands(monad(session.id, customCommandWrapper, implicitWaitExclusionList), session)
+        return addApiCommands(monad(session.id, customCommandWrapper, implicitWaitExclusionList), session)
     }
 
     static attachToSession (): never {

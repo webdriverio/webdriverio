@@ -15,16 +15,21 @@ import { getTimeouts } from './browser/getTimeouts.js'
 import { hideKeyboard } from './browser/hideKeyboard.js'
 import { isKeyboardShown } from './browser/isKeyboardShown.js'
 import { getWindowHandle } from './browser/getWindowHandle.js'
+import { performActions } from './browser/performActions.js'
+import { releaseActions } from './browser/releaseActions.js'
 import { setTimeouts } from './browser/setTimeouts.js'
 import { elementClear } from './element/elementClear.js'
 import { elementClick } from './element/elementClick.js'
 import { elementSendKeys } from './element/elementSendKeys.js'
 import { getElementAttribute } from './element/getElementAttribute.js'
 import { getElementProperty } from './element/getElementProperty.js'
+import { getElementRect } from './element/getElementRect.js'
 import { getElementText } from './element/getElementText.js'
 import { isElementDisplayed } from './element/isElementDisplayed.js'
 import { isElementEnabled } from './element/isElementEnabled.js'
 import { setElementValue } from './element/setElementValue.js'
+import { keys } from './mobile/keys.js'
+import { swipe, type SwipeOptions } from './mobile/swipe.js'
 
 const log = logger(PACKAGE_NAME)
 
@@ -47,15 +52,17 @@ interface ApiElement extends Client {
 
 type ApiCommand = (this: ApiElement, original: unknown, ...args: unknown[]) => Promise<unknown>
 
+type BrowserApiCommand = (this: Client, original: unknown, ...args: never[]) => Promise<unknown>
+
 /**
  * a client that WebdriverIO commands can be changed on
  */
 interface CommandClient {
-    overwriteCommand (name: string, func: ApiCommand, options: { attachToElement: boolean }): void
+    overwriteCommand (name: string, func: ApiCommand | BrowserApiCommand, options: { attachToElement: boolean }): void
 }
 
 /**
- * Commands of the WebdriverIO API that the driver gives its own meaning,
+ * Commands of an element of the WebdriverIO API that the driver gives its own meaning,
  * because WebdriverIO sends them in a way that is made for Appium. Only
  * these two: a command that is replaced does not get the wait of
  * WebdriverIO for an element that is not on the screen yet, so every other
@@ -98,9 +105,37 @@ export function getApiCommands (session: Session): Record<string, ApiCommand> {
     }
 }
 
-export function addElementCommands<T> (client: T, session: Session): T {
+/**
+ * Commands of the browser of the WebdriverIO API that the driver does with
+ * a command of mobilecli, in place of the actions of the WebDriver protocol
+ * that WebdriverIO sends. `performActions` stays for `browser.action()`.
+ * - `browser.swipe()`, and with it `scrollIntoView()`, is one
+ *   `device.io.swipe`, see `swipe`.
+ */
+export function getBrowserApiCommands (session: Session): Record<string, BrowserApiCommand> {
+    return {
+        swipe (_original, options?: SwipeOptions) {
+            return swipe(session, options)
+        },
+        keys (_original, value?: unknown) {
+            return keys(session, value, this)
+        }
+    }
+}
+
+export function addApiCommands<T> (client: T, session: Session): T {
     for (const [name, command] of Object.entries(getApiCommands(session))) {
         (client as CommandClient).overwriteCommand(name, command, { attachToElement: true })
+    }
+    /**
+     * Only where WebdriverIO gave the client the command: a client of the
+     * `webdriver` package has no `swipe()`, and `overwriteCommand` fails for
+     * a command of the browser that is not there.
+     */
+    for (const [name, command] of Object.entries(getBrowserApiCommands(session))) {
+        if (typeof (client as Record<string, unknown>)[name] === 'function') {
+            (client as CommandClient).overwriteCommand(name, command, { attachToElement: false })
+        }
     }
     return client
 }
@@ -127,6 +162,8 @@ export const BROWSER_COMMANDS: Record<string, Command> = {
     getWindowHandle,
     hideKeyboard,
     isKeyboardShown,
+    performActions,
+    releaseActions,
     setTimeouts
 }
 
@@ -136,6 +173,7 @@ export const ELEMENT_COMMANDS: Record<string, Command> = {
     elementSendKeys,
     getElementAttribute,
     getElementProperty,
+    getElementRect,
     getElementText,
     isElementDisplayed,
     isElementEnabled

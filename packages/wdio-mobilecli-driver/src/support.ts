@@ -23,12 +23,15 @@ export const SUPPORTED_PROTOCOL_COMMANDS: readonly string[] = [
     'getWindowHandle',
     'hideKeyboard',
     'isKeyboardShown',
+    'performActions',
+    'releaseActions',
     'setTimeouts',
     'elementClear',
     'elementClick',
     'elementSendKeys',
     'getElementAttribute',
     'getElementProperty',
+    'getElementRect',
     'getElementText',
     'isElementDisplayed',
     'isElementEnabled'
@@ -45,7 +48,10 @@ export const PROTOCOL_COMMAND_NOTES: Readonly<Record<string, string>> = {
     findElements: 'Only the strategies `accessibility id`, `id`, `class name`, and a `css selector` that is only a class, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
     getElementAttribute: 'Not every attribute of Appium, see [Read an attribute](/docs/mobile-testing/mobilecli/writing-tests#read-an-attribute).',
     getElementProperty: 'Only the property `value`, other properties fail.',
+    getElementRect: 'Waits until the element is visible, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting).',
     getTimeouts: 'Returns only `implicit`.',
+    performActions: 'Only actions of the type `pointer`, played as fingers on the screen: no `key` actions (use `browser.keys()`), no `wheel` actions and no mouse buttons. Every finger has to lift at the end. A move to an element waits until it is visible, enabled and not moving. See [Not supported](/docs/mobile-testing/mobilecli/commands#not-supported).',
+    releaseActions: 'Does nothing: every finger lifts at the end of `performActions`, so nothing stays pressed.',
     setTimeouts: 'Only `implicit` has an effect, see [Timeouts](/docs/mobile-testing/mobilecli/waiting#timeouts). `pageLoad` and `script` are ignored.'
 }
 
@@ -93,13 +99,43 @@ export const SUPPORTED_COMMANDS: readonly SupportedCommand[] = [
     {
         scope: 'element',
         command: 'click',
-        note: 'A tap in the middle of the element, without options.'
+        note: 'A tap in the middle of the element, or at another place with `{ x, y }`. `{ duration }` holds the finger down. The option `button` is not supported.'
+    },
+    {
+        scope: 'mobile',
+        command: 'longPress',
+        usage: '$(selector).longPress()'
     },
     {
         scope: 'mobile',
         command: 'tap',
         usage: '$(selector).tap()',
         note: 'A tap in the middle of the element, without options. `browser.tap()` is not supported yet.'
+    },
+    {
+        scope: 'mobile',
+        command: 'swipe',
+        note: 'One `device.io.swipe`. Without a `duration` the finger moves at the speed of mobilecli, see [Swipe and scroll](/docs/mobile-testing/mobilecli/writing-tests#swipe-and-scroll).'
+    },
+    {
+        scope: 'element',
+        command: 'scrollIntoView',
+        note: 'Swipes with `swipe()`, see [Swipe and scroll](/docs/mobile-testing/mobilecli/writing-tests#swipe-and-scroll).'
+    },
+    {
+        scope: 'element',
+        command: 'dragAndDrop'
+    },
+    {
+        scope: 'browser',
+        command: 'action',
+        usage: "browser.action('pointer')",
+        note: 'Only `pointer`, played as a finger on the screen. No `key` or `wheel` actions, no mouse buttons, and the finger has to go `up()` at the end, see [Not supported](/docs/mobile-testing/mobilecli/commands#not-supported).'
+    },
+    {
+        scope: 'browser',
+        command: 'keys',
+        note: 'Text and keys, also with Shift, Control, Alt and Command, see [Press keys](/docs/mobile-testing/mobilecli/writing-tests#press-keys). Not every key of WebDriver.'
     },
     {
         scope: 'element',
@@ -129,6 +165,11 @@ export const SUPPORTED_COMMANDS: readonly SupportedCommand[] = [
         scope: 'element',
         command: 'getAttribute',
         note: 'Returns what Appium returns, and does not wait. Not every attribute of Appium, see [Read an attribute](/docs/mobile-testing/mobilecli/writing-tests#read-an-attribute).'
+    },
+    {
+        scope: 'element',
+        command: 'getLocation',
+        note: 'In points on iOS and in pixels on Android, as with Appium. Waits until the element is visible.'
     },
     {
         scope: 'element',

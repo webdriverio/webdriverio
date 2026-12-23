@@ -77,11 +77,33 @@ await $('~button-LOGIN').click()
 await $('~button-LOGIN').tap()
 ```
 
+`click({ x, y })` taps that far from the middle of the element. `click({ duration: 1000 })` and `longPress()` hold the finger down.
+
 Before the tap, the engine waits until the element is visible, enabled and no longer moving, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting).
 
 :::info
-An element that is not on the screen is not scrolled to. `click()` and `tap()` with options (a place in the element, a button, a duration) and `browser.tap({ x, y })` are not supported yet.
+`click()` and `tap()` do not scroll to an element that is not on the screen, see [Swipe and scroll](#swipe-and-scroll). `tap()` with options and `browser.tap({ x, y })` are not supported yet.
 :::
+
+## Swipe and scroll
+
+`swipe()` swipes in the `scrollableElement`. Without one it swipes over the whole screen on iOS and in the first `android.widget.ScrollView` on Android, as with Appium:
+
+```ts
+await browser.swipe({ direction: 'left', scrollableElement: $('~Carousel') })
+await browser.swipe()
+await $('~WebdriverIO logo').scrollIntoView({ scrollableElement: $('~Swipe-screen') })
+```
+
+`direction` is the way the finger goes: `up`, the default, shows what is further down. `scrollIntoView()` swipes until the element is displayed, 10 times at most. `swipe()` also works with a start and an end point, `browser.swipe({ from: { x, y }, to: { x, y } })`. With both, they win over a `scrollableElement`, as in WebdriverIO.
+
+:::info
+The engine swipes with mobilecli itself, not with the actions of WebDriver. That differs from Appium in two ways:
+- Without a `duration`, the finger moves at the speed mobilecli uses by default (about 0.1 s on iOS and 1 s on Android), not in the 1500 ms of WebdriverIO. Pass a `duration` for a slower swipe.
+- After the swipe, the command waits until the screen holds still (2 s at most), not for a fixed 500 ms.
+:::
+
+To drag an element to another one, use `$('~drag-l1').dragAndDrop($('~drop-l1'))`. For another movement, use [`browser.action('pointer')`](/docs/api/browser/action). It plays the pointer as a finger on the screen, so end it with `up()`. A move to an element goes to the middle of the part of it that is on the screen, as with WebDriver, and first waits until the element is visible, enabled and no longer moving, as before a tap. Keys, a mouse wheel, mouse buttons and a finger that stays down after `perform()` are not supported, see [Not supported](/docs/mobile-testing/mobilecli/commands#not-supported).
 
 ## Type and clear
 
@@ -100,6 +122,32 @@ await $('~input-password').setValue(process.env.PASSWORD!, { mask: true })
 ```
 
 On iOS, mobilecli types the text key by key, 60 characters a second when the keyboard is up. You can type faster with `typingFrequency`, but above 60 characters can get lost, depending on how the app is built. A React Native text field whose value is set from JavaScript can lose the characters after the first one right after the app started ("Hello" becomes "Hlo"), where a native iOS text field kept up at four times that speed. Only type faster when your tests show that the app keeps up. If an app loses characters at 60, type slower with `typingFrequency` in the capability `mobilecli:options`, as with `appium:maxTypingFrequency` of Appium, see [Settings](/docs/mobile-testing/mobilecli/configuration#settings). Android sets the text without typing.
+
+### Press keys
+
+[`browser.keys()`](/docs/api/browser/keys) types text and presses keys in the field that has the focus, also with a modifier:
+
+```ts
+import { Key } from 'webdriverio'
+
+await $('~input-email').click()
+await browser.keys('Hello')                      // types the text
+await browser.keys([Key.Shift, 'abc'])           // types "ABC"
+await browser.keys([Key.ArrowLeft, Key.Backspace])
+await browser.keys([Key.Command, 'a'])           // selects all on iOS; use Key.Control on Android
+await browser.keys(Key.Enter)
+```
+
+A modifier holds for every key after it in the same call, until `Key.NULL`. The engine types text with mobilecli, as `setValue()` does, and presses other keys with `device.io.keys`. It knows Backspace, Tab, Enter, Return, Escape, Space, Delete, the arrows, Home, End, Page Up, Page Down and F1 to F12, with Shift, Control, Alt and Command. Some keys work differently than with Appium:
+
+- `Key.Ctrl` is Command when the test runs on a Mac, as in WebdriverIO. Android does not select all with Command+A, so use `Key.Control` there.
+- On iOS, Appium only types: it leaves out modifiers, arrows and function keys. The engine presses them.
+- On Android a modifier only works with a to z, 0 to 9 and Space. iOS takes any character.
+- `Key.Clear` empties the field on iOS only.
+- Cancel, Help, Pause, Insert and Zenkaku/Hankaku are not supported.
+- On iOS, `Key.Delete` (delete the character after the cursor) has no effect yet, and text fields do not react to Home and End.
+
+A key that is not supported fails before anything is typed. Each key that is pressed takes about 0.3 s, so type text as text, not key by key.
 
 ## Pickers and dropdowns
 
@@ -154,7 +202,7 @@ await item.click()
 A custom dropdown can use other classes, such as `android.widget.TextView` for its items. Its items can also have an accessibility id, and then `~` finds them. To see what your app uses, open the dropdown and look at the [page source](#page-source).
 
 :::info
-The UI tree only has the items that are on the screen, and the engine can not scroll a list yet. To select an item further down a long list, run the test with Appium.
+The UI tree only has the items that are on the screen. To select an item further down a long list, first [swipe](#swipe-and-scroll) in the list until it is there.
 :::
 
 ### One test for both platforms
@@ -202,6 +250,7 @@ await $('~button-LOGIN').click()
 |---|---|
 | `getText()` | The text of the element. If it has none, its label (the `content-desc` on Android). If it has none either, its value. |
 | `getValue()` | The value of the element, for example what is typed in a field. An empty string if it has none. |
+| `getLocation()`, `getSize()` | The place or size of the element, in points on iOS and in pixels on Android, as with Appium. They wait until the element is visible, and never return the place of an element that can not be seen, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting). |
 | `isDisplayed()` | Whether the element is on the screen and visible. `false` for an element that is not there. |
 | `isEnabled()` | Whether the element is enabled. `false` for an element that is not there. |
 
