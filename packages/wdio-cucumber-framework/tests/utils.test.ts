@@ -665,3 +665,78 @@ describe('setUserHookNames', () => {
         expect(withoutTimeout.code).not.toHaveProperty('hookTimeout')
     })
 })
+
+describe('feature AST indexed lookups', () => {
+    it('resolves step keywords, rules, feature stacks, and scenario labels across top-level and rule-nested children', () => {
+        const feature = {
+            name: 'Checkout',
+            children: [
+                {
+                    background: {
+                        id: 'bg-1',
+                        steps: [{ id: 's-bg', keyword: 'Given ', text: 'signed in', location: { line: 4, column: 5 } }],
+                    },
+                },
+                {
+                    rule: {
+                        id: 'r-1',
+                        name: 'Discounts',
+                        children: [
+                            {
+                                background: {
+                                    id: 'bg-r1',
+                                    steps: [{ id: 's-rbg', keyword: 'And ', text: 'cart has items', location: { line: 8, column: 7 } }],
+                                },
+                            },
+                            {
+                                scenario: {
+                                    id: 'sc-1',
+                                    name: 'apply coupon',
+                                    location: { line: 10, column: 5 },
+                                    steps: [
+                                        { id: 's-1', keyword: 'When ', text: 'coupon applied', location: { line: 11, column: 7 } },
+                                        { id: 's-2', keyword: 'Then ', text: 'total drops', location: { line: 12, column: 7 } },
+                                    ],
+                                    examples: [
+                                        {
+                                            tableBody: [
+                                                { id: 'row-1', location: { line: 16, column: 9 } },
+                                                { id: 'row-no-loc' },
+                                            ],
+                                        },
+                                    ],
+                                },
+                            },
+                        ],
+                    },
+                },
+            ],
+        } as any
+
+        const steps = [
+            { id: 'p-1', text: 'signed in', astNodeIds: ['s-bg'] },
+            { id: 'p-2', text: 'cart has items', astNodeIds: ['s-rbg'] },
+            { id: 'p-3', text: 'coupon applied', astNodeIds: ['s-1'] },
+            { id: 'p-hook', hookId: 'h-1' },
+        ] as any
+
+        expect(addKeywordToStep(steps, feature)).toEqual([
+            { id: 'p-1', text: 'signed in', astNodeIds: ['s-bg'], keyword: 'Given ' },
+            { id: 'p-2', text: 'cart has items', astNodeIds: ['s-rbg'], keyword: 'And ' },
+            { id: 'p-3', text: 'coupon applied', astNodeIds: ['s-1'], keyword: 'When ' },
+            { id: 'p-hook', hookId: 'h-1' },
+        ])
+        expect(getRule(feature, 'sc-1')).toBe('Discounts')
+        expect(getRule({ name: 'Empty' } as any, 'sc-1')).toBeUndefined()
+
+        const pickle = { id: 'pk-1', name: 'apply coupon', astNodeIds: ['sc-1', 'row-1'] } as any
+        expect(getFeatureStack('features/checkout.feature', feature, pickle, { astNodeIds: ['s-rbg'] } as any))
+            .toBe('\tat Feature(features/checkout.feature):1:1\n\tat Scenario(apply coupon):10:5\n\tat Step(cart has items):8:7\n')
+        expect(getFeatureStack('features/checkout.feature', feature, pickle, { astNodeIds: ['s-2'] } as any))
+            .toBe('\tat Feature(features/checkout.feature):1:1\n\tat Scenario(apply coupon):10:5\n\tat Step(total drops):12:7\n')
+        expect(scenarioLabel(path.join(process.cwd(), 'features', 'checkout.feature'), feature, pickle))
+            .toBe(`"apply coupon" (${path.join('features', 'checkout.feature')}:16)`)
+        expect(scenarioLabel(path.join(process.cwd(), 'features', 'checkout.feature'), feature, { id: 'pk-2', name: 'apply coupon', astNodeIds: ['sc-1', 'row-no-loc'] } as any))
+            .toBe(`"apply coupon" (${path.join('features', 'checkout.feature')})`)
+    })
+})

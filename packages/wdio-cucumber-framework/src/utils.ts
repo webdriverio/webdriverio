@@ -14,6 +14,9 @@ import type {
     Pickle,
     TestStepResultStatus,
     FeatureChild,
+    RuleChild,
+    Scenario,
+    Step,
     StepDefinition,
     TestStepResult
 } from '@cucumber/messages'
@@ -166,20 +169,119 @@ export function buildStepPayload(
     }
 }
 
+interface FeatureIndex {
+    stepKeywordById: Map<string, string>
+    ruleNameByScenarioId: Map<string, string | undefined>
+    scenarioById: Map<string, Scenario>
+    backgroundStepById: Map<string, Step>
+    scenarioStepsById: Map<string, Map<string, Step>>
+    exampleRowLineByScenarioId: Map<string, Map<string, number | undefined>>
+}
+
+const featureIndexCache = new WeakMap<readonly FeatureChild[], FeatureIndex>()
+
+function getFeatureIndex(children: readonly FeatureChild[]): FeatureIndex {
+    const cached = featureIndexCache.get(children)
+    if (cached) {
+        return cached
+    }
+
+    const stepKeywordById = new Map<string, string>()
+    const ruleNameByScenarioId = new Map<string, string | undefined>()
+    const scenarioById = new Map<string, Scenario>()
+    const backgroundStepById = new Map<string, Step>()
+    const scenarioStepsById = new Map<string, Map<string, Step>>()
+    const exampleRowLineByScenarioId = new Map<string, Map<string, number | undefined>>()
+
+    const indexChild = (child: FeatureChild | RuleChild) => {
+        if (child.background?.steps) {
+            for (const step of child.background.steps) {
+                if (!backgroundStepById.has(step.id)) {
+                    backgroundStepById.set(step.id, step)
+                }
+            }
+        }
+        const scenario = child.scenario
+        if (scenario && !scenarioById.has(scenario.id)) {
+            scenarioById.set(scenario.id, scenario)
+            if (scenario.steps) {
+                const stepsMap = new Map<string, Step>()
+                for (const step of scenario.steps) {
+                    if (!stepsMap.has(step.id)) {
+                        stepsMap.set(step.id, step)
+                    }
+                }
+                scenarioStepsById.set(scenario.id, stepsMap)
+            }
+            if (scenario.examples) {
+                const rowLines = new Map<string, number | undefined>()
+                for (const example of scenario.examples) {
+                    for (const row of example.tableBody ?? []) {
+                        if (!rowLines.has(row.id)) {
+                            rowLines.set(row.id, row.location?.line)
+                        }
+                    }
+                }
+                exampleRowLineByScenarioId.set(scenario.id, rowLines)
+            }
+        }
+    }
+
+    const collectKeywords = (child: FeatureChild | RuleChild) => {
+        const key = Object.keys(child)[0] as keyof (FeatureChild | RuleChild)
+        const entry = child[key] as { steps?: readonly { id: string, keyword: string }[] } | undefined
+        if (entry?.steps) {
+            for (const step of entry.steps) {
+                stepKeywordById.set(step.id, step.keyword)
+            }
+        }
+    }
+
+    // Index flattened children in document order (for first-match scenario/background/row lookups)
+    // and collect non-rule step keywords before rule step keywords (preserving original order).
+    const ruleChildrenList: (FeatureChild | RuleChild)[] = []
+    for (const child of children) {
+        if (child.rule) {
+            const ruleChildren = child.rule.children ?? []
+            for (const ruleChild of ruleChildren) {
+                indexChild(ruleChild)
+                ruleChildrenList.push(ruleChild)
+                const scenId = ruleChild.scenario?.id
+                if (scenId !== undefined && !ruleNameByScenarioId.has(scenId)) {
+                    ruleNameByScenarioId.set(scenId, child.rule.name)
+                }
+            }
+        } else {
+            indexChild(child)
+            collectKeywords(child)
+        }
+    }
+    for (const ruleChild of ruleChildrenList) {
+        collectKeywords(ruleChild)
+    }
+
+    const index: FeatureIndex = {
+        stepKeywordById,
+        ruleNameByScenarioId,
+        scenarioById,
+        backgroundStepById,
+        scenarioStepsById,
+        exampleRowLineByScenarioId,
+    }
+    featureIndexCache.set(children, index)
+    return index
+}
+
 /**
  * The reporters need to have the rule.
  * They are NOT available on the scenario, they ARE on the feature.
  * This will add them to it
  */
 export function getRule(feature: Feature, scenarioId: string){
-    const rules = feature.children?.filter((child) => Object.keys(child)[0] === 'rule')
-    const rule = rules.find((rule) => {
-        const scenarioRule = rule.rule?.children?.find((child) => child.scenario?.id === scenarioId)
-        if (scenarioRule) {
-            return rule
-        }
-    })
-    return rule?.rule?.name
+    if (!feature.children) {
+        return undefined
+    }
+    return getFeatureIndex(feature.children).ruleNameByScenarioId.get(scenarioId)
 }
 
 /**
@@ -188,30 +290,21 @@ export function getRule(feature: Feature, scenarioId: string){
  * This will aad them
  */
 export function addKeywordToStep(steps: ReporterStep[], feature: Feature){
+    if (!feature.children) {
+        return steps
+    }
+    const { stepKeywordById } = getFeatureIndex(feature.children)
     return steps.map(step => {
         // Steps without a astNodeIds are hooks
-        if (step.astNodeIds && step.astNodeIds.length > 0 && feature.children) {
+        if (step.astNodeIds && step.astNodeIds.length > 0) {
             // Points to the AST node locations of the pickle. The last one represents the unique id of the pickle.
             // A pickle constructed from Examples will have the first id originating from the Scenario AST node, and
             // the second from the TableRow AST node.
             // See https://github.com/cucumber/cucumber/blob/master/messages/messages.md
-            const astNodeId = step.astNodeIds[0]
-
-            const rules  = feature.children.filter((child)=> Object.keys(child)[0]=== 'rule')
-            let featureChildren = feature.children.filter((child)=> Object.keys(child)[0]!== 'rule')
-            const rulesChildrens = rules.map((child) => child.rule?.children as FeatureChild).flat()
-            featureChildren = featureChildren.concat(rulesChildrens)
-
-            featureChildren.find((child) =>
-                // @ts-ignore
-                child[Object.keys(child)[0]].steps.find((featureScenarioStep:ReporterStep) => {
-                    if (featureScenarioStep.id === astNodeId.toString()) {
-                        step.keyword = featureScenarioStep.keyword
-                    }
-                    return
-                })
-            )
-            return step
+            const keyword = stepKeywordById.get(step.astNodeIds[0].toString())
+            if (keyword !== undefined) {
+                step.keyword = keyword
+            }
         }
         return step
     })
@@ -374,13 +467,19 @@ export function withAmbiguousMessage(
  */
 export function getFeatureStack(uri: string, feature: Feature, scenario: Pickle, step?: PickleStep): string {
     let stack = `\tat Feature(${uri}):1:1\n`
-    const children = feature.children?.flatMap((child) => child.rule ? child.rule.children : [child]) ?? []
-    const featScenario = children.find(c => scenario.astNodeIds && c.scenario?.id === scenario.astNodeIds[0])?.scenario
+    const scenarioId = scenario.astNodeIds?.[0]
+    if (!feature.children || scenarioId === undefined) {
+        return stack
+    }
+    const index = getFeatureIndex(feature.children)
+    const featScenario = index.scenarioById.get(scenarioId)
     if (featScenario) {
         stack += `\tat Scenario(${featScenario.name}):${featScenario.location?.line}:${featScenario.location?.column}\n`
 
-        const steps = [...children.flatMap((c) => c.background?.steps ?? []), ...(featScenario.steps ?? [])]
-        const featStep = steps.find(s => step?.astNodeIds && s.id === step.astNodeIds[0])
+        const stepId = step?.astNodeIds?.[0]
+        const featStep = stepId !== undefined
+            ? (index.backgroundStepById.get(stepId) ?? index.scenarioStepsById.get(featScenario.id)?.get(stepId))
+            : undefined
         if (featStep) {
             stack += `\tat Step(${featStep.text}):${featStep.location?.line}:${featStep.location?.column}\n`
         }
@@ -393,10 +492,12 @@ export function getFeatureStack(uri: string, feature: Feature, scenario: Pickle,
  */
 export function scenarioLabel(uri: string, feature: Feature | undefined, scenario: Pickle): string {
     const [scenarioId, rowId] = scenario.astNodeIds ?? []
-    const children = feature?.children?.flatMap((child) => child.rule ? child.rule.children : [child]) ?? []
-    const featScenario = children.find((c) => c.scenario?.id === scenarioId)?.scenario
-    const row = featScenario?.examples?.flatMap((examples) => examples.tableBody).find((r) => r.id === rowId)
-    const line = (row ?? featScenario)?.location?.line
+    const index = feature?.children ? getFeatureIndex(feature.children) : undefined
+    const featScenario = scenarioId !== undefined ? index?.scenarioById.get(scenarioId) : undefined
+    const rowLines = featScenario ? index?.exampleRowLineByScenarioId.get(featScenario.id) : undefined
+    const line = rowId !== undefined && rowLines?.has(rowId)
+        ? rowLines.get(rowId)
+        : featScenario?.location?.line
     return `"${scenario.name}" (${path.relative(process.cwd(), uri)}${line ? `:${line}` : ''})`
 }
 
