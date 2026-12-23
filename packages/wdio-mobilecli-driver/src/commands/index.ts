@@ -29,6 +29,7 @@ import { isElementDisplayed } from './element/isElementDisplayed.js'
 import { isElementEnabled } from './element/isElementEnabled.js'
 import { setElementValue } from './element/setElementValue.js'
 import { keys } from './mobile/keys.js'
+import { scrollIntoView, type ScrollIntoViewOptions } from './mobile/scrollIntoView.js'
 import { swipe, type SwipeOptions } from './mobile/swipe.js'
 
 const log = logger(PACKAGE_NAME)
@@ -48,6 +49,7 @@ interface ApiElement extends Client {
     elementId: string
     click (): Promise<void>
     waitForExist (): Promise<unknown>
+    isDisplayed (): Promise<boolean>
 }
 
 type ApiCommand = (this: ApiElement, original: unknown, ...args: unknown[]) => Promise<unknown>
@@ -63,15 +65,20 @@ interface CommandClient {
 
 /**
  * Commands of an element of the WebdriverIO API that the driver gives its own meaning,
- * because WebdriverIO sends them in a way that is made for Appium. Only
- * these two: a command that is replaced does not get the wait of
- * WebdriverIO for an element that is not on the screen yet, so every other
- * command stays the one of WebdriverIO.
+ * because WebdriverIO sends them in a way that is made for Appium, or
+ * slower than it needs to. Only these three: a command that is replaced
+ * does not get the wait of WebdriverIO for an element that is not on the
+ * screen yet, so every other command stays the one of WebdriverIO.
  * - `$(selector).tap()` is `$(selector).click()`: mobilecli only has a tap.
  *   WebdriverIO sends its own `tap()` as an Appium script (`mobile: tap`).
  * - `$(selector).setValue(text)` is one `setElementValue`, in place of
  *   `elementClear` and `elementSendKeys`. It is not a command of the
  *   session, so a test can not call it on its own.
+ * - `$(selector).scrollIntoView()` swipes until the element is displayed,
+ *   as WebdriverIO does in a native app, without its pause of 1000 ms at
+ *   the end, and on iOS in the direction of the element, see
+ *   `scrollIntoView`. WebdriverIO does not wait for a missing
+ *   element before this command either.
  */
 export function getApiCommands (session: Session): Record<string, ApiCommand> {
     const fill = wrapCommand(session, 'setElementValue', setElementValue)
@@ -101,6 +108,9 @@ export function getApiCommands (session: Session): Record<string, ApiCommand> {
                 args.push(new CommandRuntimeOptions(options))
             }
             return fill.apply(this, args)
+        },
+        scrollIntoView (_original, options?: ScrollIntoViewOptions | boolean) {
+            return scrollIntoView(session, this, options)
         }
     }
 }

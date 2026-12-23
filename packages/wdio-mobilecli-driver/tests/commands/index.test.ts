@@ -178,7 +178,7 @@ describe('addApiCommands', () => {
     it('does not change swipe() of a client that does not have it, as one of the webdriver package', () => {
         const client = { overwriteCommand: vi.fn() }
         addApiCommands(client, createSession())
-        expect(client.overwriteCommand.mock.calls.map(([name]) => name)).toEqual(['tap', 'setValue'])
+        expect(client.overwriteCommand.mock.calls.map(([name]) => name)).toEqual(['tap', 'setValue', 'scrollIntoView'])
     })
 
     it('makes swipe() of the browser one device.io.swipe and not the actions of WebdriverIO', async () => {
@@ -230,8 +230,8 @@ describe('addApiCommands', () => {
         waitForExist: vi.fn()
     })
 
-    it('changes tap() and setValue() of an element and no other command', () => {
-        expect(Object.keys(getCommands())).toEqual(['tap', 'setValue'])
+    it('changes tap(), setValue() and scrollIntoView() of an element and no other command', () => {
+        expect(Object.keys(getCommands())).toEqual(['tap', 'setValue', 'scrollIntoView'])
     })
 
     it('makes tap() of an element the same as click()', async () => {
