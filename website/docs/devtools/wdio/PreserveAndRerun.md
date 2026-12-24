@@ -25,7 +25,7 @@ Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devto
 
 Preserve & Rerun reruns the failure as it happened: with the network responses the failing run recorded. Once you have chosen **Rerun live** in Compare, Preserve & Rerun on that test reruns live too, until you choose **Replay network** again. The **Compare** tab then reruns the test against that same baseline, as often as you like, in two ways:
 
-- **Replay network** reruns it with every `fetch` / `XMLHttpRequest` call answered from the baseline's recording instead of the server. A call is matched by method and URL, and by how many times the test had made it, so the third call to an endpoint gets the third recorded response. Counting starts when the test starts, so requests made by session setup and `before` hooks are left alone. In Firefox page loads and form submits are replayed too.
+- **Replay network** reruns it with every page load, form submit and `fetch` / `XMLHttpRequest` call answered from the baseline's recording instead of the server. A request is matched by method and URL, and by how many times the test had made it, so the third call to an endpoint gets the third recorded response. Counting starts when the test starts, so requests made by session setup and `before` hooks are left alone. A form submit that redirects takes its recorded redirect to the recorded page, and a call that failed in the preserved run fails again.
 - **Rerun live** reruns the test against the real server.
 
 Compare highlights the button the latest run came from. Run both and read them together:
@@ -41,7 +41,7 @@ Compare reads the pair for you: once the latest replayed and the latest live rer
 
 In a replayed rerun, Compare's network section marks each request answered from the recording as **replayed**, and the Network tab's request details say it was served from the baseline's recording. An unmarked request reached the server. Nightwatch marks them only with its `bidi: true` option, since without it its network rows do not come from WebDriver BiDi.
 
-Replay needs WebDriver BiDi, which Chrome, Edge and Firefox provide. In Chrome and Edge page loads, scripts and images always reach the server: ChromeDriver cannot answer a page load held while a click or another WebDriver command waits for it. If the baseline recorded nothing this browser can be served (a server-rendered page in Chrome, or a Safari or Appium session), Preserve & Rerun reruns live instead and **Replay network** does not rerun, and a notice in the dashboard says why. A rerun browser without BiDi logs a warning and lets its requests reach the server.
+Replay needs WebDriver BiDi, which Chrome, Edge and Firefox provide. Scripts, stylesheets and images always reach the server. In Chrome and Edge page loads are answered over the browser's own DevTools address, because ChromeDriver cannot answer one held while a click or another WebDriver command waits for it; a remote grid that does not pass that address on lets them reach the server. Firefox follows no recorded redirect, so a page load that was redirected reaches the server there, and it needs a version that keeps response bodies for WebDriver BiDi to have page loads to replay. If the baseline recorded nothing to answer with (a Safari or Appium session), Preserve & Rerun reruns live instead and **Replay network** does not rerun, and a notice in the dashboard says why. A rerun browser without BiDi logs a warning and lets its requests reach the server.
 
 ## Key Features
 
@@ -59,7 +59,7 @@ Replay needs WebDriver BiDi, which Chrome, Edge and Firefox provide. In Chrome a
 
 ## Limitations
 
-- **Replay** serves only calls the page made with `fetch` or `XMLHttpRequest` (and, in Firefox, page loads whose HTML was recorded). A redirect is not replayed itself; the request it leads to is.
+- **Replay** serves page loads whose HTML was recorded and calls the page made with `fetch` or `XMLHttpRequest`. The recording masks `Set-Cookie` values, so a replayed login sets no session cookie, and the server sees none of the replayed requests: a page or script that still reaches it is answered as for a visitor who never logged in.
 - **Network order and clock skew**: a request's position is worked out from the browser's clock and each command's from the test runner's. On a remote grid whose clocks differ, a request can land on the wrong side of a command and show an `order` difference that did not happen.
 - **Cucumber**: per-step rerun is disabled because Cucumber's `--name` filter targets scenarios, not individual Gherkin steps. Scenario-level Preserve & Rerun still works.
 
@@ -93,7 +93,7 @@ Every replay checks itself against the recording, and Compare's reading under **
 
 - "Replay followed the recording: 4 recorded events released in order, the page matched at every check" means the replay stood for the recorded run, so its pass or fail reads the baseline.
 - "Replay left the recording: ..." names the first place it did not, and then gives no reading, since that pass or fail is not one of the baseline. Such places include requests the replay could not intercept (no WebDriver BiDi), a recorded event it could not release, a recorded command the test ended before, a call to a recorded URL that reached the server (the recording has no response for it, or the browser refused the recorded one), or the page looking different from the recorded page.
-- A replay without a recorded order says how many recorded responses it served.
+- A replay without a recorded order says how many recorded responses it served. A page the recording could not keep, such as a download, is let through and named as a request that reached the server. The recording masks cookies, so the browser does not get them from a replay; when one fails otherwise than its baseline did, the reading says which responses set some.
 
 WebdriverIO, Selenium (Node.js) and Nightwatch compare the page with the recording when the run recorded its order. The Python adapter reports the events and calls, without the page comparison.
 
@@ -103,4 +103,4 @@ A `fetch` or `XMLHttpRequest` the recording does not have never reaches the serv
 
 A call the recorded run never got an answer to, such as a long poll still open when it ended, stays open in the replay until the run ends, when it is failed so none outlives the run; the replay counts it neither as served nor as reaching the server. A recorded response with no content (a 204 beacon) is served from the recording.
 
-A replay that blocked requests still followed the recording, and Compare's reading adds what it blocked, for example "1 request the recording does not have was blocked (first: GET http://127.0.0.1:4570/extra)". Page loads, scripts, stylesheets, fonts and images still reach the server, and only the top frame is guarded.
+A replay that blocked requests still followed the recording, and Compare's reading adds what it blocked, for example "1 request the recording does not have was blocked (first: GET http://127.0.0.1:4570/extra)". Scripts, stylesheets, fonts, images and pages the recording does not have still reach the server, and only the top frame is guarded.
