@@ -51,7 +51,7 @@ All of these work the same in the [trace player](/docs/devtools/trace-player).
 - **[Metadata](/docs/devtools/wdio/metadata)** — Session capabilities, environment, and timing per browser session
 - **[TestLens](/docs/devtools/wdio/testlens)** — Navigate to source code with intelligent code navigation
 - **[Multi-Framework Support](/docs/devtools/wdio/multi-framework-support)** — Works with Mocha, Jasmine, and Cucumber
-- **Rerun on save**: With the switch in the tree's toolbar on, saving a test file reruns what was last rerun, or the file's suite when nothing was and the file has one
+- **Rerun on save**: With the switch in the tree's toolbar on, saving a test file reruns what was last rerun, or the file's suite when nothing was and the file has one. When the save renamed that test, its whole suite reruns
 - **Result in the browser tab**: The tab's title shows the run's progress and its result, and the icon carries a small mark for it, so it can stay in the background
 - **[Session Screencast](/docs/devtools/wdio/screencast)** — Automatic video recording of browser sessions
 
