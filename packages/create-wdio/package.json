@@ -54,15 +54,15 @@
   "dependencies": {
     "chalk": "^6.0.1",
     "commander": "^15.0.0",
-    "cross-spawn": "^7.0.3",
+    "cross-spawn": "^8.0.0",
     "ejs": "^7.0.1",
     "execa": "^10.1.0",
     "import-meta-resolve": "^4.1.0",
-    "inquirer": "^14.2.3",
+    "inquirer": "^16.0.1",
     "normalize-package-data": "^9.0.0",
     "read-package-up": "^12.0.0",
     "semver": "^7.6.3",
-    "type-fest": "^5.10.0",
+    "type-fest": "^6.0.3",
     "yargs": "^18.2.0"
   },
   "devDependencies": {

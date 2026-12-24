@@ -13,7 +13,7 @@
     "@octokit/rest": "^22.0.1",
     "chalk": "^6.0.1",
     "cli-highlight": "^2.1.11",
-    "inquirer": "^14.2.2",
+    "inquirer": "^16.0.1",
     "lerna-changelog": "^2.2.0",
     "shelljs": "^0.10.0",
     "tsx": "^4.23.15"
