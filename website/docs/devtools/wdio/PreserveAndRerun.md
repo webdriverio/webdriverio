@@ -16,8 +16,8 @@ Available on every adapter - **WebdriverIO**, **[Selenium WebDriver](/docs/devto
 
 ## How it works
 
-1. Run your tests as normal. When a test finishes in a **failed** state, hover its row in the sidebar.
-2. A bug-play icon (🐞▶) appears next to the regular ▶ rerun button. It only shows on failed test/suite rows, wherever a plain rerun is already supported (e.g. Cucumber scenarios at the scenario row, Mocha/Jasmine tests at the test or suite row).
+1. Run your tests as normal. When a test finishes in a **failed** state, hover its row in the list of tests.
+2. A compare icon (two arrows between two dots, the same one the **Compare** tab carries) appears next to the regular ▶ rerun button. It only shows on failed test/suite rows, wherever a plain rerun is already supported (e.g. Cucumber scenarios at the scenario row, Mocha/Jasmine tests at the test or suite row).
 3. Click it. DevTools captures a snapshot of the failing run, then re-launches just that test with the network responses the failing run recorded (see [Replay the recorded network, or rerun live](#replay-the-recorded-network-or-rerun-live)).
 4. The **Compare** tab opens with the two runs aligned by command. The point of divergence and the assertion error (**Expected vs Received**) are called out.
 

@@ -39,7 +39,7 @@ const CLIPS = [
         title: translate({ id: 'homepage.devtools.clip.mobile.title', message: 'Mobile tests' }),
         text: translate({
             id: 'homepage.devtools.clip.mobile.text',
-            message: 'A native iOS test on a simulator, with each Appium command next to a live view of the device.',
+            message: 'A native Android test in the trace player, with each Appium command next to the screen as it was after that command.',
         }),
     },
     {
