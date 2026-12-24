@@ -1,5 +1,5 @@
 /**
- * Docs corpus shared by the MCP server (`api/mcp.ts`) and the docs eval
+ * Docs corpus shared by the MCP server (`api/_mcp.ts`) and the docs eval
  * (`infra/docs/src/evalDocs.ts`). Files prefixed with `_` in `api/`
  * are not deployed as functions.
  */
