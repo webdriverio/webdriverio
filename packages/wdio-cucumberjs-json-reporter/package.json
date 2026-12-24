@@ -37,12 +37,12 @@
   },
   "typeScriptVersion": "6.0.3",
   "dependencies": {
-    "@cucumber/gherkin": "42.0.1",
+    "@cucumber/gherkin": "43.1.2",
     "@wdio/globals": "workspace:*",
     "@wdio/logger": "workspace:*",
     "@wdio/reporter": "workspace:*",
     "@wdio/types": "workspace:*",
-    "strip-ansi": "^7.1.0"
+    "strip-ansi": "^8.0.0"
   },
   "publishConfig": {
     "access": "public"
