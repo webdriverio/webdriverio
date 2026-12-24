@@ -46,7 +46,9 @@ nightwatch
 
 > No changes to your test files are needed.
 
-In live mode the run stays open after your tests finish so you can review the results. Close the DevTools window to end it, or press Ctrl+C to exit and leave the window open.
+In live mode the run stays open after your tests finish so you can review the results. Close the DevTools window to end it, or press Ctrl+C, which closes it too. The window needs an installed Chrome or Chromium; without one the run prints the dashboard's address to open yourself and does not wait.
+
+With `test_workers`, and with Cucumber's `--parallel`, all spec files report into one dashboard, each command under its own test; in trace mode each worker writes its own trace.
 
 ### Cucumber / BDD
 
@@ -164,6 +166,8 @@ desiredCapabilities: {
 
 When BiDi is attached, the per-command Chrome performance-log network capture path is gated off so requests don't appear twice in the dashboard. A `fetch` / `XMLHttpRequest` call the page makes is listed once: its BiDi row, with the driver's timing and headers, also carries the request and response bodies the page's own patch read, which BiDi does not report. A redirected call's request body goes on the row it was sent as and its response body on the row of the page it landed on. A page load or form submit's row also carries the HTML it was answered with, read from the browser through a WebDriver BiDi data collector. If `webSocketUrl` is missing or the chromedriver version doesn't expose BiDi, the attach logs a warning and the perf-log fallback continues to work. The injected collector lists every request as well, from two sources of the page's own: a `fetch` / `XMLHttpRequest` call goes through its patch and carries method, headers, status and body, and every other load comes from the page's Resource Timing buffer with its timing and size. On Chrome the performance log then upgrades those Resource Timing rows in place with headers and status; on Safari, or any session Appium serves, they stay as the page saw them, without headers or bodies, and on Safari without a status. See [Network Logs](/docs/devtools/wdio/network-logs#without-webdriver-bidi).
 
+**Tests that answer alerts** also need `unhandledPromptBehavior: 'ignore'` beside `webSocketUrl: true`: a BiDi session otherwise dismisses every alert before the test can reach it. With `ignore`, an alert the test does not answer stays open and fails every command after it.
+
 **Set `webSocketUrl: true` even without `bidi: true`.** With it, the adapter registers its page collector at document start on every page, so DOM time-travel stays accurate across navigations. Without it, the adapter falls back to injecting the collector after each navigation, which can miss the first moments of a new page.
 
 ## Direct WebDriver reads and remote grids
@@ -174,7 +178,7 @@ They use the connection Nightwatch itself is configured with: https when `webdri
 
 ## Trace mode
 
-Headless capture path — no DevTools UI window opens. At session end the adapter writes a portable `trace-<sessionId>.zip` (or directory) into a `test-results/` folder (next to the resolved test / config directory), with the same shape as the WebdriverIO trace artifact.
+Headless capture path — no DevTools UI window opens. At session end the adapter writes a portable `trace-<sessionId>.zip` (or directory) into a `test-results/` folder (next to the resolved test / config directory), with the same shape as the WebdriverIO trace artifact, and prints its path.
 
 ```js
 globals: nightwatchDevtools({

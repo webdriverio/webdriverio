@@ -152,7 +152,7 @@ Every trace contains `transcript.md`, a Markdown summary of the test's commands 
 
 **The log says `Could not find nightwatch config` and `test rerun will be unavailable`.** The ▶ and Preserve & Rerun buttons start Nightwatch again with your config file, so the adapter has to find it. It uses the file passed with `--config` (or `-c`), or else the first `nightwatch.conf.*` in the current folder or a folder above it. Pass `--config` or run Nightwatch from a folder at or below the config file.
 
-**The run does not end after the tests finish.** In live mode the run waits for you to close the dashboard window. Press Ctrl+C to end it and leave the window open, or use trace mode in CI.
+**The run does not end after the tests finish.** In live mode the run waits for you to close the dashboard window. Press Ctrl+C to end it, or use trace mode in CI.
 
 ## Next steps
 

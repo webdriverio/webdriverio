@@ -14,7 +14,9 @@ When you run your tests, the DevTools UI automatically opens in an external brow
 - **Test progress** — suites and tests update as they run.
 - **Command execution** — each action streams in as it happens. A wait appears as soon as it starts, as one row with the commands its condition issues nested under it; see [Waits](/docs/devtools/wdio/trace-mode#waits). In WebdriverIO a page load or click (`url`, `navigateTo`, `click`, `elementClick`) also appears as soon as it starts, so a slow first page does not leave the list empty. A row that is still running reads "running" in place of its duration until it ends.
 - **Tests and their actions in one tree**: the "Tests and actions" tree lists each spec file, its suites and tests, and each test's commands and page loads under the test itself (in Cucumber, under its step), so it is always clear which test ran a command. A command goes under the test or step it names, or else under the one that was running when it started; a suite's hook actions sit above or below its tests as they ran. A test row shows its time. The rows holding what is in view stay pinned at the top of the tree as you scroll, at most three, the outer ones folding into one row; a pinned row scrolls back to its row when clicked. Actions of no test in the tree are listed apart under "Actions outside a test".
+- **Parallel runs**: Spec files or tests that run at the same time share one dashboard, and each command stays under the test that ran it; the browser preview follows the test you select. This covers WebdriverIO `maxInstances`, Nightwatch `test_workers`, Mocha and Cucumber `--parallel`, Jest and Vitest workers, and `pytest -n`. A rerun from the dashboard uses the run's own command. The Console and Network panels list all workers together.
 - **Panels**: Source, Log, Console, Network, Errors (each badged with a count) and Metadata, and Compare after a [Preserve & Rerun](/docs/devtools/wdio/preserve-and-rerun). The Log panel shows the selected command's arguments, result and error, and when it ran on the run's clock, the one the timeline, Console and Network use.
+- **The page in its own fonts**: The dashboard's server reads the replayed page's stylesheets and fonts for a live run, since a browser refuses another site's font without CORS headers. It sends no cookies; a file it cannot read, such as one behind a login, is loaded from the site instead. Files on this machine or its network are read only while your tests open a site there themselves.
 
 ## Finding your way around
 
@@ -30,6 +32,16 @@ The tests are on the left, the page they drive on a stage in the middle, and eve
 
 In a narrow window the panels move under the page, and on a small one the list of tests opens over it (`T`). The sun and moon button switches between the light and the dark theme. All motion is off when the system asks for reduced motion.
 
+## Finding why a test failed
+
+- **Failures come to you**: The first test that fails in a run or rerun opens the Errors panel. Later failures in the same run leave the view where you put it.
+- **Why it failed**: Beside each failed command, the Errors panel names the likely cause from what the run recorded around it, with no AI and nothing sent anywhere: a locator that matched nothing, with the elements the page did have; one that matched several where the step needs one; an element another one covered, or that was hidden, disabled or replaced; a request that failed or had not answered; an error the page threw; a value read while the page still said "Loading"; or a page that never loaded. Each cause links to its proof (the request, the console line, the element on the replayed page). A failed request or a page error counts as a cause only when the recording ties it to the failed step; one that merely happened during the test is listed as recorded nearby. When nothing recorded explains the failure, it says what differed and names no cause.
+- **Search (`Cmd`/`Ctrl` + `K`)**: One box over the run's actions, tests, requests, console lines, views and open traces; picking a result selects it where it lives.
+- **Selector tester**: **Pick**, beside the address above the page, gives the selector of any element you click, in a live run and in a trace: pointing at the page shows the selector each element would get, and a click takes it. The box it opens also takes a selector you type, and shows how many elements it matches and which. It is written the way the run's own framework writes them, and always matches that one element. It reads the same forms as WebdriverIO's `$`: CSS, XPath, `aria/`, `=text`, `*=text` and `tag=text`. The replay holds no shadow roots, so an element inside one is not found.
+- **Network export**: Copy a request as cURL or `fetch`, or download the listed requests as a HAR file. A trace stores no request bodies, and the copied command says so where one was sent.
+
+All of these work the same in the [trace player](/docs/devtools/trace-player).
+
 ## Live-mode features
 
 - **[Interactive Test Rerunning & Visualization](/docs/devtools/wdio/interactive-test-rerunning)** — Real-time browser previews with test rerunning
@@ -39,6 +51,8 @@ In a narrow window the panels move under the page, and on a small one the list o
 - **[Metadata](/docs/devtools/wdio/metadata)** — Session capabilities, environment, and timing per browser session
 - **[TestLens](/docs/devtools/wdio/testlens)** — Navigate to source code with intelligent code navigation
 - **[Multi-Framework Support](/docs/devtools/wdio/multi-framework-support)** — Works with Mocha, Jasmine, and Cucumber
+- **Rerun on save**: With the switch in the tree's toolbar on, saving a test file reruns what was last rerun, or the file's suite when nothing was and the file has one. When the save renamed that test, its whole suite reruns
+- **Result in the browser tab**: The tab's title shows the run's progress and its result, and the icon carries a small mark for it, so it can stay in the background
 - **[Session Screencast](/docs/devtools/wdio/screencast)** — Automatic video recording of browser sessions
 
 ## Password masking
