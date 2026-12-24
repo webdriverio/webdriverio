@@ -35,9 +35,9 @@ npx wdio run wdio.conf.ts --spec test/specs/login.e2e.ts
 
 The DevTools dashboard opens in a new browser window and fills in as the test runs. When the run ends:
 
-1. Select the failed test in the sidebar. The **Actions** list shows its commands in the order they ran, and the one that failed is marked.
-2. Select a command. The browser pane shows the page as it was after that command, so you can see whether the element you expected was there, hidden or covered.
-3. Use the bottom tabs to find the cause:
+1. Select the failed test in the list on the left. Its commands are listed under it in the order they ran, and the one that failed is marked.
+2. Select a command. The middle shows the page as it was after that command, so you can see whether the element you expected was there, hidden or covered.
+3. Use the panels on the right to find the cause:
 
 | You want to know | Look at |
 | --- | --- |

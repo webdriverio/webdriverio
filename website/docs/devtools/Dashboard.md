@@ -13,8 +13,22 @@ When you run your tests, the DevTools UI automatically opens in an external brow
 - **Live browser preview** — watch the browser under test as commands execute.
 - **Test progress** — suites and tests update as they run.
 - **Command execution** — each action streams in as it happens. A wait appears as soon as it starts, as one row with the commands its condition issues nested under it; see [Waits](/docs/devtools/wdio/trace-mode#waits). In WebdriverIO a page load or click (`url`, `navigateTo`, `click`, `elementClick`) also appears as soon as it starts, so a slow first page does not leave the list empty. A row that is still running reads "running" in place of its duration until it ends.
-- **Tests and their actions in one tree**: the "Tests and actions" tree lists each spec file, its suites and tests, and each test's commands and page loads under the test itself (in Cucumber, under its step), so it is always clear which test ran a command. A command goes under the test or step it names, or else under the one that was running when it started; a suite's hook actions sit above or below its tests as they ran. A test row shows its action count and time. The rows holding what is in view stay pinned at the top of the tree as you scroll, at most three, the outer ones folding into one row; a pinned row scrolls back to its row when clicked. The selected action's path, from its spec file down to the command, heads the browser preview. Actions of no test in the tree are listed apart under "Actions outside a test".
-- **Workbench tabs** — Source, Log, Console, Network, Errors (each badged with a count) and Metadata, and Compare after a [Preserve & Rerun](/docs/devtools/wdio/preserve-and-rerun).
+- **Tests and their actions in one tree**: the "Tests and actions" tree lists each spec file, its suites and tests, and each test's commands and page loads under the test itself (in Cucumber, under its step), so it is always clear which test ran a command. A command goes under the test or step it names, or else under the one that was running when it started; a suite's hook actions sit above or below its tests as they ran. A test row shows its time. The rows holding what is in view stay pinned at the top of the tree as you scroll, at most three, the outer ones folding into one row; a pinned row scrolls back to its row when clicked. Actions of no test in the tree are listed apart under "Actions outside a test".
+- **Panels**: Source, Log, Console, Network, Errors (each badged with a count) and Metadata, and Compare after a [Preserve & Rerun](/docs/devtools/wdio/preserve-and-rerun). The Log panel shows the selected command's arguments, result and error, and when it ran on the run's clock, the one the timeline, Console and Network use.
+
+## Finding your way around
+
+The tests are on the left, the page they drive on a stage in the middle, and every panel in a rail at the right edge, so none is ever out of reach. The [trace player](/docs/devtools/trace-player) looks and works the same.
+
+![A failed login test: the tests on the left, the page it failed on in the middle, and the error beside it](/img/devtools/studio.png)
+
+- **The bar over the page** names the test on screen and how it went. `↑` and `↓` go from test to test, `F` to the failure. In a live run it also holds **Stop**, and after it **Run again** and, for a failed test, **Rerun and compare**.
+- **The panels** (`P` shows and hides them) stay open beside the page. The button at the foot of the rail widens them, and **Compare** takes the width by itself. Drag the line beside them, or beside the list of tests, to size them.
+- **Run the 3 failed again** appears under the list of tests when more than one failed, and runs just those, one after the other.
+- **Playback** under the page is a bar with a part for each test, and **Follow** goes along with the newest action. In a trace it is the timeline.
+- **Keyboard**: the list of tests is one stop for `Tab`; `↑` and `↓` move between its rows, `→` and `←` open and close one, and `Enter` picks it. `?` lists the shortcuts of the view you are in, and single-letter shortcuts can be turned off there.
+
+In a narrow window the panels move under the page, and on a small one the list of tests opens over it (`T`). The sun and moon button switches between the light and the dark theme. All motion is off when the system asks for reduced motion.
 
 ## Live-mode features
 
