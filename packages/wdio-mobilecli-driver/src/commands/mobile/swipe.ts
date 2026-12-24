@@ -41,11 +41,29 @@ export interface SwipeOptions {
 
 const DEFAULT_DIRECTION: Direction = 'up'
 const DEFAULT_PERCENT = 0.95
+const DIRECTIONS: readonly string[] = ['up', 'down', 'left', 'right']
+
+/**
+ * the error of WebdriverIO for an Android screen without the default
+ * scrollable element
+ */
+export const NO_SCROLL_VIEW_ERROR = 'Default scrollable element \'//android.widget.ScrollView\' was not found. ' +
+    'Our advice is to provide a scrollable element like this:\n\n' +
+    'await browser.swipe({ scrollableElement: $(\'#scrollable\') });'
+
+/**
+ * the error of WebdriverIO for a direction it does not know
+ */
+export function checkDirection (direction: string) {
+    if (!DIRECTIONS.includes(direction)) {
+        throw new Error(`Unknown direction: ${direction}`)
+    }
+}
 
 /**
  * the part of the scrollable element to swipe over, as WebdriverIO takes it
  */
-function getPercent (percent?: number) {
+export function getPercent (percent?: number) {
     if (percent === undefined) {
         return DEFAULT_PERCENT
     }
@@ -65,7 +83,7 @@ function getPercent (percent?: number) {
  * it. That is the app on iOS (`XCUIElementTypeApplication`), which is the
  * whole screen, and the first `android.widget.ScrollView` on Android.
  */
-async function getSwipeArea (session: Session, scrollableElement?: SwipeOptions['scrollableElement']): Promise<Rect> {
+export async function getSwipeArea (session: Session, scrollableElement?: SwipeOptions['scrollableElement']): Promise<Rect> {
     if (scrollableElement) {
         const element = await scrollableElement
         /**
@@ -87,11 +105,7 @@ async function getSwipeArea (session: Session, scrollableElement?: SwipeOptions[
 
     const [scrollView] = findNodes((await dumpUI(session)).elements, 'android', 'class name', 'android.widget.ScrollView')
     if (!scrollView) {
-        throw new Error(
-            'Default scrollable element \'//android.widget.ScrollView\' was not found. ' +
-            'Our advice is to provide a scrollable element like this:\n\n' +
-            'await browser.swipe({ scrollableElement: $(\'#scrollable\') });'
-        )
+        throw new Error(NO_SCROLL_VIEW_ERROR)
     }
     return scrollView.rect
 }

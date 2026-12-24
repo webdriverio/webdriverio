@@ -2,10 +2,12 @@ import logger from '@wdio/logger'
 import { getBrowserObject } from '@wdio/utils'
 
 import { PACKAGE_NAME } from '../../constants.js'
-import { getScreenSize } from '../../screen.js'
+import type { ElementQuery } from '../../elements.js'
+import { RpcError } from '../../rpc.js'
+import { act, getScreenSize } from '../../screen.js'
 import type { TreeNode } from '../../tree.js'
 import type { Session } from '../../types.js'
-import type { SwipeOptions } from './swipe.js'
+import { NO_SCROLL_VIEW_ERROR, checkDirection, getPercent, getSwipeArea, type SwipeOptions } from './swipe.js'
 
 const log = logger(PACKAGE_NAME)
 
@@ -32,6 +34,44 @@ interface SwipeBrowser {
 
 const DEFAULT_OPTIONS = { maxScrolls: 10, direction: 'up' } as const
 
+const SCROLL_UNTIL = 'device.io.scrollUntil'
+
+/**
+ * the swipe of `device.io.swipe` without a duration, in ms
+ */
+const DEFAULT_SWIPE_DURATION = 1000
+
+/**
+ * What one swipe of `device.io.scrollUntil` may take on top of the move,
+ * in ms: a wait until the screen stands still, and a look at an app that
+ * is busy after the scroll. Settings of Android takes 1 to 3 s.
+ */
+const SCROLL_STEP_TIME = 10_000
+
+/**
+ * The most swipes and the longest time, in ms, that mobilecli takes for one
+ * `device.io.scrollUntil`. More swipes than that go one call at a time, as
+ * WebdriverIO has no limit.
+ */
+const SCROLL_UNTIL_MAX_SCROLLS = 100
+const SCROLL_UNTIL_MAX_TIMEOUT = 300_000
+
+/**
+ * The time on top of the swipes for the call, in ms. More than what the
+ * mobilecli server adds, so that the server tells why when it times out.
+ */
+const SCROLL_UNTIL_CALL_MARGIN = 100_000
+
+/**
+ * the answer of `device.io.scrollUntil`
+ */
+interface ScrollUntilResult {
+    found: boolean
+    scrolls: number
+    noScrollArea?: boolean
+    timedOut?: boolean
+}
+
 /**
  * `$(selector).scrollIntoView()` in a native app: swipe until the element is
  * displayed, as WebdriverIO does it. The same loop, defaults, options and
@@ -48,9 +88,14 @@ const DEFAULT_OPTIONS = { maxScrolls: 10, direction: 'up' } as const
  *   brings it onto the screen, as Mobilewright does, and `direction` is only
  *   for an element that is not in the tree. WebdriverIO always swipes in
  *   `direction`. See `getDirectionToReveal`.
+ * - On Android the first look is the one of WebdriverIO, and mobilecli
+ *   does the rest in one call: it looks and swipes on the device, the same
+ *   swipes over the same line, and the same matching as the driver. That
+ *   saves the waits of the looks in between (0.5 to 0.6 s a swipe). With a
+ *   mobilecli without it the driver loops, see `scrollUntil`.
  * Mobilewright: `locator.scrollIntoViewIfNeeded()`, which looks at the
  * screen and swipes the same way. mobilecli: `device.dump.ui`,
- * `device.io.swipe`
+ * `device.io.swipe`, `device.io.scrollUntil`
  */
 export async function scrollIntoView (session: Session, element: ScrollElement, options?: ScrollIntoViewOptions | boolean) {
     const { maxScrolls, direction, duration, percent, scrollableElement } = {
@@ -59,8 +104,24 @@ export async function scrollIntoView (session: Session, element: ScrollElement, 
     }
     const browser = getBrowserObject(element as never) as unknown as SwipeBrowser
 
-    for (let scrolls = 0; scrolls < maxScrolls; scrolls++) {
+    let looked = false
+    if (session.device.platform === 'android' && maxScrolls > 0) {
+        session.elements.forgetSearch()
         if (await isDisplayed(element)) {
+            return
+        }
+        looked = true
+        const found = await scrollUntil(session, element, { maxScrolls, direction, duration, percent, scrollableElement })
+        if (found) {
+            return
+        }
+        if (found === false) {
+            throw new Error(getScrollLimitMessage(maxScrolls, direction))
+        }
+    }
+
+    for (let scrolls = 0; scrolls < maxScrolls; scrolls++) {
+        if ((scrolls > 0 || !looked) && await isDisplayed(element)) {
             return
         }
         await browser.swipe({
@@ -71,7 +132,15 @@ export async function scrollIntoView (session: Session, element: ScrollElement, 
         })
     }
 
-    throw new Error(`Element not found within scroll limit of ${maxScrolls} scrolls by scrolling "${direction}". ` +
+    throw new Error(getScrollLimitMessage(maxScrolls, direction))
+}
+
+/**
+ * the error of WebdriverIO for an element that the swipes did not bring
+ * onto the screen
+ */
+function getScrollLimitMessage (maxScrolls: number, direction: string) {
+    return `Element not found within scroll limit of ${maxScrolls} scrolls by scrolling "${direction}". ` +
         `Are you sure the element is within the scrollable element or the direction is correct? You can change the scrollable element or direction like this:
 
 await elem.scrollIntoView({
@@ -79,7 +148,87 @@ await elem.scrollIntoView({
     scrollableElement: $('#scrollable'),
 });
 
-        `)
+        `
+}
+
+/**
+ * Swipe until the element is displayed, in one call of mobilecli: the loop
+ * of `scrollIntoView()` after its first look, on the device. The element is
+ * the one of a registered id, or else the one that the first look searched
+ * for: WebdriverIO gives no id to an element that is not on the screen.
+ * @return whether the element came onto the screen, `undefined` if mobilecli
+ *         can not do it (an older version, a device without it, more swipes
+ *         than its limit) or the driver does not know the selector (a
+ *         chained `$`)
+ * @throws the errors of `swipe()` for a direction it does not know and for
+ *         a screen without a scrollable element
+ */
+async function scrollUntil (
+    session: Session,
+    element: ScrollElement,
+    { maxScrolls, direction, duration, percent, scrollableElement }: Required<Pick<ScrollIntoViewOptions, 'maxScrolls' | 'direction'>> & ScrollIntoViewOptions
+): Promise<boolean | undefined> {
+    const query = getQuery(session, element)
+    if (!query || maxScrolls > SCROLL_UNTIL_MAX_SCROLLS || session.unsupportedMethods?.has(SCROLL_UNTIL)) {
+        return undefined
+    }
+    checkDirection(direction)
+    const area = scrollableElement ? await getSwipeArea(session, scrollableElement) : undefined
+    const swipeDuration = duration ? Math.round(duration) : undefined
+    const timeout = Math.min(maxScrolls * ((swipeDuration || DEFAULT_SWIPE_DURATION) + SCROLL_STEP_TIME), SCROLL_UNTIL_MAX_TIMEOUT)
+
+    let result: ScrollUntilResult
+    try {
+        result = await act(session, SCROLL_UNTIL, {
+            strategy: query.using,
+            value: query.value,
+            index: query.index,
+            direction,
+            maxScrolls,
+            percent: getPercent(percent || undefined),
+            ...(swipeDuration ? { duration: swipeDuration } : {}),
+            ...(area ? { area } : {}),
+            timeout
+        }, timeout + SCROLL_UNTIL_CALL_MARGIN) as ScrollUntilResult
+    } catch (error) {
+        if (!isUnsupported(error)) {
+            throw error
+        }
+        log.info(`mobilecli can not scroll until an element is displayed (${(error as Error).message}): swiping one call at a time`)
+        session.unsupportedMethods = (session.unsupportedMethods ?? new Set()).add(SCROLL_UNTIL)
+        return undefined
+    }
+
+    if (result.noScrollArea) {
+        throw new Error(NO_SCROLL_VIEW_ERROR)
+    }
+    if (result.timedOut) {
+        throw new Error(`Element not displayed after ${result.scrolls} scrolls by scrolling "${direction}": the scrolls took longer than ${timeout}ms`)
+    }
+    return result.found
+}
+
+/**
+ * how the driver finds the element, `undefined` if it does not know
+ */
+function getQuery (session: Session, { elementId }: ScrollElement): ElementQuery | undefined {
+    if (elementId) {
+        try {
+            return session.elements.getQuery(elementId)
+        } catch {
+            return undefined
+        }
+    }
+    const search = session.elements.lastSearch
+    return search && { ...search, index: 0 }
+}
+
+/**
+ * An older mobilecli does not know the method. A device that can not do
+ * it, such as a remote device, says so.
+ */
+function isUnsupported (error: unknown) {
+    return error instanceof RpcError && (error.code === -32601 || error.message.includes('scroll until is not supported'))
 }
 
 /**

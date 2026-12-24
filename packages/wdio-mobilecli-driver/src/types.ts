@@ -153,6 +153,11 @@ export interface Session {
      */
     mobilecliVersion?: string
     /**
+     * the methods that the mobilecli server or the device does not have,
+     * once a command found out, so it does not ask again
+     */
+    unsupportedMethods?: Set<string>
+    /**
      * set by `deleteSession`
      */
     ended: boolean

@@ -122,7 +122,7 @@ export const SUPPORTED_COMMANDS: readonly SupportedCommand[] = [
     {
         scope: 'element',
         command: 'scrollIntoView',
-        note: 'Swipes with `swipe()` until the element is displayed, without the pause of 1000 ms at the end. On iOS it swipes toward the element, see [Swipe and scroll](/docs/mobile-testing/mobilecli/writing-tests#swipe-and-scroll).'
+        note: 'Swipes until the element is displayed, without the pause of 1000 ms at the end: on Android in one `device.io.scrollUntil`, on iOS with `swipe()`, toward the element. See [Swipe and scroll](/docs/mobile-testing/mobilecli/writing-tests#swipe-and-scroll).'
     },
     {
         scope: 'element',
