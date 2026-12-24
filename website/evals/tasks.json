@@ -140,6 +140,13 @@
         "mustInclude": ["@wdio/nightwatch-devtools"]
     },
     {
+        "id": "debug-appium",
+        "task": "Record an Appium test run step by step with screenshots so it can be replayed after it fails",
+        "query": "debug failing appium test replay",
+        "pages": ["/docs/devtools/debug-appium-tests", "/docs/devtools/mobile"],
+        "mustInclude": ["show-trace", "retain-on-failure"]
+    },
+    {
         "id": "upgrade",
         "task": "Upgrade a project from WebdriverIO v9 to v10",
         "query": "upgrade v9 to v10 migration",
