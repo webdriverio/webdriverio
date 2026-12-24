@@ -25,6 +25,10 @@ export interface ScrollIntoViewOptions extends Pick<SwipeOptions, 'direction' | 
  */
 export interface ScrollElement {
     elementId?: string
+    /**
+     * the position in the elements of `$$()`, for an element of `$$()[index]`
+     */
+    index?: number
     isDisplayed (): Promise<boolean>
 }
 
@@ -50,8 +54,8 @@ const SCROLL_STEP_TIME = 10_000
 
 /**
  * The most swipes and the longest time, in ms, that mobilecli takes for one
- * `device.io.scrollUntil`. More swipes than that go one call at a time, as
- * WebdriverIO has no limit.
+ * `device.io.scrollUntil`. WebdriverIO has no limit, so the swipes that are
+ * left go in the next call.
  */
 const SCROLL_UNTIL_MAX_SCROLLS = 100
 const SCROLL_UNTIL_MAX_TIMEOUT = 300_000
@@ -152,14 +156,16 @@ await elem.scrollIntoView({
 }
 
 /**
- * Swipe until the element is displayed, in one call of mobilecli: the loop
- * of `scrollIntoView()` after its first look, on the device. The element is
- * the one of a registered id, or else the one that the first look searched
- * for: WebdriverIO gives no id to an element that is not on the screen.
+ * Swipe until the element is displayed, in calls of mobilecli: the loop of
+ * `scrollIntoView()` after its first look, on the device. A call takes at
+ * most 100 swipes and 5 minutes; the swipes that are left go in the next
+ * call, which looks first, so there is still no look after the last swipe.
+ * The element is the one of a registered id, or else the one that the first
+ * look searched for: WebdriverIO gives no id to an element that is not on
+ * the screen.
  * @return whether the element came onto the screen, `undefined` if mobilecli
- *         can not do it (an older version, a device without it, more swipes
- *         than its limit) or the driver does not know the selector (a
- *         chained `$`)
+ *         can not do it (an older version, a device without it) or the
+ *         driver does not know the selector
  * @throws the errors of `swipe()` for a direction it does not know and for
  *         a screen without a scrollable element
  */
@@ -169,49 +175,60 @@ async function scrollUntil (
     { maxScrolls, direction, duration, percent, scrollableElement }: Required<Pick<ScrollIntoViewOptions, 'maxScrolls' | 'direction'>> & ScrollIntoViewOptions
 ): Promise<boolean | undefined> {
     const query = getQuery(session, element)
-    if (!query || maxScrolls > SCROLL_UNTIL_MAX_SCROLLS || session.unsupportedMethods?.has(SCROLL_UNTIL)) {
+    if (!query || session.unsupportedMethods?.has(SCROLL_UNTIL)) {
         return undefined
     }
     checkDirection(direction)
     const area = scrollableElement ? await getSwipeArea(session, scrollableElement) : undefined
     const swipeDuration = duration ? Math.round(duration) : undefined
-    const timeout = Math.min(maxScrolls * ((swipeDuration || DEFAULT_SWIPE_DURATION) + SCROLL_STEP_TIME), SCROLL_UNTIL_MAX_TIMEOUT)
 
-    let result: ScrollUntilResult
-    try {
-        result = await act(session, SCROLL_UNTIL, {
-            strategy: query.using,
-            value: query.value,
-            index: query.index,
-            direction,
-            maxScrolls,
-            percent: getPercent(percent || undefined),
-            ...(swipeDuration ? { duration: swipeDuration } : {}),
-            ...(area ? { area } : {}),
-            timeout
-        }, timeout + SCROLL_UNTIL_CALL_MARGIN) as ScrollUntilResult
-    } catch (error) {
-        if (!isUnsupported(error)) {
-            throw error
+    // WebdriverIO's loop swipes 3 times for 2.5
+    const total = Math.ceil(maxScrolls)
+    for (let left = total; left > 0;) {
+        const scrolls = Math.min(left, SCROLL_UNTIL_MAX_SCROLLS)
+        const timeout = Math.min(scrolls * ((swipeDuration || DEFAULT_SWIPE_DURATION) + SCROLL_STEP_TIME), SCROLL_UNTIL_MAX_TIMEOUT)
+        let result: ScrollUntilResult
+        try {
+            result = await act(session, SCROLL_UNTIL, {
+                strategy: query.using,
+                value: query.value,
+                index: query.index,
+                direction,
+                maxScrolls: scrolls,
+                percent: getPercent(percent || undefined),
+                ...(swipeDuration ? { duration: swipeDuration } : {}),
+                ...(area ? { area } : {}),
+                timeout
+            }, timeout + SCROLL_UNTIL_CALL_MARGIN) as ScrollUntilResult
+        } catch (error) {
+            // only the first call can find that out: no swipe was made yet
+            if (left < total || !isUnsupported(error)) {
+                throw error
+            }
+            log.info(`mobilecli can not scroll until an element is displayed (${(error as Error).message}): swiping one call at a time`)
+            session.unsupportedMethods = (session.unsupportedMethods ?? new Set()).add(SCROLL_UNTIL)
+            return undefined
         }
-        log.info(`mobilecli can not scroll until an element is displayed (${(error as Error).message}): swiping one call at a time`)
-        session.unsupportedMethods = (session.unsupportedMethods ?? new Set()).add(SCROLL_UNTIL)
-        return undefined
-    }
 
-    if (result.noScrollArea) {
-        throw new Error(NO_SCROLL_VIEW_ERROR)
+        if (result.noScrollArea) {
+            throw new Error(NO_SCROLL_VIEW_ERROR)
+        }
+        if (result.found) {
+            return true
+        }
+        const made = result.timedOut ? result.scrolls : scrolls
+        if (made === 0) {
+            throw new Error(`Element not displayed: a scroll by scrolling "${direction}" took longer than ${timeout}ms`)
+        }
+        left -= made
     }
-    if (result.timedOut) {
-        throw new Error(`Element not displayed after ${result.scrolls} scrolls by scrolling "${direction}": the scrolls took longer than ${timeout}ms`)
-    }
-    return result.found
+    return false
 }
 
 /**
  * how the driver finds the element, `undefined` if it does not know
  */
-function getQuery (session: Session, { elementId }: ScrollElement): ElementQuery | undefined {
+function getQuery (session: Session, { elementId, index }: ScrollElement): ElementQuery | undefined {
     if (elementId) {
         try {
             return session.elements.getQuery(elementId)
@@ -220,7 +237,7 @@ function getQuery (session: Session, { elementId }: ScrollElement): ElementQuery
         }
     }
     const search = session.elements.lastSearch
-    return search && { ...search, index: 0 }
+    return search && { ...search, index: index ?? 0 }
 }
 
 /**

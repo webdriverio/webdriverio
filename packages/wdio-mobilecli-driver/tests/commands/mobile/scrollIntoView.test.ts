@@ -158,14 +158,19 @@ describe('scrollIntoView', () => {
             expect(scrollUntilCalls()[0]).toMatchObject({ maxScrolls: 100, timeout: 300_000 })
         })
 
-        it('swipes one call at a time for more swipes than mobilecli takes in one call', async () => {
-            const { session, browser, element, scrollUntilCalls } = setup()
-            element.isDisplayed.mockImplementation(async () => browser.swipe.mock.calls.length >= 1)
+        it('sends the swipes above the 100 of one call in the next call', async () => {
+            const { session, browser, element, scrollUntilCalls } = setup(() => ({ found: false, scrolls: 100, endReached: true, matches: 0 }))
 
-            await scrollIntoView(session, element, { maxScrolls: 101 })
+            await expect(scrollIntoView(session, element, { maxScrolls: 150 })).rejects.toThrow(`${SCROLL_LIMIT} 150 scrolls`)
+            expect(scrollUntilCalls().map(({ maxScrolls }) => maxScrolls)).toEqual([100, 50])
+            expect(browser.swipe).not.toHaveBeenCalled()
+        })
 
-            expect(scrollUntilCalls()).toEqual([])
-            expect(browser.swipe).toHaveBeenCalledTimes(1)
+        it('swipes as often as the loop of WebdriverIO for a maxScrolls with a fraction', async () => {
+            const { session, element, scrollUntilCalls } = setup(() => ({ found: false, scrolls: 3, endReached: false, matches: 0 }))
+
+            await expect(scrollIntoView(session, element, { maxScrolls: 2.5 })).rejects.toThrow(SCROLL_LIMIT)
+            expect(scrollUntilCalls()[0]).toMatchObject({ maxScrolls: 3 })
         })
 
         it('fails with the error of WebdriverIO when the swipes did not bring the element', async () => {
@@ -188,10 +193,30 @@ describe('scrollIntoView', () => {
             expect(scrollUntilCalls()).toEqual([])
         })
 
-        it('says when the swipes took too long', async () => {
-            const { session, element } = setup(() => ({ found: false, scrolls: 4, endReached: false, matches: 0, timedOut: true }))
+        it('goes on with the swipes that are left when a call took its 5 minutes', async () => {
+            const answers = [
+                { found: false, scrolls: 4, endReached: false, matches: 0, timedOut: true },
+                { found: true, scrolls: 1, endReached: false, matches: 1 }
+            ]
+            const { session, element, scrollUntilCalls } = setup(() => answers.shift())
 
-            await expect(scrollIntoView(session, element)).rejects.toThrow('the scrolls took longer than 110000ms')
+            await scrollIntoView(session, element, { maxScrolls: 10, duration: 5000 })
+
+            expect(scrollUntilCalls().map(({ maxScrolls }) => maxScrolls)).toEqual([10, 6])
+        })
+
+        it('says when one swipe took longer than a call may take', async () => {
+            const { session, element } = setup(() => ({ found: false, scrolls: 0, endReached: false, matches: 0, timedOut: true }))
+
+            await expect(scrollIntoView(session, element)).rejects.toThrow('a scroll by scrolling "up" took longer than 110000ms')
+        })
+
+        it('swipes to the element at the index of $$() that its first look searched for', async () => {
+            const { session, element, scrollUntilCalls } = setup()
+
+            await scrollIntoView(session, Object.assign(element, { index: 2 }))
+
+            expect(scrollUntilCalls()[0]).toMatchObject({ strategy: 'accessibility id', value: 'logo', index: 2 })
         })
 
         it('swipes one call at a time with a mobilecli without it, and does not ask again', async () => {
