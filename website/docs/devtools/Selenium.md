@@ -221,6 +221,10 @@ Run it:
 cucumber-js --config cucumber.json
 ```
 
+### Parallel runs
+
+The workers of one run (Mocha and Cucumber `--parallel`, Jest, Vitest) find each other by the runner that started them, so they share one dashboard, with nothing to configure. It stays open when the workers end.
+
 ### Plain Node script (no test runner)
 
 If you run `node tests/google.test.js` directly there's no runner for the plugin to auto-hook. By default you get a single "Selenium Session" test in the dashboard, standing for the whole script: when the script ends it is closed as passed (or keeps the state it already had) and its suite is finalized, so the dashboard shows the run as finished. A script that quits its driver and builds another is still that one test. To get a named test boundary, call `DevTools.startTest` / `endTest` around your work; a test opened with `startTest` is closed by your own `endTest`, not at script end:
@@ -325,8 +329,6 @@ If the backend cannot be launched or reached, `enable()` logs a warning and retu
 **pytest-xdist works with no extra configuration.** Every process reporting into one run has to agree on a run id, or the backend treats each connect as a new run and wipes what the previous one captured. With xdist they do agree: the plugin loads in the **controller** as well, and enabling capture there resolves the id before xdist spawns any worker - workers are child processes, so they inherit it.
 
 In trace mode each worker writes its own archives and prints their paths.
-
-With the Node.js adapter the workers of one run (Mocha and Cucumber `--parallel`, Jest, Vitest) find each other by the runner that started them, so they too share one dashboard, with nothing to configure. It stays open when the workers end.
 
 What genuinely reads as separate runs: two independent `pytest` invocations, or a worker started without the environment. Export `DEVTOOLS_RUN_ID` yourself to join such processes into one run.
 
