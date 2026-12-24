@@ -71,7 +71,7 @@ await WebDriver.reloadSession(client)
 
 ## `webdriverio`
 
-Similar as to the protocol packages (`webdriver` and `devtools`) you can also use the WebdriverIO package APIs to manage sessions. The APIs can be imported using `import { remote, attach, multiRemote } from 'webdriverio` and contain the following functionality:
+Similar as to the protocol packages (`webdriver` and `devtools`) you can also use the WebdriverIO package APIs to manage sessions. The APIs can be imported using `import { remote, attach, multiRemote, attachMultiRemote } from 'webdriverio` and contain the following functionality:
 
 #### `remote(options, modifier)`
 
@@ -147,6 +147,36 @@ await matrix.getInstance('browserA').url('https://google.com')
 
 console.log(await matrix.getTitle())
 // returns ['Google', 'JSON']
+```
+
+#### `attachMultiRemote(attachOptions, { automationProtocol })`
+
+Attaches a multi-remote instance to sessions that are already running, e.g. to reuse the sessions of an earlier `multiRemote` call. If one instance fails to attach, the function rejects with that error and the sessions stay open: they belong to the caller. The instances that did attach close their WebDriver Bidi connection.
+
+##### Paramaters
+
+- `attachOptions`: an object with keys representing the browser name and the [`attach`](#attachattachoptions) options of their session (at least `sessionId`)
+- `automationProtocol` (optional): automation protocol of the multi-remote instance, as for `multiRemote`
+
+##### Returns
+
+- [Browser](/docs/api/browser) object with the attached instances, in the order of `attachOptions`
+
+##### Example
+
+```js
+import { multiRemote, attachMultiRemote } from 'webdriverio'
+
+const matrix = await multiRemote({
+    myChromeBrowser: { capabilities: { browserName: 'chrome' } },
+    myFirefoxBrowser: { capabilities: { browserName: 'firefox' } }
+})
+
+const attachOptions = Object.fromEntries(matrix.instances.map((name) => {
+    const { sessionId, capabilities, options } = matrix.getInstance(name)
+    return [name, { sessionId, capabilities, options }]
+}))
+const sameMatrix = await attachMultiRemote(attachOptions)
 ```
 
 #### `Key`

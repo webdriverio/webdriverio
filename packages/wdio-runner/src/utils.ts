@@ -1,6 +1,6 @@
 import { deepmerge } from 'deepmerge-ts'
 import logger from '@wdio/logger'
-import { remote, multiRemote, attach, type AttachOptions } from 'webdriverio'
+import { remote, multiRemote, attach, attachMultiRemote, type AttachOptions } from 'webdriverio'
 import { DEFAULTS } from 'webdriver'
 import { DEFAULT_CONFIGS } from '@wdio/config'
 import type { AsymmetricMatchers, InverseAsymmetricMatchers } from 'expect-webdriverio'
@@ -9,8 +9,14 @@ import { enableFileLogging } from '@wdio/utils'
 
 const log = logger('@wdio/runner')
 
+export type InstanceSessionData = Partial<BrowserData> & { sessionId: string }
+
 export interface ConfigWithSessionId extends Options.Testrunner {
     sessionId?: string
+    /**
+     * sessions of a multi-remote worker to attach to, by instance name
+     */
+    instances?: Record<string, InstanceSessionData>
     capabilities: Capabilities.RequestedStandaloneCapabilities
 }
 
@@ -61,6 +67,15 @@ export async function initializeInstance (
      * keep the log file that @wdio/local-runner gave this worker
      */
     await enableFileLogging(config.outputDir, { keepLogPath: true })
+
+    if (isMultiRemote && 'instances' in config && config.instances) {
+        log.debug('attach to multi-remote sessions')
+        const browser = await attachMultiRemote(
+            getMultiRemoteAttachOptions(config as ConfigWithSessionId, capabilities as Capabilities.RequestedMultiRemoteCapabilities),
+            config
+        )
+        return injectInstanceGlobals(browser, Object.keys(capabilities), config)
+    }
 
     /**
      * check if config has sessionId and attach it to a running session if so
@@ -113,17 +128,34 @@ export async function initializeInstance (
         )
     }
 
-    const browser = await multiRemote(options, config)
+    return injectInstanceGlobals(await multiRemote(options, config), Object.keys(capabilities), config)
+}
 
-    /**
-     * only attach to global environment if `injectGlobals` is set to true
-     */
-    const browserNames = config.injectGlobals ? Object.keys(capabilities) : []
-    for (const browserName of browserNames) {
+function getMultiRemoteAttachOptions (
+    config: ConfigWithSessionId,
+    capabilities: Capabilities.RequestedMultiRemoteCapabilities
+) {
+    const { instances = {}, capabilities: _multiRemoteCaps, ...baseConfig } = config
+    return Object.fromEntries(Object.entries(capabilities).map(([browserName, instanceCaps]) => {
+        const session = instances[browserName]
+        if (!session?.sessionId) {
+            throw new Error(
+                `No session to attach to for multi-remote instance "${browserName}", sessions given for: ${Object.keys(instances).join(', ') || 'none'}`
+            )
+        }
+        const params = { ...deepmerge(baseConfig, instanceCaps), ...session } as AttachOptions
+        return [browserName, { ...params, options: params }]
+    }))
+}
+
+/**
+ * only attach to global environment if `injectGlobals` is set to true
+ */
+function injectInstanceGlobals (browser: WebdriverIO.MultiRemoteBrowser, browserNames: string[], config: Options.Testrunner) {
+    for (const browserName of config.injectGlobals ? browserNames : []) {
         // Instance names are chosen by the user and become globals when injectGlobals is set.
         (globalThis as Record<string, unknown>)[browserName] = browser.getInstance(browserName)
     }
-
     return browser
 }
 
