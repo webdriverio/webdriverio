@@ -237,11 +237,15 @@ npx -p @wdio/devtools-backend show-trace tests/test-results/
 </TabItem>
 </Tabs>
 
-The player frames the recording as the device it ran on. Then:
+The player frames the recording as the device it ran on:
 
-1. Select the failed test. The **Actions** list shows its Appium commands in the order they ran, and the one that failed is marked.
-2. Step through the commands, or scrub the filmstrip. The screen shows the screenshot taken after the selected command. Reads, waits and element lookups take no capture of their own: they show the one from the last command that could change the screen. A wait that timed out therefore shows the app as it was when the wait began, not when it gave up.
-3. Use the bottom tabs to find the cause:
+![A test of Android's Clock app in the trace player: the test's Appium commands on the left, the phone's screen in the middle, and the test code beside it](/img/devtools/mobile-tests.gif)
+
+Then:
+
+1. Select the failed test. Its Appium commands are listed under it in the order they ran, and the one that failed is marked.
+2. Step through the commands, or drag along the timeline under the screen. The screen shows the screenshot taken after the selected command. Reads, waits and element lookups take no capture of their own: they show the one from the last command that could change the screen. A wait that timed out therefore shows the app as it was when the wait began, not when it gave up.
+3. Use the panels at the right edge to find the cause:
 
 | You want to know | Look at |
 | --- | --- |
@@ -287,8 +291,6 @@ Each attempt writes its own folder, with a `-retry1` suffix on the retry. Open b
 ## Watch a run live
 
 Leave out `mode: 'trace'` (or the `--devtools-trace-*` options under pytest, and pass `--devtools` instead) to open the DevTools dashboard while the test runs. It shows each command and its screenshot as it happens. The element tree per step is recorded in trace mode only.
-
-![A native iOS Settings test on an iPhone simulator in the DevTools dashboard, with each test's Appium commands listed under it and the device screen beside them](/img/devtools/mobile-tests.gif)
 
 ## Hand a failure to a coding agent
 
