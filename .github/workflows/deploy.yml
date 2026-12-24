@@ -115,9 +115,10 @@ jobs:
             PROD_FLAG=
           fi
           npx --yes vercel@59 pull --yes --environment="$ENVIRONMENT" --token="$VERCEL_TOKEN"
-          # pnpm links function dependencies (zod, the MCP SDK) to the repo
-          # root, outside website/. --standalone copies those files into
-          # .vercel/output so deploy --prebuilt does not reject them.
+          # The MCP function (api/mcp.mjs) is pre-bundled by scripts/bundle-mcp.mjs:
+          # pnpm links its dependencies to the repo root, and --standalone ships
+          # those links without their targets. --standalone stays so that
+          # deploy --prebuilt accepts any file traced from outside website/.
           npx --yes vercel@59 build $PROD_FLAG --standalone --token="$VERCEL_TOKEN"
           URL=$(npx --yes vercel@59 deploy --prebuilt $PROD_FLAG --token="$VERCEL_TOKEN")
           if [ -n "${PR_NUMBER}" ]; then
@@ -127,6 +128,9 @@ jobs:
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "### Deployed to [$URL]($URL)" >> "$GITHUB_STEP_SUMMARY"
+          INITIALIZE='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"deploy-smoke","version":"0.0.0"}}}'
+          RESPONSE=$(curl -fsS -X POST "$URL/mcp" -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d "$INITIALIZE") || { echo "::error::MCP endpoint $URL/mcp did not return 2xx"; exit 1; }
+          grep -q '"serverInfo"' <<< "$RESPONSE" || { echo "::error::MCP initialize at $URL/mcp returned no serverInfo"; exit 1; }
 
       - name: 💬 Comment Preview URL
         if: github.event_name == 'pull_request' && steps.vercel.outputs.url != ''
