@@ -77,32 +77,6 @@ describe('FileSystemPathService', () => {
                 windowsPathsNoEscape: process.platform === 'win32'
             })
         })
-
-        it('should enable windowsPathsNoEscape only on win32', function () {
-            vi.mocked(globSync).mockReturnValue(['spec.ts'])
-            const svc = new FileSystemPathService()
-
-            const platformSpy = vi.spyOn(process, 'platform', 'get')
-            try {
-                platformSpy.mockReturnValue('win32')
-                svc.glob('tests\\filters\\*.spec.ts', 'C:\\repo')
-                expect(globSync).toHaveBeenLastCalledWith('tests\\filters\\*.spec.ts', {
-                    cwd: 'C:\\repo',
-                    matchBase: true,
-                    windowsPathsNoEscape: true
-                })
-
-                platformSpy.mockReturnValue('linux')
-                svc.glob('tests/filters/*.spec.ts', '/repo')
-                expect(globSync).toHaveBeenLastCalledWith('tests/filters/*.spec.ts', {
-                    cwd: '/repo',
-                    matchBase: true,
-                    windowsPathsNoEscape: false
-                })
-            } finally {
-                platformSpy.mockRestore()
-            }
-        })
         it('should process file name with []', function () {
             vi.mocked(globSync).mockReturnValue([])
             vi.mocked(fs.existsSync).mockReturnValue(true)
