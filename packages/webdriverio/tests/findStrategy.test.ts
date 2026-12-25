@@ -341,6 +341,16 @@ describe('selector strategies helper', () => {
         expect(element.value).toBe('{"name":"startsWith","args":"aFakeString","class":"androidx.test.espresso.matcher.ViewMatchers"}')
     })
 
+    it('should find an element by class chain strategy (android only)', () => {
+        const element = findStrategy('-android class chain:**/android.widget.Button[`text == "OK"`]')
+        expect(element.using).toBe('-android class chain')
+        expect(element.value).toBe('**/android.widget.Button[`text == "OK"`]')
+
+        const withResourceId = findStrategy('-android class chain:**/android.widget.Button[`resourceId == "com.app:id/ok"`]')
+        expect(withResourceId.using).toBe('-android class chain')
+        expect(withResourceId.value).toBe('**/android.widget.Button[`resourceId == "com.app:id/ok"`]')
+    })
+
     it('should find an element by ui automation strategy (ios only)', () => {
         const element = findStrategy('ios=foo')
         expect(element.using).toBe('-ios uiautomation')
@@ -451,6 +461,9 @@ describe('selector strategies helper', () => {
         element = findStrategy('-android viewtag:foobar -android viewtag')
         expect(element.using).toBe('-android viewtag')
         expect(element.value).toBe('foobar -android viewtag')
+        element = findStrategy('-android class chain:foobar -android class chain')
+        expect(element.using).toBe('-android class chain')
+        expect(element.value).toBe('foobar -android class chain')
         element = findStrategy('-ios uiautomation:foobar -ios uiautomation')
         expect(element.using).toBe('-ios uiautomation')
         expect(element.value).toBe('foobar -ios uiautomation')

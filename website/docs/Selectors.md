@@ -400,6 +400,16 @@ const elem = await $('-android viewtag:tag_identifier')
 await elem.click()
 ```
 
+### Android Class Chain (UiAutomator2 only)
+
+With `appium-uiautomator2-driver` 10.1.0 and above, you can locate elements using [class chains](https://github.com/appium/appium-uiautomator2-driver/blob/master/docs/guides/android-class-chain.md):
+
+```js
+const selector = '**/android.widget.Button[`text == "OK"`]'
+const button = await $(`-android class chain:${selector}`)
+await button.click()
+```
+
 ### iOS UIAutomation
 
 When automating an iOS application, Apple’s [UI Automation framework](https://developer.apple.com/library/prerelease/tvos/documentation/DeveloperTools/Conceptual/InstrumentsUserGuide/UIAutomation.html) can be used to find elements.
