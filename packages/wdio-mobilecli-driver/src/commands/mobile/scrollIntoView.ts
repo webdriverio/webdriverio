@@ -92,11 +92,12 @@ interface ScrollUntilResult {
  *   brings it onto the screen, as Mobilewright does, and `direction` is only
  *   for an element that is not in the tree. WebdriverIO always swipes in
  *   `direction`. See `getDirectionToReveal`.
- * - On Android the first look is the one of WebdriverIO, and mobilecli
- *   does the rest in one call: it looks and swipes on the device, the same
- *   swipes over the same line, and the same matching as the driver. That
- *   saves the waits of the looks in between (0.5 to 0.6 s a swipe). With a
- *   mobilecli without it the driver loops, see `scrollUntil`.
+ * - The first look is the one of WebdriverIO, and mobilecli does the rest
+ *   in one call, on Android and iOS: it looks and swipes on the device, the
+ *   same swipes over the same line, and the same matching as the driver. On
+ *   iOS it also swipes toward an element in the tree. That saves the looks
+ *   and waits in between (about 0.5 s a swipe). With a mobilecli, an agent
+ *   or a device without it, the driver loops, see `scrollUntil`.
  * Mobilewright: `locator.scrollIntoViewIfNeeded()`, which looks at the
  * screen and swipes the same way. mobilecli: `device.dump.ui`,
  * `device.io.swipe`, `device.io.scrollUntil`
@@ -109,12 +110,12 @@ export async function scrollIntoView (session: Session, element: ScrollElement, 
     const browser = getBrowserObject(element as never) as unknown as SwipeBrowser
 
     let looked = false
-    if (session.device.platform === 'android' && maxScrolls > 0) {
+    if (maxScrolls > 0) {
         session.elements.forgetSearch()
         if (await isDisplayed(element)) {
             return
         }
-        looked = true
+        const askedBefore = session.unsupportedMethods?.has(SCROLL_UNTIL)
         const found = await scrollUntil(session, element, { maxScrolls, direction, duration, percent, scrollableElement })
         if (found) {
             return
@@ -122,6 +123,9 @@ export async function scrollIntoView (session: Session, element: ScrollElement, 
         if (found === false) {
             throw new Error(getScrollLimitMessage(maxScrolls, direction))
         }
+        // A call that mobilecli turned away forgot the screen, and with it
+        // where the element is on iOS: then the loop looks again first.
+        looked = askedBefore || !session.unsupportedMethods?.has(SCROLL_UNTIL)
     }
 
     for (let scrolls = 0; scrolls < maxScrolls; scrolls++) {
@@ -266,9 +270,10 @@ async function isDisplayed (element: ScrollElement) {
 /**
  * The way to swipe that brings an element that is scrolled away onto the
  * screen, from where it is in the UI tree, on iOS only: on Android an
- * element that is scrolled away is not in the tree. It uses what
- * `isDisplayed()` saw of the element right before, so it does not look at
- * the screen again. Up and down go first, as in Mobilewright, which only
+ * element that is scrolled away is not in the tree. Only for the loop of
+ * the driver: `device.io.scrollUntil` does the same on the device. It
+ * uses what `isDisplayed()` saw of the element right before, so it does
+ * not look at the screen again. Up and down go first, as in Mobilewright, which only
  * swipes up or down. A finger that swipes up shows what is further down.
  * mobilecli leaves the elements above and to the left of the screen out
  * of the tree today (also one that is only partly above it), so down and

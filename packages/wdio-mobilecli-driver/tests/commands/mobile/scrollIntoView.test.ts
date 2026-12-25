@@ -90,7 +90,7 @@ describe('scrollIntoView', () => {
         expect(other.browser.swipe).not.toHaveBeenCalled()
     })
 
-    describe('on Android, where mobilecli scrolls until the element is displayed in one call', () => {
+    describe('where mobilecli scrolls until the element is displayed in one call', () => {
         const LIST = { type: 'android.widget.ScrollView', label: 'list', rect: { x: 0, y: 373, width: 1080, height: 1988 } }
 
         /**
@@ -98,8 +98,8 @@ describe('scrollIntoView', () => {
          * for: its first look searches for it. `answer` is what
          * `device.io.scrollUntil` says, or how it fails.
          */
-        function setup (answer: () => unknown = () => ({ found: true, scrolls: 2, endReached: false, matches: 1 })) {
-            const session = createSession(ANDROID_DEVICE)
+        function setup (answer: () => unknown = () => ({ found: true, scrolls: 2, endReached: false, matches: 1 }), device = ANDROID_DEVICE) {
+            const session = createSession(device)
             const fetchMock = mockServer({
                 'device.dump.ui': () => ({ elements: [LIST] }),
                 'device.io.scrollUntil': answer,
@@ -128,6 +128,33 @@ describe('scrollIntoView', () => {
             }])
             expect(element.isDisplayed).toHaveBeenCalledTimes(1)
             expect(browser.swipe).not.toHaveBeenCalled()
+        })
+
+        it('makes the same one call on iOS, which swipes toward the element on the device', async () => {
+            const { session, browser, element, scrollUntilCalls } = setup(undefined, IOS_DEVICE)
+
+            await scrollIntoView(session, element, { direction: 'down', maxScrolls: 5 })
+
+            expect(scrollUntilCalls()).toEqual([{
+                deviceId: IOS_DEVICE.id, strategy: 'accessibility id', value: 'logo', index: 0,
+                direction: 'down', maxScrolls: 5, percent: 0.95, timeout: 55_000
+            }])
+            expect(element.isDisplayed).toHaveBeenCalledTimes(1)
+            expect(browser.swipe).not.toHaveBeenCalled()
+        })
+
+        it('swipes one call at a time with an iOS agent without it', async () => {
+            const { session, browser, element } = setup(() => {
+                throw new ServerError(undefined, -32000, `failed to scroll on device ${IOS_DEVICE.id}: scroll until is not supported by the agent on this device, run \`mobilecli agent install --force\``)
+            }, IOS_DEVICE)
+            element.isDisplayed.mockImplementation(async () => {
+                await findElement(session, 'accessibility id', 'logo')
+                return browser.swipe.mock.calls.length >= 1
+            })
+
+            await scrollIntoView(session, element)
+
+            expect(browser.swipe).toHaveBeenCalledTimes(1)
         })
 
         it('swipes to a found element by how it was found', async () => {
@@ -228,13 +255,19 @@ describe('scrollIntoView', () => {
                 return browser.swipe.mock.calls.length >= 2
             })
 
+            // the call that was turned away forgot the screen: the loop looks again before its first swipe
             await scrollIntoView(session, element)
             expect(browser.swipe).toHaveBeenCalledTimes(2)
-            expect(element.isDisplayed).toHaveBeenCalledTimes(3)
+            expect(element.isDisplayed).toHaveBeenCalledTimes(4)
+
+            // the next time it does not ask, and its first look is enough
+            element.isDisplayed.mockClear()
 
             browser.swipe.mockClear()
             await scrollIntoView(session, element)
             expect(scrollUntilCalls()).toHaveLength(1)
+            expect(browser.swipe).toHaveBeenCalledTimes(2)
+            expect(element.isDisplayed).toHaveBeenCalledTimes(3)
         })
 
         it('swipes one call at a time on a device that can not do it', async () => {
@@ -268,7 +301,7 @@ describe('scrollIntoView', () => {
         })
     })
 
-    describe('on iOS, where the UI tree has the elements that are scrolled away', () => {
+    describe('in the loop of the driver, on iOS where the UI tree has the elements that are scrolled away', () => {
         const SCREEN = { width: 402, height: 874, scale: 3 }
 
         /**
@@ -282,7 +315,11 @@ describe('scrollIntoView', () => {
             const swipes: string[] = []
             mockServer({
                 'device.dump.ui': () => ({ elements: place ? [{ type: 'TextField', label: 'field', rect: { ...rect } }] : [] }),
-                'device.info': () => ({ device: { ...device, screenSize: SCREEN } })
+                'device.info': () => ({ device: { ...device, screenSize: SCREEN } }),
+                // a mobilecli or an agent without it: the driver swipes one call at a time
+                'device.io.scrollUntil': () => {
+                    throw new ServerError(undefined, -32000, `scroll until is not supported on ${device.id} (${device.platform})`)
+                }
             })
             const elementId = place ? await findElementId(session, 'accessibility id', 'field') : undefined
             const browser = {

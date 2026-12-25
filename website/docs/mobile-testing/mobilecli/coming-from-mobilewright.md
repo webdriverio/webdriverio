@@ -31,7 +31,7 @@ describe('Login', () => {
 | | `$(selector).addValue(text)` | `device.io.tap`, `device.io.text` |
 | | `$(selector).setValue(text)`, `addValue(text)` on an iOS picker wheel | `device.io.picker.set` |
 | `locator.swipe({ direction })`, `screen.swipe(direction)` | `browser.swipe({ direction, scrollableElement })` | `device.io.swipe` |
-| `locator.scrollIntoViewIfNeeded()` | `$(selector).scrollIntoView({ scrollableElement })` | `device.dump.ui`, `device.io.swipe`, on Android `device.io.scrollUntil` |
+| `locator.scrollIntoViewIfNeeded()` | `$(selector).scrollIntoView({ scrollableElement })` | `device.dump.ui`, `device.io.scrollUntil`, else `device.io.swipe` |
 | `screen.gesture()` | `browser.action('pointer')` | `device.io.gesture` |
 | `screen.gesture()` with two fingers that come together or go apart | `$(selector).pinch()`, `$(selector).zoom()` | `device.io.pinch` |
 | `locator.boundingBox()` | `$(selector).getLocation()` | `device.dump.ui` |
