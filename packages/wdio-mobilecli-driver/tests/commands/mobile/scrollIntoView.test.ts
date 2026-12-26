@@ -129,6 +129,14 @@ describe('scrollIntoView', () => {
             expect(swipes).toEqual(['up', 'up'])
         })
 
+        it('swipes up to an element below the screen when the look of isDisplayed() is older than screenFreshTime', async () => {
+            // isDisplayed() also reads the size of the screen, which can take longer than screenFreshTime
+            const { session, element, swipes } = await setup({ y: 2000 })
+            session.settings.screenFreshTime = 0
+            await scrollIntoView(session, element, { direction: 'down' })
+            expect(swipes).toEqual(['up', 'up'])
+        })
+
         it('swipes down to an element above the screen', async () => {
             const { session, element, swipes } = await setup({ y: -1000 })
             await scrollIntoView(session, element)

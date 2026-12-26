@@ -230,7 +230,12 @@ export async function waitForStillScreen (session: Session) {
     }
 }
 
-type Check = 'visible' | 'onScreen' | 'actionable'
+type Check = 'visible' | 'onScreen' | 'actionable' | 'actionableOnScreen'
+
+/**
+ * whether a check needs the element to be enabled and not moving
+ */
+const isActionCheck = (check: Check) => check === 'actionable' || check === 'actionableOnScreen'
 
 /**
  * Why an element that Appium finds may not be in the UI tree of mobilecli,
@@ -249,7 +254,7 @@ function getReason (node: TreeNode | undefined, check: Check) {
     if (!isNodeVisible(node)) {
         return 'element found but not visible'
     }
-    if (check === 'actionable' && !isNodeEnabled(node)) {
+    if (isActionCheck(check) && !isNodeEnabled(node)) {
         return 'element found but not enabled'
     }
 }
@@ -263,6 +268,9 @@ function getReason (node: TreeNode | undefined, check: Check) {
  * - `actionable`, for a command that uses the element: it is visible,
  *   enabled, and at the same place in two looks at the screen, so it is not
  *   moving. It is `locator.resolveActionable()` of Mobilewright.
+ * - `actionableOnScreen`, for a command that uses the part of the element
+ *   that is on the screen: `actionable`, and at least a part of it is on
+ *   the screen, as for `onScreen`.
  *
  * Mobilewright looks at the screen itself, twice for `actionable`. The
  * driver counts the looks of WebdriverIO: it found the element right before
@@ -279,7 +287,7 @@ async function waitFor (session: Session, elementId: string, check: Check): Prom
     while (true) {
         seen = seen || await look(session, elementId)
         let reason = getReason(seen?.node, check)
-        if (!reason && check === 'onScreen' && !await isOnScreen(session, seen!.node)) {
+        if (!reason && (check === 'onScreen' || check === 'actionableOnScreen') && !await isOnScreen(session, seen!.node)) {
             reason = 'element found but not on the screen'
         }
 
@@ -288,7 +296,7 @@ async function waitFor (session: Session, elementId: string, check: Check): Prom
              * an element that keeps moving is used where it is when the
              * time is up, the same as in Mobilewright
              */
-            if (check !== 'actionable' || seen.stable || Date.now() >= deadline) {
+            if (!isActionCheck(check) || seen.stable || Date.now() >= deadline) {
                 return seen.node
             }
             await sleep(stabilityDelay)
@@ -321,6 +329,10 @@ export function waitForOnScreen (session: Session, elementId: string) {
 
 export function waitForActionable (session: Session, elementId: string) {
     return waitFor(session, elementId, 'actionable')
+}
+
+export function waitForActionableOnScreen (session: Session, elementId: string) {
+    return waitFor(session, elementId, 'actionableOnScreen')
 }
 
 /**

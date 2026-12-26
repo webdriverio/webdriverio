@@ -1,4 +1,4 @@
-import { act, getInViewRect, getScreenSize, waitForActionable } from '../../screen.js'
+import { act, getInViewRect, getScreenSize, waitForActionableOnScreen } from '../../screen.js'
 import type { Session } from '../../types.js'
 
 /**
@@ -47,10 +47,14 @@ function getOptions (options: PinchAndZoomOptions | undefined): { duration: numb
         Object.entries(options ?? {}).filter(([, value]) => typeof value === 'number')
     ) as PinchAndZoomOptions
 
-    if (scale < MIN_SCALE || scale > MAX_SCALE) {
+    /**
+     * `NaN` fails these checks, unlike in WebdriverIO, where it reaches
+     * Appium: mobilecli would get `null`
+     */
+    if (!(scale >= MIN_SCALE && scale <= MAX_SCALE)) {
         throw new Error(`The 'scale' option must be a number between ${MIN_SCALE} and ${MAX_SCALE}`)
     }
-    if (duration < MIN_DURATION_MS || duration > MAX_DURATION_MS) {
+    if (!(duration >= MIN_DURATION_MS && duration <= MAX_DURATION_MS)) {
         throw new Error(`The 'duration' option must be between ${MIN_DURATION_MS} and ${MAX_DURATION_MS} ms (${MIN_DURATION_MS/1000} and ${MAX_DURATION_MS/1000}  seconds)`)
     }
     return { duration, scale }
@@ -69,11 +73,15 @@ interface Area {
 type Direction = 'in' | 'out'
 
 /**
- * the part of an element that is on the screen, once it is visible,
- * enabled and not moving, as for every finger that goes to an element
+ * The part of an element that is on the screen, once it is visible,
+ * enabled and not moving, as for every finger that goes to an element, and
+ * at least a part of it is on the screen: on iOS the UI tree also has the
+ * elements that are scrolled away, and both fingers have to touch the
+ * screen. On Android `isOnScreen` does not look, and the whole element is
+ * the fallback for a part that the driver can not find.
  */
 async function getElementArea (session: Session, elementId: string): Promise<Area> {
-    const { rect } = await waitForActionable(session, elementId)
+    const { rect } = await waitForActionableOnScreen(session, elementId)
     return await getInViewRect(session, rect) ?? rect
 }
 
@@ -117,7 +125,9 @@ async function pinchArea (session: Session, { x, y, width, height }: Area, direc
  * - The element is the part of it that is on the screen, as UiAutomator2
  *   takes its visible bounds, so that both fingers touch the screen.
  * - It waits until the element is visible, enabled and not moving, as for
- *   every finger that goes to an element.
+ *   every finger that goes to an element, and until at least a part of it
+ *   is on the screen. An element that stays scrolled away fails when the
+ *   time is up.
  * Mobilewright: `screen.gesture()` with two fingers. mobilecli:
  * `device.io.pinch`
  */

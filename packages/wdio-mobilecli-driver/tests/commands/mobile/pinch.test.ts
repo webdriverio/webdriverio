@@ -132,6 +132,15 @@ describe('pinch and zoom', () => {
         expect(getPinches(fetchMock)).toEqual([])
     })
 
+    it('fails for a scale or a duration that is NaN, with the errors of WebdriverIO, without a pinch', async () => {
+        const { session, fetchMock, map } = await setUp()
+
+        await expect(pinch(session, map, { scale: Number.NaN })).rejects.toThrow("The 'scale' option must be a number between 0 and 1")
+        await expect(zoom(session, map, { duration: Number.NaN })).rejects.toThrow("The 'duration' option must be between 500 and 10000 ms (0.5 and 10  seconds)")
+
+        expect(getPinches(fetchMock)).toEqual([])
+    })
+
     it('waits for an element that is not on the screen yet', async () => {
         const session = createSession()
         const fetchMock = mockPinch(IOS_MAP)
@@ -144,6 +153,31 @@ describe('pinch and zoom', () => {
 
         expect(map.waitForExist).toHaveBeenCalledTimes(1)
         expect(getPinches(fetchMock)).toHaveLength(1)
+    })
+
+    it('does not pinch on an element that is scrolled away, on iOS, where the UI tree also has it', async () => {
+        const tree = mapTree({ x: 0, y: 900, width: 402, height: 400 })
+        const { session, fetchMock, map: element } = await setUp(tree, IOS_DEVICE, NO_WAIT)
+
+        await expect(zoom(session, element)).rejects.toThrow('element found but not on the screen')
+        await expect(mobilePinch(session, { elementId: element.elementId, scale: 2, velocity: 1 })).rejects.toThrow('element found but not on the screen')
+
+        expect(getPinches(fetchMock)).toEqual([])
+    })
+
+    it('waits until a part of the element is on the screen', async () => {
+        const session = createSession(IOS_DEVICE, { timeout: 1000, interval: 10 })
+        let looks = 0
+        const fetchMock = mockServer({
+            'device.dump.ui': () => ({ elements: looks++ < 4 ? mapTree({ x: 0, y: 900, width: 402, height: 400 }) : IOS_MAP }),
+            'device.info': () => ({ device: IOS_DEVICE }),
+            'device.io.pinch': () => ({ message: 'Pinched' })
+        })
+        const map = element(await findElementId(session, 'accessibility id', 'map'))
+
+        await zoom(session, map)
+
+        expect(getPinches(fetchMock)).toEqual([{ x: 201, y: 400, direction: 'out', distance: 86, duration: 1500 }])
     })
 
     it('does not pinch on an element that is not enabled', async () => {

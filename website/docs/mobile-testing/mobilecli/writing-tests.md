@@ -116,7 +116,7 @@ await $('~map').zoom()
 await $('~map').pinch({ scale: 0.8, duration: 1000 })
 ```
 
-`scale` is the size of the movement as a part of the element, from 0 to 1, and 0.5 by default. `duration` is how long the fingers move, from 500 to 10000 ms, and 1500 ms by default. Before the fingers touch the screen, the engine waits until the element is visible, enabled and no longer moving, as before a tap.
+`scale` is the size of the movement as a part of the element, from 0 to 1, and 0.5 by default. `duration` is how long the fingers move, from 500 to 10000 ms, and 1500 ms by default. Before the fingers touch the screen, the engine waits until the element is visible, enabled and no longer moving, as before a tap, and until at least a part of it is on the screen, so that both fingers touch the screen. On iOS the UI tree also has the elements that are scrolled away: scroll such an element onto the screen first, with `scrollIntoView()`. The same waits go for a script with an `elementId`.
 
 :::info
 The engine pinches with mobilecli itself (`device.io.pinch`), not with the Appium script that WebdriverIO sends. The fingers move on a horizontal line through the middle of the part of the element that is on the screen. With `scale: 1` they go from the edges of the element to 30 pixels from its middle, or the other way. That differs from Appium in two ways:

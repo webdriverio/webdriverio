@@ -113,7 +113,14 @@ export async function getDirectionToReveal (session: Session, { elementId }: Scr
     if (session.device.platform !== 'ios' || !elementId) {
         return undefined
     }
-    const node = session.elements.getObservation(elementId, session.settings.screenFreshTime)?.node
+    /**
+     * Without an age limit: the look of `isDisplayed()` can be older than
+     * `screenFreshTime` when it also read the size of the screen, and with
+     * `screenFreshTime` 0 it always is. The driver forgets what it saw when
+     * it does something on the screen, so this is the look after the last
+     * swipe.
+     */
+    const node = session.elements.getObservation(elementId, Infinity)?.node
     if (!node) {
         return undefined
     }
