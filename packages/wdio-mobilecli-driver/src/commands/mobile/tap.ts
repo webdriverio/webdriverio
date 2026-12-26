@@ -1,5 +1,4 @@
-import { act, getCenter, getScreenSize, isOnScreen, readNode, waitForInView } from '../../screen.js'
-import { isNodeVisible } from '../../tree.js'
+import { act, getCenter, getScreenSize, isScrolledAway, readNode, waitForInView } from '../../screen.js'
 import type { Session } from '../../types.js'
 import type { ScrollIntoViewOptions } from './scrollIntoView.js'
 
@@ -58,7 +57,7 @@ export function validateTapOptions (options?: TapOptions) {
  * - On iOS also an element that is scrolled away: the UI tree of iOS has
  *   it, so WebdriverIO found it, but it is not on the screen (decided on
  *   2026-12-26, on purpose not as WebdriverIO, which then taps where the
- *   element is, outside the screen). See `isScrolledAway`.
+ *   element is, outside the screen). See `isElementScrolledAway`.
  * - The errors of `scrollIntoView()` get the text of WebdriverIO: "not
  *   found within the automatic 'tap' scroll limit", and the one for a
  *   missing default scrollable element. The direction in the first one is
@@ -77,7 +76,7 @@ export function validateTapOptions (options?: TapOptions) {
 export async function tapElement (session: Session, element: TapElement, options?: TapOptions) {
     validateTapOptions(options)
     try {
-        if (!element.elementId || await isScrolledAway(session, element.elementId)) {
+        if (!element.elementId || await isElementScrolledAway(session, element.elementId)) {
             throw new Error('no such element')
         }
         return await element.click()
@@ -104,18 +103,17 @@ export async function tapElement (session: Session, element: TapElement, options
 
 /**
  * Whether an element is in the UI tree of iOS, visible, but not on the
- * screen: scrolled away. On Android such an element is not in the tree.
- * An element that is not visible is not scrolled to: a scroll does not
- * make it visible. An element that is not there anymore is left to the
- * tap, after which WebdriverIO finds it again.
+ * screen: scrolled away, see `isScrolledAway`. On Android such an element
+ * is not in the tree. An element that is not visible is not scrolled to: a
+ * scroll does not make it visible. An element that is not there anymore is
+ * left to the tap, after which WebdriverIO finds it again.
  */
-async function isScrolledAway (session: Session, elementId: string) {
+async function isElementScrolledAway (session: Session, elementId: string) {
     if (session.device.platform !== 'ios') {
         return false
     }
     try {
-        const node = await readNode(session, elementId)
-        return isNodeVisible(node) && !await isOnScreen(session, node)
+        return await isScrolledAway(session, await readNode(session, elementId))
     } catch {
         return false
     }

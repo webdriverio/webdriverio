@@ -166,10 +166,21 @@ export async function mobileScrollToElement (session: Session, params: ScriptPar
     if (!elementId) {
         throw new Error(`"mobile: ${name}" needs an elementId`)
     }
-    if (!await scrollTo(session, elementId, MAX_SCROLLS_TO_ELEMENT, 'up', await findScrollParent(session, elementId))) {
+    if (!await scrollToVisible(session, elementId)) {
         throw new Error(`"mobile: ${name}" did not bring the element onto the screen in ${MAX_SCROLLS_TO_ELEMENT} swipes`)
     }
     return null
+}
+
+/**
+ * Swipe until an element is on the screen, as XCTest scrolls an element
+ * into view: toward it, in its nearest parent that scrolls, at most
+ * `MAX_SCROLLS_TO_ELEMENT` times. For `mobile: scrollToElement` and for
+ * `click()` of an element that is scrolled away on iOS.
+ * @return whether the element is on the screen
+ */
+export async function scrollToVisible (session: Session, elementId: string) {
+    return scrollTo(session, elementId, MAX_SCROLLS_TO_ELEMENT, 'up', await findScrollParent(session, elementId))
 }
 
 /**
@@ -300,7 +311,7 @@ export async function mobileScroll (session: Session, params: ScriptParams = {})
         if (!elementId) {
             throw new Error(`"mobile: ${name}" with 'toVisible' needs an elementId`)
         }
-        if (!await scrollTo(session, elementId, MAX_SCROLLS_TO_ELEMENT, 'up', await findScrollParent(session, elementId))) {
+        if (!await scrollToVisible(session, elementId)) {
             throw new Error(`"mobile: ${name}" did not bring the element onto the screen in ${MAX_SCROLLS_TO_ELEMENT} swipes`)
         }
         return null

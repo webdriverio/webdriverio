@@ -83,7 +83,9 @@ await browser.tap({ x: 200, y: 400 })
 
 Before the tap, the engine waits until the element is visible, enabled and no longer moving, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting).
 
-`tap()` scrolls to an element that WebdriverIO did not find, as it does with Appium. It takes the options `direction`, `maxScrolls` and `scrollableElement` of [`scrollIntoView()`](#swipe-and-scroll), and fails with the same errors as with Appium. `click()` and `doubleClick()` do not scroll.
+`tap()` scrolls to an element that WebdriverIO did not find, as it does with Appium. It takes the options `direction`, `maxScrolls` and `scrollableElement` of [`scrollIntoView()`](#swipe-and-scroll), and fails with the same errors as with Appium. `click()` only scrolls on iOS, to an element that is scrolled away, see below. `doubleClick()` does not scroll.
+
+On iOS the UI tree also has the elements that are scrolled away, so WebdriverIO finds them. `click()` swipes such an element onto the screen before it taps, as XCTest does with Appium: toward the element, in its nearest parent that scrolls, at most 10 times. An element on the screen costs no extra time.
 
 :::info
 - On iOS the UI tree also has the elements that are scrolled away. WebdriverIO finds them, so with Appium `tap()` does not scroll to them and taps outside the screen. The engine scrolls to them, as on Android.

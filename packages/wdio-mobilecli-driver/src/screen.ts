@@ -400,6 +400,22 @@ export async function isOnScreen (session: Session, node: TreeNode) {
 }
 
 /**
+ * Whether an element is scrolled away on iOS: visible in the UI tree, but
+ * not on the screen. On Android such an element is not in the tree.
+ * An element on the screen of the start of the session, as most are, costs
+ * no call. Only for one outside it the driver reads the size of the screen
+ * as it is now, as the device may have turned since. So an element that
+ * only a turn took off the screen counts as on the screen.
+ */
+export async function isScrolledAway (session: Session, node: TreeNode) {
+    const size = session.device.screenSize
+    if (session.device.platform !== 'ios' || !size || !isNodeVisible(node) || isNodeOnScreen(node, size)) {
+        return false
+    }
+    return !await isOnScreen(session, node)
+}
+
+/**
  * The middle of the part of an element that is on the screen, from
  * `waitForInView`: the "in-view center point" of WebDriver. A finger that
  * moves to an element that is partly scrolled away goes to the part that
@@ -465,14 +481,6 @@ export async function turnPickerWheel (session: Session, { rect }: TreeNode, val
         y: Math.round(rect.y + rect.height / 2),
         value
     }, undefined, { mask: options?.mask === true })
-}
-
-/**
- * Wait until an element can be used and tap it. It is
- * `locator._resolveAndTap()` of Mobilewright.
- */
-export async function tapElement (session: Session, elementId: string) {
-    await tapNode(session, await waitForActionable(session, elementId))
 }
 
 /**
