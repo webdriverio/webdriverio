@@ -29,6 +29,11 @@ export interface DeviceInfo {
         width: number
         height: number
         scale?: number
+        /**
+         * Android only: the dpi of the screen / 160, the pixels of one dp.
+         * A mobilecli before it leaves it out.
+         */
+        density?: number
     }
 }
 
@@ -147,6 +152,11 @@ export interface Session {
      * `checkAttributeSupport`
      */
     mobilecliVersion?: string
+    /**
+     * the methods that the mobilecli server or the device does not have,
+     * once a command found out, so it does not ask again
+     */
+    unsupportedMethods?: Set<string>
     /**
      * set by `deleteSession`
      */

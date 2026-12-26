@@ -1,5 +1,5 @@
 import { PACKAGE_NAME } from './constants.js'
-import type { TreeNode } from './tree.js'
+import { isNodeOnScreen, type TreeNode } from './tree.js'
 import type { Session } from './types.js'
 
 /**
@@ -129,15 +129,15 @@ function iosValue (node: TreeNode): string | null {
  * of the screen is the one of `device.info` at the start of the session.
  * Without it, an element with a size is visible.
  */
-function isOnScreen ({ rect }: TreeNode, session: Session) {
-    if (rect.width <= 0 || rect.height <= 0) {
+function isOnScreen (node: TreeNode, session: Session) {
+    if (node.rect.width <= 0 || node.rect.height <= 0) {
         return false
     }
     const screen = session.device.screenSize
     if (!screen) {
         return true
     }
-    return rect.x < screen.width && rect.y < screen.height && rect.x + rect.width > 0 && rect.y + rect.height > 0
+    return isNodeOnScreen(node, screen)
 }
 
 const IOS_ATTRIBUTES: Record<string, Attribute> = {

@@ -1,8 +1,9 @@
 import path from 'node:path'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
-import { NOT_IN_TREE_HINT, waitForActionable, waitForVisible } from '../src/screen.js'
-import { IOS_TREE } from './__fixtures__/trees.js'
+import { NOT_IN_TREE_HINT, STILL_SCREEN_TIMEOUT, STILL_SCREEN_WINDOW, waitForActionable, waitForStillScreen, waitForVisible } from '../src/screen.js'
+import { ANDROID_DEVICE } from './__fixtures__/server.js'
+import { ANDROID_TREE, IOS_TREE } from './__fixtures__/trees.js'
 import { NO_WAIT, createSession, findElementId, getMethods, mockScreen } from './__fixtures__/session.js'
 
 vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdio/logger')))
@@ -192,5 +193,66 @@ describe('waitForVisible', () => {
         await expect(waitForVisible(session, general)).rejects.toThrow(
             `Element with the selector "${GENERAL}" (accessibility id): element found but not visible after 0ms`
         )
+    })
+})
+
+describe('waitForStillScreen', () => {
+    it('returns when every element stayed at its place for 300 ms, and keeps the last look', async () => {
+        const session = createSession()
+        const { fetchMock } = mockScreen(IOS_TREE)
+        vi.useFakeTimers()
+
+        let done = false
+        const waiting = waitForStillScreen(session).then(() => { done = true })
+        await vi.advanceTimersByTimeAsync(STILL_SCREEN_WINDOW - 50)
+        expect(done).toBe(false)
+        await vi.advanceTimersByTimeAsync(50)
+        await waiting
+
+        // a look, then one every 50 ms
+        expect(getMethods(fetchMock)).toEqual(Array(STILL_SCREEN_WINDOW / 50 + 1).fill('dump.ui'))
+        expect(session.lastDump?.tree).toEqual(IOS_TREE)
+    })
+
+    it('waits longer while an element moves, also after it held still for a moment', async () => {
+        const session = createSession()
+        const { screen } = mockScreen(IOS_TREE)
+        vi.useFakeTimers()
+
+        let done = false
+        const waiting = waitForStillScreen(session).then(() => { done = true })
+        // a carousel holds still for about 100 ms when the finger lifts, then moves to its card
+        await vi.advanceTimersByTimeAsync(100)
+        screen.tree = withGeneral({ rect: { x: 16, y: 200, width: 370, height: 52 } })
+        await vi.advanceTimersByTimeAsync(STILL_SCREEN_WINDOW)
+        expect(done).toBe(false)
+        await vi.advanceTimersByTimeAsync(50)
+        await waiting
+        expect(done).toBe(true)
+    })
+
+    it('stops waiting after 2 s for a screen that never holds still', async () => {
+        const session = createSession()
+        const { screen } = mockScreen(IOS_TREE)
+        vi.useFakeTimers()
+
+        let y = 0
+        const moving = setInterval(() => {
+            screen.tree = withGeneral({ rect: { x: 16, y: y++, width: 370, height: 52 } })
+        }, 10)
+        const waiting = waitForStillScreen(session)
+        await vi.advanceTimersByTimeAsync(STILL_SCREEN_TIMEOUT + 50)
+        await waiting
+        clearInterval(moving)
+    })
+
+    it('looks once on Android, where a look waits until the UI is quiet, and keeps the look', async () => {
+        const session = createSession(ANDROID_DEVICE)
+        const { fetchMock } = mockScreen(ANDROID_TREE)
+
+        await waitForStillScreen(session)
+
+        expect(getMethods(fetchMock)).toEqual(['dump.ui'])
+        expect(session.lastDump?.tree).toEqual(ANDROID_TREE)
     })
 })

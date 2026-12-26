@@ -12,7 +12,7 @@ The Mobilecli engine is in beta:
 
 - It runs on local emulators, simulators and devices only. Support for device clouds is in progress.
 - It finds elements by accessibility id, id, class name, and a css selector that is only a class, such as `android.webkit.WebView`. More selectors are added in the next releases.
-- It taps, types, reads text and closes the keyboard. Gestures, screenshots and webviews are not supported yet.
+- It taps, swipes, scrolls, drags, pinches and zooms, types, reads text and closes the keyboard. Screenshots and webviews are not supported yet.
 
 See [Supported commands](/docs/mobile-testing/mobilecli/commands) for the full list.
 
@@ -47,7 +47,7 @@ The Mobilecli engine is a good fit when:
 - **Your tests read a lot from one screen.** Finds and reads on a screen that did not change share one read of the screen. Four `getText()` calls in a row cost one read.
 - **You know Mobilewright.** Every command makes the same mobilecli calls as its Mobilewright counterpart and waits by the same rules. See [Coming from Mobilewright](/docs/mobile-testing/mobilecli/coming-from-mobilewright).
 
-Use [Appium](/docs/appium) when you need a device cloud, gestures, XPath, screenshots, webviews or any other command that is [not supported yet](/docs/mobile-testing/mobilecli/commands#not-supported-yet). Appium stays the default for mobile testing in WebdriverIO.
+Use [Appium](/docs/appium) when you need a device cloud, XPath, screenshots, webviews or any other command that is [not supported yet](/docs/mobile-testing/mobilecli/commands#not-supported-yet). Appium stays the default for mobile testing in WebdriverIO.
 
 ## Quick start
 

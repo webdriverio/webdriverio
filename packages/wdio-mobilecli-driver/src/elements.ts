@@ -49,6 +49,8 @@ export class ElementRegistry {
     #queries = new Map<string, ElementQuery>()
     #ids = new Map<string, string>()
     #seen = new Map<string, Observation>()
+    #lastSearch?: Omit<ElementQuery, 'index'>
+    #searches = 0
 
     /**
      * the id of an element. The same query gets the same id, as an element
@@ -63,6 +65,32 @@ export class ElementRegistry {
             this.#queries.set(id, query)
         }
         return id
+    }
+
+    /**
+     * Remember the selector of a find, also when it found nothing.
+     * WebdriverIO gives an element that is not on the screen no id, and
+     * finds it again by its selector: `scrollIntoView()` swipes to such an
+     * element, so it takes the selector from its first look.
+     */
+    rememberSearch (using: Strategy, value: string) {
+        this.#lastSearch = { using, value }
+        this.#searches++
+    }
+
+    /**
+     * The selector of the find since `forgetSearch()`, see `rememberSearch`,
+     * if there was only one: that is the find of the element itself. With
+     * more finds, for example of a `beforeCommand` or `afterCommand` hook of
+     * `isDisplayed()`, the driver can not tell which one was of the element.
+     */
+    get onlySearch () {
+        return this.#searches === 1 ? this.#lastSearch : undefined
+    }
+
+    forgetSearch () {
+        this.#lastSearch = undefined
+        this.#searches = 0
     }
 
     /**
@@ -137,6 +165,7 @@ export class ElementRegistry {
     }
 
     clear () {
+        this.forgetSearch()
         this.#queries.clear()
         this.#ids.clear()
         this.#seen.clear()
