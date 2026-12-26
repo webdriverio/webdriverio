@@ -85,7 +85,7 @@ Before the tap, the engine waits until the element is visible, enabled and no lo
 
 `tap()` scrolls to an element that WebdriverIO did not find, as it does with Appium. It takes the options `direction`, `maxScrolls` and `scrollableElement` of [`scrollIntoView()`](#swipe-and-scroll), and fails with the same errors as with Appium. `click()` only scrolls on iOS, to an element that is scrolled away, see below. `doubleClick()` does not scroll.
 
-On iOS the UI tree also has the elements that are scrolled away, so WebdriverIO finds them. `click()` swipes such an element onto the screen before it taps, as XCTest does with Appium: toward the element, in its nearest parent that scrolls, at most 10 times. An element on the screen costs no extra time.
+On iOS the UI tree also has the elements that are scrolled away, so WebdriverIO finds them. `click()`, `setValue()`, `addValue()` and `clearValue()` swipe such an element onto the screen before they use it, as XCTest does with Appium: toward the element, in its nearest parent that scrolls, at most 10 times. An element on the screen costs no extra time.
 
 :::info
 - On iOS the UI tree also has the elements that are scrolled away. WebdriverIO finds them, so with Appium `tap()` does not scroll to them and taps outside the screen. The engine scrolls to them, as on Android.
@@ -208,7 +208,7 @@ await browser.execute('mobile: swipeGesture', { elementId: await $('~carousel').
 | `$('~input-email').addValue('.nl')` | Adds the text to what is in the field. |
 | `$('~input-email').clearValue()` | Empties the field, and fails if the field still has a value after that. |
 
-Mobilecli types into the field that has the focus, so the engine taps the element first. An element that already has the focus is not tapped again: `addValue()` then adds the text where the cursor is. On iOS a tap on a field that has the focus would open the edit menu and lose the text. Only `string` and `number` values are supported. On an iOS picker wheel `setValue()` and `addValue()` turn the wheel instead, see [iOS picker wheels](#ios-picker-wheels).
+Mobilecli types into the field that has the focus, so the engine taps the element first. An element that already has the focus is not tapped again: `addValue()` then adds the text where the cursor is. On iOS a tap on a field that has the focus would open the edit menu and lose the text. On iOS `setValue()`, `addValue()` and `clearValue()` first swipe a field that is scrolled away onto the screen, as `click()` does and as XCTest does with Appium. Only `string` and `number` values are supported. On an iOS picker wheel `setValue()` and `addValue()` turn the wheel instead, see [iOS picker wheels](#ios-picker-wheels).
 
 With `{ mask: true }`, the text is replaced with `**MASKED**` in the logs and in the events for reporters, as with every protocol. Mobilecli still gets the real text:
 
