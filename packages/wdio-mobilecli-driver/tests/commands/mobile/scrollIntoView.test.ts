@@ -69,8 +69,8 @@ describe('scrollIntoView', () => {
         expect(browser.swipe).toHaveBeenCalledTimes(2)
     })
 
-    it('takes the defaults for true, false and the options of the web, as WebdriverIO does', async () => {
-        for (const options of [true, false, { block: 'center' }]) {
+    it('takes the defaults for true, false, the options of the web and an undefined direction, as WebdriverIO does', async () => {
+        for (const options of [true, false, { block: 'center' }, { direction: undefined }]) {
             const { browser, element } = createElement(1)
             await scrollIntoView(createSession(ANDROID_DEVICE), element, options as never)
             expect(browser.swipe).toHaveBeenCalledWith({ direction: 'up' })
@@ -175,6 +175,14 @@ describe('scrollIntoView', () => {
             expect(scrollUntilCalls()[0]).toMatchObject({
                 direction: 'down', duration: 1500, percent: 0.8, maxScrolls: 3, area: LIST.rect, timeout: 3 * 11_500
             })
+        })
+
+        it('scrolls up for a direction that is undefined, as WebdriverIO does', async () => {
+            const { session, element, scrollUntilCalls } = setup()
+
+            await scrollIntoView(session, element, { direction: undefined })
+
+            expect(scrollUntilCalls()[0]).toMatchObject({ direction: 'up' })
         })
 
         it('asks for 5 minutes at most, the limit of mobilecli', async () => {

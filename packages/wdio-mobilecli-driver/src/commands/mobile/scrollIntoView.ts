@@ -103,10 +103,15 @@ interface ScrollUntilResult {
  * `device.io.swipe`, `device.io.scrollUntil`
  */
 export async function scrollIntoView (session: Session, element: ScrollElement, options?: ScrollIntoViewOptions | boolean) {
-    const { maxScrolls, direction, duration, percent, scrollableElement } = {
+    const { maxScrolls, direction: optionDirection, duration, percent, scrollableElement } = {
         ...DEFAULT_OPTIONS,
         ...(typeof options === 'object' ? options : {})
     }
+    /**
+     * `{ direction: undefined }` scrolls up, as in WebdriverIO, where
+     * `swipe()` takes `up` for it
+     */
+    const direction = optionDirection ?? DEFAULT_OPTIONS.direction
     const browser = getBrowserObject(element as never) as unknown as SwipeBrowser
 
     let looked = false
