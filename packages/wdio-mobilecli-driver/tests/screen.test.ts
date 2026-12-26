@@ -1,8 +1,8 @@
 import path from 'node:path'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
-import { NOT_IN_TREE_HINT, STILL_SCREEN_TIMEOUT, STILL_SCREEN_WINDOW, waitForActionable, waitForStillScreen, waitForVisible } from '../src/screen.js'
-import { ANDROID_DEVICE } from './__fixtures__/server.js'
+import { NOT_IN_TREE_HINT, STILL_SCREEN_TIMEOUT, STILL_SCREEN_WINDOW, getCenter, waitForActionable, waitForInView, waitForStillScreen, waitForVisible } from '../src/screen.js'
+import { ANDROID_DEVICE, IOS_DEVICE, mockServer } from './__fixtures__/server.js'
 import { ANDROID_TREE, IOS_TREE } from './__fixtures__/trees.js'
 import { NO_WAIT, createSession, findElementId, getMethods, mockScreen } from './__fixtures__/session.js'
 
@@ -167,6 +167,55 @@ describe('waitForActionable', () => {
             name: 'MobilecliTimeoutError',
             message: `Element with the selector "${GENERAL}" (accessibility id): ${reason} after 2000ms${hint}`
         }))
+    })
+})
+
+describe('waitForInView', () => {
+    /**
+     * the Settings screen with the General button at a place, found right
+     * before or some time ago
+     */
+    async function setUp (rect: { x: number, y: number, width: number, height: number }, { justNow = true, wait = undefined as typeof NO_WAIT | undefined } = {}) {
+        const session = createSession(undefined, wait)
+        const fetchMock = mockServer({
+            'device.dump.ui': () => ({ elements: withGeneral({ rect }) }),
+            'device.info': () => ({ device: IOS_DEVICE })
+        })
+        const general = await findElementId(session, 'accessibility id', GENERAL, { justNow })
+        fetchMock.mockClear()
+        return { session, fetchMock, general }
+    }
+
+    it('gives the element and all of it as the part on the screen, without a look at the size of the screen for an element in the top square', async () => {
+        const { session, fetchMock, general } = await setUp({ x: 16, y: 293, width: 370, height: 52 })
+
+        const { node, inView } = await waitForInView(session, general)
+
+        expect(node.ref).toBe('@e4')
+        expect(inView).toEqual({ x: 16, y: 293, width: 370, height: 52 })
+        expect(getCenter(inView)).toEqual({ x: 201, y: 319 })
+        expect(getMethods(fetchMock)).toEqual(['dump.ui'])
+    })
+
+    it('gives the part on the screen of an element that is partly scrolled away, with one look at the size of the screen', async () => {
+        const { session, fetchMock, general } = await setUp({ x: 16, y: 850, width: 370, height: 52 })
+
+        expect((await waitForInView(session, general)).inView).toEqual({ x: 16, y: 850, width: 370, height: 24 })
+        expect(getMethods(fetchMock)).toEqual(['dump.ui', 'info'])
+    })
+
+    it('looks at the size of the screen once, after the element stopped moving', async () => {
+        const { session, fetchMock, general } = await setUp({ x: 16, y: 850, width: 370, height: 52 }, { justNow: false })
+
+        await waitForInView(session, general)
+
+        expect(getMethods(fetchMock)).toEqual(['dump.ui', 'dump.ui', 'info'])
+    })
+
+    it('fails for an element that is scrolled away on iOS, where the UI tree also has it', async () => {
+        const { session, general } = await setUp({ x: 16, y: 900, width: 370, height: 52 }, { wait: NO_WAIT })
+
+        await expect(waitForInView(session, general)).rejects.toThrow(`Element with the selector "${GENERAL}" (accessibility id): element found but not on the screen after 0ms`)
     })
 })
 

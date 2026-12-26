@@ -192,6 +192,22 @@ describe('mobile: dragFromToForDuration of XCUITest', () => {
     })
 })
 
+describe('the element of the drag and swipe scripts', () => {
+    it('has to be on the screen, on iOS, where the UI tree also has an element that is scrolled away', async () => {
+        const tree = [node('piece', { x: 50, y: 900, width: 40, height: 40 }), IOS_TREE[1]]
+        const { session, fetchMock, ids } = await setUp(IOS_DEVICE, tree, NO_WAIT)
+
+        await expect(mobileLongPress(session, 'touchAndHold', { elementId: ids.piece, duration: 1 })).rejects.toThrow('element found but not on the screen')
+        await expect(mobileDragFromToWithVelocity(session, { fromElementId: ids.piece, toElementId: ids.slot, pressDuration: 0.5, holdDuration: 0.1, velocity: 500 })).rejects.toThrow('element found but not on the screen')
+        await expect(mobileDragFromToWithVelocity(session, { fromElementId: ids.slot, toElementId: ids.piece, pressDuration: 0.5, holdDuration: 0.1, velocity: 500 })).rejects.toThrow('element found but not on the screen')
+        await expect(mobileDragFromToForDuration(session, { elementId: ids.piece, duration: 1, fromX: 0, fromY: 0, toX: 10, toY: 10 })).rejects.toThrow('element found but not on the screen')
+        await expect(mobileDragGesture(session, { elementId: ids.piece, endX: 10, endY: 10 })).rejects.toThrow('element found but not on the screen')
+        await expect(mobileSwipeGesture(session, { elementId: ids.piece, direction: 'up', percent: 0.5 })).rejects.toThrow('element found but not on the screen')
+
+        expect(getActions(fetchMock)).toEqual([])
+    })
+})
+
 describe('mobile: dragGesture of UiAutomator2', () => {
     it('long-presses the middle of the element for 600 ms and moves at 2500 dp a second, in one device.io.drag', async () => {
         const { session, fetchMock, ids } = await setUp(ANDROID_DEVICE)

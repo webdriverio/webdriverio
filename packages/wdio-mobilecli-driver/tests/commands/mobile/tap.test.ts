@@ -258,6 +258,19 @@ describe('mobile: tap and mobile: doubleTap of XCUITest', () => {
     })
 })
 
+describe('the element of the tap scripts and doubleClick()', () => {
+    it('has to be on the screen, on iOS, where the UI tree also has an element that is scrolled away', async () => {
+        const { session, fetchMock, elementId } = await setUp(button({ x: 100, y: 900, width: 80, height: 40 }), IOS_DEVICE, NO_WAIT)
+
+        await expect(mobileTap(session, 'tap', { elementId })).rejects.toThrow('element found but not on the screen')
+        await expect(mobileTap(session, 'tap', { elementId, x: 5, y: 5 })).rejects.toThrow('element found but not on the screen')
+        await expect(mobileDoubleTap(session, 'doubleTap', { elementId })).rejects.toThrow('element found but not on the screen')
+        await expect(doubleClickElement(session, { elementId, waitForExist: vi.fn() })).rejects.toThrow('element found but not on the screen')
+
+        expect(getTapCalls(fetchMock)).toEqual([])
+    })
+})
+
 describe('mobile: clickGesture and mobile: doubleClickGesture of UiAutomator2', () => {
     const ANDROID_BUTTON = button({ x: 100, y: 400, width: 300, height: 120 }, { type: 'android.widget.Button', identifier: undefined })
 

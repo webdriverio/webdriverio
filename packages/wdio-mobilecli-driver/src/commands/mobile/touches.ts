@@ -1,6 +1,6 @@
 import type { GestureAction } from '../../gestures.js'
 import { MIN_TOUCH_GAP } from '../../gestures.js'
-import { act, getInViewRect, getScreenSize, waitForActionable } from '../../screen.js'
+import { act, getScreenSize, waitForInView } from '../../screen.js'
 import type { Session } from '../../types.js'
 
 /**
@@ -43,7 +43,8 @@ export const TAP_GAP = MIN_TOUCH_GAP
 
 /**
  * The part of the element that is on the screen, once it is visible,
- * enabled and not moving, as for every finger that goes to an element, or
+ * enabled, not moving and on the screen, as for every finger that goes to
+ * an element, or
  * the whole screen without an element, as XCUITest takes the app then.
  */
 async function getTarget (session: Session, name: string, params: ScriptParams): Promise<Rect> {
@@ -55,8 +56,7 @@ async function getTarget (session: Session, name: string, params: ScriptParams):
     if (typeof elementId !== 'string') {
         throw new TypeError(`The elementId of "mobile: ${name}" must be the id of an element, got ${JSON.stringify(elementId)}`)
     }
-    const { rect } = await waitForActionable(session, elementId)
-    return await getInViewRect(session, rect) ?? rect
+    return (await waitForInView(session, elementId)).inView
 }
 
 const middleOf = ({ x, y, width, height }: Rect): Point => ({ x: x + width / 2, y: y + height / 2 })

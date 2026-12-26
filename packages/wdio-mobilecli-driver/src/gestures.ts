@@ -1,7 +1,7 @@
 import { ELEMENT_KEY } from 'webdriver'
 
 import { PACKAGE_NAME } from './constants.js'
-import { getInViewCenter, waitForActionable } from './screen.js'
+import { getCenter, waitForInView } from './screen.js'
 import type { Session } from './types.js'
 
 /**
@@ -107,8 +107,9 @@ export const MIN_TOUCH_GAP = 100
 /**
  * The place a move goes to. The origin is the screen, the place of the
  * pointer, or the middle of the part of an element that is on the screen.
- * The driver waits until the element is visible, enabled and does not
- * move, as for a tap. WebDriver does not wait.
+ * The driver waits until the element is visible, enabled, does not move
+ * and a part of it is on the screen, as for a tap. WebDriver does not wait,
+ * and fails for an element that is not in view.
  */
 async function getTarget (session: Session, { x = 0, y = 0, origin = 'viewport' }: PointerAction, position: Point): Promise<Point> {
     if (origin === 'viewport') {
@@ -117,8 +118,7 @@ async function getTarget (session: Session, { x = 0, y = 0, origin = 'viewport' 
     if (origin === 'pointer') {
         return { x: position.x + x, y: position.y + y }
     }
-    const { rect } = await waitForActionable(session, origin[ELEMENT_KEY])
-    const center = await getInViewCenter(session, rect)
+    const center = getCenter((await waitForInView(session, origin[ELEMENT_KEY])).inView)
     return { x: center.x + x, y: center.y + y }
 }
 

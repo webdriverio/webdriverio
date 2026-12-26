@@ -85,6 +85,26 @@ describe('mobile: tapWithNumberOfTaps of XCUITest', () => {
     })
 })
 
+describe('the element of the touch scripts', () => {
+    it('has to be on the screen, on iOS, where the UI tree also has an element that is scrolled away', async () => {
+        const { session, fetchMock, elementId } = await setUp(map({ rect: { x: 100, y: 900, width: 200, height: 100 } }), NO_WAIT)
+
+        await expect(mobileTapWithNumberOfTaps(session, { elementId })).rejects.toThrow('element found but not on the screen')
+        await expect(mobileTwoFingerTap(session, { elementId })).rejects.toThrow('element found but not on the screen')
+        await expect(mobileRotateElement(session, { elementId, rotation: 1, velocity: 1 })).rejects.toThrow('element found but not on the screen')
+
+        expect(getGestures(fetchMock)).toEqual([])
+    })
+
+    it('touches the part that is on the screen of an element that is partly scrolled away', async () => {
+        const { session, fetchMock, elementId } = await setUp(map({ rect: { x: 100, y: 774, width: 200, height: 200 } }))
+
+        await mobileTapWithNumberOfTaps(session, { elementId })
+
+        expect(getGestures(fetchMock)).toEqual([tap(0, 200, 824)])
+    })
+})
+
 describe('mobile: twoFingerTap of XCUITest', () => {
     it('taps with two fingers in the middle of the element, or of the screen without one', async () => {
         const { session, fetchMock, elementId } = await setUp()

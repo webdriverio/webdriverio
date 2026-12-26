@@ -6,7 +6,7 @@ import type { Session } from '../../types.js'
  * `browser.action('pointer')` and `browser.actions()`: play a gesture with
  * one or more fingers. `dragAndDrop()`, `longPress()` and `click()` with a
  * `duration` of WebdriverIO use it. A move to an element waits until the element is
- * visible, enabled and not moving. The time of the actions after the last
+ * visible, enabled, not moving and on the screen. The time of the actions after the last
  * lift is waited, as with WebDriver; the time before the first touch is
  * skipped, as nothing touches the screen then.
  * Mobilewright: `screen.gesture()`. mobilecli: `device.io.gesture`

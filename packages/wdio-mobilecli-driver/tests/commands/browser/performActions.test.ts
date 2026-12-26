@@ -181,6 +181,18 @@ describe('performActions', () => {
         expect(getRequests(fetchMock)[3].params.actions[0]).toEqual({ type: 'pointerMove', x: 201, y: 837, button: 0 })
     })
 
+    it('waits until an element is on the screen before it moves to it, on iOS, where the UI tree also has an element that is scrolled away', async () => {
+        const session = createSession(undefined, NO_WAIT)
+        const tree = structuredClone(IOS_TREE)
+        Object.assign(tree[1].children![0], { rect: { x: 16, y: 900, width: 370, height: 52 } })
+        const fetchMock = mockGestures(tree)
+        const general = await findElementId(session, 'accessibility id', 'com.apple.settings.general')
+
+        await expect(performActions(session, [finger('finger1', move(0, 0, 0, { [ELEMENT_KEY]: general }), DOWN, UP)]))
+            .rejects.toThrow('element found but not on the screen')
+        expect(getMethods(fetchMock)).not.toContain('io.gesture')
+    })
+
     it('waits until an element is enabled before it moves to it, and fails when the time is up', async () => {
         const session = createSession(undefined, NO_WAIT)
         const fetchMock = mockGestures(DISABLED_TREE)

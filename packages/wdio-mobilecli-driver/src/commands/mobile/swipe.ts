@@ -1,7 +1,7 @@
 import logger from '@wdio/logger'
 
 import { PACKAGE_NAME } from '../../constants.js'
-import { act, dumpUI, getInViewRect, getScreenSize, waitForActionable, waitForStillScreen, waitForVisible } from '../../screen.js'
+import { act, dumpUI, getScreenSize, waitForInView, waitForStillScreen, waitForVisible } from '../../screen.js'
 import { findNodes } from '../../tree.js'
 import type { Session } from '../../types.js'
 
@@ -191,12 +191,11 @@ export interface GestureArea {
 /**
  * The part of an element that is on the screen, without the margins of
  * UiAutomator2, as `getVisibleBoundsForGestures` of `UiObject2`. The
- * element has to be visible, enabled and not moving first, as for every
- * finger that goes to an element.
+ * element has to be visible, enabled, not moving and on the screen first,
+ * as for every finger that goes to an element.
  */
 export async function getGestureArea (session: Session, elementId: string): Promise<GestureArea> {
-    const { rect } = await waitForActionable(session, elementId)
-    return withGestureMargins(await getInViewRect(session, rect) ?? rect)
+    return withGestureMargins((await waitForInView(session, elementId)).inView)
 }
 
 /**

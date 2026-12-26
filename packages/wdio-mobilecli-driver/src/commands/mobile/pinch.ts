@@ -1,5 +1,5 @@
 import type { GestureAction } from '../../gestures.js'
-import { act, getInViewRect, getScreenSize, waitForActionableOnScreen } from '../../screen.js'
+import { act, getScreenSize, waitForInView } from '../../screen.js'
 import type { Session } from '../../types.js'
 import { type GestureArea, withGestureMargins } from './swipe.js'
 
@@ -91,8 +91,7 @@ type FingerPath = [from: Point, to: Point]
  * element is the fallback for a part that the driver can not find.
  */
 async function getElementArea (session: Session, elementId: string): Promise<GestureArea> {
-    const { rect } = await waitForActionableOnScreen(session, elementId)
-    return withGestureMargins(await getInViewRect(session, rect) ?? rect)
+    return withGestureMargins((await waitForInView(session, elementId)).inView)
 }
 
 /**

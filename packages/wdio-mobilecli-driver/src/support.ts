@@ -52,7 +52,7 @@ export const PROTOCOL_COMMAND_NOTES: Readonly<Record<string, string>> = {
     getElementProperty: 'Only the property `value`, other properties fail.',
     getElementRect: 'Waits until the element is visible and on the screen, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting).',
     getTimeouts: 'Returns only `implicit`.',
-    performActions: 'Only actions of the type `pointer`, played as fingers on the screen: no `key` actions (use `browser.keys()`), no `wheel` actions and no mouse buttons. Every finger has to lift at the end. A move to an element waits until it is visible, enabled and not moving. See [Not supported](/docs/mobile-testing/mobilecli/commands#not-supported).',
+    performActions: 'Only actions of the type `pointer`, played as fingers on the screen: no `key` actions (use `browser.keys()`), no `wheel` actions and no mouse buttons. Every finger has to lift at the end. A move to an element waits until it is visible, enabled, not moving and on the screen. See [Not supported](/docs/mobile-testing/mobilecli/commands#not-supported).',
     releaseActions: 'Does nothing: every finger lifts at the end of `performActions`, so nothing stays pressed.',
     setTimeouts: 'Only `implicit` has an effect, see [Timeouts](/docs/mobile-testing/mobilecli/waiting#timeouts). `pageLoad` and `script` are ignored.'
 }

@@ -231,12 +231,21 @@ export async function waitForStillScreen (session: Session) {
     }
 }
 
-type Check = 'visible' | 'onScreen' | 'actionable' | 'actionableOnScreen'
+type Check = 'visible' | 'onScreen' | 'actionable' | 'inView'
 
 /**
  * whether a check needs the element to be enabled and not moving
  */
-const isActionCheck = (check: Check) => check === 'actionable' || check === 'actionableOnScreen'
+const isActionCheck = (check: Check) => check === 'actionable' || check === 'inView'
+
+/**
+ * an element that passed a check, with the part of it that is on the
+ * screen for `inView`
+ */
+interface Found {
+    node: TreeNode
+    inView?: TreeNode['rect']
+}
 
 /**
  * Why an element that Appium finds may not be in the UI tree of mobilecli,
@@ -269,17 +278,20 @@ function getReason (node: TreeNode | undefined, check: Check) {
  * - `actionable`, for a command that uses the element: it is visible,
  *   enabled, and at the same place in two looks at the screen, so it is not
  *   moving. It is `locator.resolveActionable()` of Mobilewright.
- * - `actionableOnScreen`, for a command that uses the part of the element
- *   that is on the screen: `actionable`, and at least a part of it is on
- *   the screen, as for `onScreen`.
+ * - `inView`, for a finger that goes to the element: `actionable`, and at
+ *   least a part of it is on the screen, which it gives. On iOS the UI tree
+ *   also has the elements that are scrolled away, and a finger that goes
+ *   there would touch outside the screen.
  *
  * Mobilewright looks at the screen itself, twice for `actionable`. The
  * driver counts the looks of WebdriverIO: it found the element right before
  * the command (one look), or it waited for the element and then found it
  * (two looks). So a command mostly needs one more look or none.
+ * The place on the screen is looked at once the element does not move, so
+ * a look that is followed by another one costs no call for it.
  * @return the element as it is on the screen
  */
-async function waitFor (session: Session, elementId: string, check: Check): Promise<TreeNode> {
+async function waitFor (session: Session, elementId: string, check: Check): Promise<Found> {
     const { timeout, interval } = session.wait
     const { screenFreshTime, stabilityDelay } = session.settings
     const deadline = Date.now() + timeout
@@ -288,52 +300,84 @@ async function waitFor (session: Session, elementId: string, check: Check): Prom
     while (true) {
         seen = seen || await look(session, elementId)
         let reason = getReason(seen?.node, check)
-        if (!reason && (check === 'onScreen' || check === 'actionableOnScreen') && !await isOnScreen(session, seen!.node)) {
-            reason = 'element found but not on the screen'
-        }
 
         if (seen && !reason) {
             /**
              * an element that keeps moving is used where it is when the
              * time is up, the same as in Mobilewright
              */
-            if (!isActionCheck(check) || seen.stable || Date.now() >= deadline) {
-                return seen.node
+            if (isActionCheck(check) && !seen.stable && Date.now() < deadline) {
+                await sleep(stabilityDelay)
+                seen = null
+                continue
             }
-            await sleep(stabilityDelay)
-        } else {
-            if (Date.now() >= deadline) {
-                const { using, value } = session.elements.getQuery(elementId)
-                const hint = seen ? '' : `. ${NOT_IN_TREE_HINT}`
-                const error = new Error(`Element with the selector "${value}" (${using}): ${reason} after ${timeout}ms${hint}`)
-                /**
-                 * Not a WebDriver error name on purpose: for `stale element
-                 * reference` and `element not interactable` WebdriverIO
-                 * waits a second time.
-                 */
-                error.name = 'MobilecliTimeoutError'
-                throw error
+            const found = await getFound(session, seen.node, check)
+            if (found) {
+                return found
             }
-            await sleep(interval)
+            reason = 'element found but not on the screen'
         }
+        if (Date.now() >= deadline) {
+            const { using, value } = session.elements.getQuery(elementId)
+            const hint = seen ? '' : `. ${NOT_IN_TREE_HINT}`
+            const error = new Error(`Element with the selector "${value}" (${using}): ${reason} after ${timeout}ms${hint}`)
+            /**
+             * Not a WebDriver error name on purpose: for `stale element
+             * reference` and `element not interactable` WebdriverIO
+             * waits a second time.
+             */
+            error.name = 'MobilecliTimeoutError'
+            throw error
+        }
+        await sleep(interval)
         seen = null
     }
 }
 
-export function waitForVisible (session: Session, elementId: string) {
-    return waitFor(session, elementId, 'visible')
+/**
+ * The element of a check that it passed, `undefined` if it is not on the
+ * screen for `onScreen` or `inView`.
+ * - `onScreen` uses `isOnScreen`.
+ * - `inView` reads the part on the screen with `getInViewRect`, which also
+ *   says whether there is one: one look at the size of the screen at most.
+ *   On Android, and without the size of the screen, `isOnScreen` counts an
+ *   element as on the screen, so the whole element is the part when
+ *   `getInViewRect` finds none.
+ */
+async function getFound (session: Session, node: TreeNode, check: Check): Promise<Found | undefined> {
+    if (check === 'onScreen') {
+        return await isOnScreen(session, node) ? { node } : undefined
+    }
+    if (check !== 'inView') {
+        return { node }
+    }
+    const inView = await getInViewRect(session, node.rect)
+    if (inView) {
+        return { node, inView }
+    }
+    return session.device.platform === 'android' || !session.device.screenSize ? { node, inView: node.rect } : undefined
 }
 
-export function waitForOnScreen (session: Session, elementId: string) {
-    return waitFor(session, elementId, 'onScreen')
+export async function waitForVisible (session: Session, elementId: string) {
+    return (await waitFor(session, elementId, 'visible')).node
 }
 
-export function waitForActionable (session: Session, elementId: string) {
-    return waitFor(session, elementId, 'actionable')
+export async function waitForOnScreen (session: Session, elementId: string) {
+    return (await waitFor(session, elementId, 'onScreen')).node
 }
 
-export function waitForActionableOnScreen (session: Session, elementId: string) {
-    return waitFor(session, elementId, 'actionableOnScreen')
+export async function waitForActionable (session: Session, elementId: string) {
+    return (await waitFor(session, elementId, 'actionable')).node
+}
+
+/**
+ * Wait until a finger can go to an element: it is visible, enabled, not
+ * moving, and a part of it is on the screen, see `waitFor`.
+ * @return the element, and the part of it that is on the screen
+ */
+export async function waitForInView (session: Session, elementId: string) {
+    const { node, inView } = await waitFor(session, elementId, 'inView')
+    return { node, inView: inView! }
 }
 
 /**
@@ -356,17 +400,13 @@ export async function isOnScreen (session: Session, node: TreeNode) {
 }
 
 /**
- * The middle of the part of an element that is on the screen, the "in-view
- * center point" of WebDriver: a finger that moves to an element that is
- * partly scrolled away goes to the part that can be seen. An element that
- * is not on the screen at all gives its middle.
+ * The middle of the part of an element that is on the screen, from
+ * `waitForInView`: the "in-view center point" of WebDriver. A finger that
+ * moves to an element that is partly scrolled away goes to the part that
+ * can be seen.
  */
-export async function getInViewCenter (session: Session, rect: TreeNode['rect']) {
-    const inView = await getInViewRect(session, rect)
-    if (!inView) {
-        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
-    }
-    return { x: Math.floor(inView.x + inView.width / 2), y: Math.floor(inView.y + inView.height / 2) }
+export function getCenter ({ x, y, width, height }: TreeNode['rect']) {
+    return { x: Math.floor(x + width / 2), y: Math.floor(y + height / 2) }
 }
 
 /**

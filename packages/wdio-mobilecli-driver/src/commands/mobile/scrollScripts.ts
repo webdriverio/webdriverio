@@ -244,7 +244,12 @@ async function scrollLine (session: Session, { from, to }: ReturnType<typeof get
  * `mobile: scroll` of XCUITest, with the first of these that is given:
  * - `name`: swipe until the element with that accessibility id is on the
  *   screen, in the element of `elementId` or on the screen, as
- *   `mobile: scrollToElement`.
+ *   `mobile: scrollToElement`. Unlike XCUITest, which only looks inside
+ *   the element of `elementId`, the first match on the whole screen counts
+ *   (decided on 2026-12-26, a known difference in the docs):
+ *   `device.io.scrollUntil` of mobilecli looks at the whole screen, and a
+ *   search of its own in the driver would cost a look at the screen a
+ *   swipe.
  * - `direction`: scroll `distance` of the height (or width) of the screen,
  *   1 by default, in the element, or else in what `getScreenScrollArea`
  *   finds, without a margin of 10% on each side: `down` shows what is
@@ -458,7 +463,9 @@ async function getScrollable (session: Session, name: string, elementId?: string
  * the element of `strategy` and `selector` is on the screen, as
  * `scrollIntoView()`. Nothing happens if it is on the screen already.
  * - The scrollable element is the one of `elementId`, else the first
- *   scrollable element on the screen.
+ *   scrollable element on the screen. Unlike UiAutomator2, which only looks
+ *   inside the scrollable element, the first match on the whole screen
+ *   counts, as for the `name` of `mobile: scroll` on iOS.
  * - `direction` is the way the content scrolls: `down` shows what is
  *   further down, and is the default, or `right` in a
  *   `HorizontalScrollView`.
