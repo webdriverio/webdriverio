@@ -254,6 +254,27 @@ describe('scrollIntoView', () => {
             expect(scrollUntilCalls()[0]).toMatchObject({ strategy: 'accessibility id', value: 'logo', index: 2 })
         })
 
+        it('uses the swipe loop when a hook of isDisplayed() also finds an element, before or after it', async () => {
+            for (const order of ['before', 'after']) {
+                const { session, browser, element, scrollUntilCalls } = setup()
+                element.isDisplayed.mockImplementation(async () => {
+                    if (order === 'before') {
+                        await findElement(session, 'accessibility id', 'status')
+                    }
+                    await findElement(session, 'accessibility id', 'logo')
+                    if (order === 'after') {
+                        await findElement(session, 'accessibility id', 'status')
+                    }
+                    return browser.swipe.mock.calls.length > 0
+                })
+
+                await scrollIntoView(session, element)
+
+                expect(scrollUntilCalls()).toEqual([])
+                expect(browser.swipe).toHaveBeenCalledTimes(1)
+            }
+        })
+
         it('swipes one call at a time with a mobilecli without it, and does not ask again', async () => {
             const { session, browser, element, scrollUntilCalls } = setup(() => {
                 throw new ServerError(undefined, -32601, 'Method not found')

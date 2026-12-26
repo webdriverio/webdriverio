@@ -235,7 +235,10 @@ async function scrollUntil (
 }
 
 /**
- * how the driver finds the element, `undefined` if it does not know
+ * How the driver finds the element, `undefined` if it does not know. An
+ * element without an id takes the selector of the only find of its first
+ * look; with more finds, such as of a hook, the swipe loop is used, which
+ * looks at the element itself.
  */
 function getQuery (session: Session, { elementId, index }: ScrollElement): ElementQuery | undefined {
     if (elementId) {
@@ -245,7 +248,7 @@ function getQuery (session: Session, { elementId, index }: ScrollElement): Eleme
             return undefined
         }
     }
-    const search = session.elements.lastSearch
+    const search = session.elements.onlySearch
     return search && { ...search, index: index ?? 0 }
 }
 
