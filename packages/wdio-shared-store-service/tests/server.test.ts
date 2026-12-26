@@ -182,6 +182,17 @@ describe('shared store server', () => {
             expect(await getValueFromPool(key, { timeout: 100 })).toBe('second')
         })
 
+        it('should report why a resource pool could not supply a value', async () => {
+            await expect(getValueFromPool('missing')).rejects.toThrow(
+                "'missing' resource pool does not exist. Set it first using 'setResourcePool'"
+            )
+
+            await setResourcePool('empty', [])
+            await expect(getValueFromPool('empty', { timeout: 1 })).rejects.toThrow(
+                "'empty' resource pool is empty. Set values to it first using 'setResourcePool' or 'addValueToPool'"
+            )
+        })
+
         it('should still return the whole store for the "*" key', async () => {
             const store = await getValue('*')
             expect(Object.keys(store as object)).toEqual(keys)
