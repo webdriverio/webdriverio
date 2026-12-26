@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 
 import { performActions } from '../../../src/commands/browser/performActions.js'
 import { releaseActions } from '../../../src/commands/browser/releaseActions.js'
-import type { ActionSource } from '../../../src/gestures.js'
+import { MIN_TOUCH_GAP, type ActionSource } from '../../../src/gestures.js'
 import { IOS_DEVICE, getRequests, mockServer } from '../../__fixtures__/server.js'
 import { IOS_TREE } from '../../__fixtures__/trees.js'
 import { ELEMENT_KEY, NO_WAIT, createSession, findElementId, getMethods } from '../../__fixtures__/session.js'
@@ -81,6 +81,40 @@ describe('performActions', () => {
             { type: 'pointerDown', button: 1 },
             { type: 'pointerMove', x: 10, y: 20, duration: 50, button: 1 },
             { type: 'pointerUp', button: 1 }
+        ])
+    })
+
+    it('starts the second touch of a pointer 100 ms after the first lifted, as iOS takes it for a two-finger tap sooner', async () => {
+        // the double click of WebdriverIO: down, up, pause 10, down, up
+        expect(MIN_TOUCH_GAP).toBe(100)
+        expect(await play(finger('finger1', move(10, 20), DOWN, UP, pause(10), DOWN, UP))).toEqual([
+            { type: 'pointerMove', x: 10, y: 20, button: 0 },
+            { type: 'pointerDown', button: 0 },
+            { type: 'pointerUp', button: 0 },
+            { type: 'pause', duration: 100, button: 1 },
+            { type: 'pointerMove', x: 10, y: 20, button: 1 },
+            { type: 'pointerDown', button: 1 },
+            { type: 'pointerUp', button: 1 }
+        ])
+    })
+
+    it('lets the other fingers wait for the second touch of a pointer', async () => {
+        expect(await play(
+            finger('finger1', move(10, 20), DOWN, UP, pause(30), DOWN, UP),
+            finger('finger2', move(200, 100), DOWN, pause(0), pause(30), pause(0), UP)
+        )).toEqual([
+            { type: 'pointerMove', x: 10, y: 20, button: 0 },
+            { type: 'pointerDown', button: 0 },
+            { type: 'pointerUp', button: 0 },
+            { type: 'pointerMove', x: 200, y: 100, button: 1 },
+            { type: 'pointerDown', button: 1 },
+            { type: 'pointerMove', x: 200, y: 100, duration: 30, button: 1 },
+            { type: 'pointerMove', x: 200, y: 100, duration: 70, button: 1 },
+            { type: 'pointerUp', button: 1 },
+            { type: 'pause', duration: 100, button: 2 },
+            { type: 'pointerMove', x: 10, y: 20, button: 2 },
+            { type: 'pointerDown', button: 2 },
+            { type: 'pointerUp', button: 2 }
         ])
     })
 

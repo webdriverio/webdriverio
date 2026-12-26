@@ -14,7 +14,9 @@ import type { Session } from './types.js'
  *   action. In mobilecli every finger has its own timeline. So a finger that
  *   is done before the others in a tick holds still for the rest of it.
  * - A finger of mobilecli touches the screen only once. A pointer that goes
- *   down twice (a double tap) becomes two fingers, the second starts later.
+ *   down twice (a double tap) becomes two fingers, the second starts later,
+ *   at least `MIN_TOUCH_GAP` ms after the first lifted. iOS takes two
+ *   fingers that close together as a two-finger tap.
  * - mobilecli adds a `pause` after a move to the time of that move, which
  *   makes the move slower. A finger that holds still is therefore sent as a
  *   move to the place where it already is.
@@ -82,9 +84,25 @@ interface Pointer {
     actions: PointerAction[]
     position: Point
     touch?: Touch
+    /**
+     * when the last touch of the pointer lifted
+     */
+    upAt?: number
 }
 
 const getDuration = (action?: PointerAction) => action?.duration ?? 0
+
+/**
+ * The least time between the lift of a pointer and its next touch. A pointer
+ * that touches again is a new finger for mobilecli, and iOS takes two
+ * fingers that follow each other within about 50 ms as one two-finger tap:
+ * `doubleClick()` of WebdriverIO waits 10 ms, and Apple Maps zoomed out.
+ * Measured on 2026-12-26 on Apple Maps, 4 times per gap: 10, 30 and 50 ms
+ * zoomed out, 80, 100 and 150 ms zoomed in. Android takes two taps within
+ * 300 ms as a double tap, so 100 ms is one there too. A shorter wait is
+ * made longer: the actions of all pointers wait for it.
+ */
+export const MIN_TOUCH_GAP = 100
 
 /**
  * The place a move goes to. The origin is the screen, the place of the
@@ -120,6 +138,20 @@ async function getTouches (session: Session, sources: ActionSource[]): Promise<{
     for (let tick = 0; tick < ticks; tick++) {
         const tickDuration = Math.max(...sources.map(({ actions = [] }) => getDuration(actions[tick])))
 
+        /**
+         * a pointer that touches the screen again waits `MIN_TOUCH_GAP`
+         * after its last lift, and all other pointers with it
+         */
+        const wait = Math.max(0, ...pointers
+            .filter(({ actions, upAt }) => actions[tick]?.type === 'pointerDown' && upAt !== undefined)
+            .map(({ upAt }) => upAt! + MIN_TOUCH_GAP - now))
+        if (wait > 0) {
+            for (const pointer of pointers) {
+                pointer.touch?.moves.push({ ...pointer.position, duration: wait })
+            }
+            now += wait
+        }
+
         for (const pointer of pointers) {
             const action = pointer.actions[tick]
             let moved = 0
@@ -137,6 +169,7 @@ async function getTouches (session: Session, sources: ActionSource[]): Promise<{
             } else if (action?.type === 'pointerUp') {
                 if (pointer.touch) {
                     pointer.touch.upAt = now
+                    pointer.upAt = now
                 }
                 pointer.touch = undefined
             } else if (action && action.type !== 'pause') {

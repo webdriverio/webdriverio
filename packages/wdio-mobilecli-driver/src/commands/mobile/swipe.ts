@@ -1,13 +1,13 @@
 import logger from '@wdio/logger'
 
 import { PACKAGE_NAME } from '../../constants.js'
-import { act, dumpUI, getScreenSize, waitForStillScreen, waitForVisible } from '../../screen.js'
+import { act, dumpUI, getInViewRect, getScreenSize, waitForActionable, waitForStillScreen, waitForVisible } from '../../screen.js'
 import { findNodes } from '../../tree.js'
 import type { Session } from '../../types.js'
 
 const log = logger(PACKAGE_NAME)
 
-type Direction = 'up' | 'down' | 'left' | 'right'
+export type Direction = 'up' | 'down' | 'left' | 'right'
 
 interface Point {
     x: number
@@ -40,7 +40,7 @@ export interface SwipeOptions {
 }
 
 const DEFAULT_DIRECTION: Direction = 'up'
-const DEFAULT_PERCENT = 0.95
+export const DEFAULT_PERCENT = 0.95
 const DIRECTIONS: readonly string[] = ['up', 'down', 'left', 'right']
 
 /**
@@ -115,7 +115,7 @@ export async function getSwipeArea (session: Session, scrollableElement?: SwipeO
  * through the middle of the area, and a part of it, so that it does not
  * start at the edge of the screen
  */
-function getSwipeLine ({ x, y, width, height }: Rect, direction: Direction, percent: number): { from: Point, to: Point } {
+export function getSwipeLine ({ x, y, width, height }: Rect, direction: Direction, percent: number): { from: Point, to: Point } {
     const verticalOffset = height - height * percent
     const horizontalOffset = width - width * percent
     const top = { x: Math.round(x + width / 2), y: Math.round(y + verticalOffset / 2) }
@@ -169,4 +169,165 @@ export async function swipe (session: Session, options: SwipeOptions = {}) {
         ...(duration ? { duration: Math.round(duration) } : {})
     })
     await waitForStillScreen(session)
+}
+
+/**
+ * The margin of UiAutomator2 inside an element, as a part of its width and
+ * height on each side: `DEFAULT_GESTURE_MARGIN_PERCENT` of `UiObject2`.
+ * A gesture on an element stays out of its edges.
+ */
+export const GESTURE_MARGIN = 0.1
+
+/**
+ * an area of the screen in whole pixels, as a `Rect` of Android
+ */
+export interface GestureArea {
+    left: number
+    top: number
+    right: number
+    bottom: number
+}
+
+/**
+ * The part of an element that is on the screen, without the margins of
+ * UiAutomator2, as `getVisibleBoundsForGestures` of `UiObject2`. The
+ * element has to be visible, enabled and not moving first, as for every
+ * finger that goes to an element.
+ */
+export async function getGestureArea (session: Session, elementId: string): Promise<GestureArea> {
+    const { rect } = await waitForActionable(session, elementId)
+    return withGestureMargins(await getInViewRect(session, rect) ?? rect)
+}
+
+/**
+ * a part of the screen in whole pixels, without the margins of
+ * UiAutomator2 on each side
+ */
+export function withGestureMargins ({ x, y, width, height }: { x: number, y: number, width: number, height: number }): GestureArea {
+    const left = Math.round(x)
+    const top = Math.round(y)
+    const right = Math.round(x + width)
+    const bottom = Math.round(y + height)
+    const marginX = Math.trunc((right - left) * GESTURE_MARGIN)
+    const marginY = Math.trunc((bottom - top) * GESTURE_MARGIN)
+    return { left: left + marginX, top: top + marginY, right: right - marginX, bottom: bottom - marginY }
+}
+
+/**
+ * The speed of `mobile: swipeGesture` without `speed`, in dp a second: the
+ * pixels a second are this times the density of the screen, as
+ * `DEFAULT_SWIPE_SPEED` of `UiObject2`. A mobilecli that does not give the
+ * density counts as a density of 1.
+ */
+export const DEFAULT_SWIPE_GESTURE_SPEED = 5000
+
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+
+/**
+ * `mobile: swipeGesture` of UiAutomator2 (Android): one `device.io.swipe`
+ * as `swipeRect` of UiAutomator, in the area of the element or of `left`,
+ * `top`, `width` and `height`.
+ * - The finger starts at the edge of the area, in the middle of it, and
+ *   moves `percent` of the area in `direction`: `up` starts at the bottom.
+ * - The area of an element is the part of it that is on the screen,
+ *   without a margin of 10% on each side, as in UiAutomator2. An area of
+ *   `left`, `top`, `width` and `height` is used as it is, without a wait.
+ * - `speed` is in pixels a second, 5000 times the density of the screen
+ *   without it, see `DEFAULT_SWIPE_GESTURE_SPEED`.
+ * Mobilewright: `screen.swipe()`. mobilecli: `device.io.swipe`
+ */
+export async function mobileSwipeGesture (session: Session, params: Record<string, unknown> = {}) {
+    const name = 'mobile: swipeGesture'
+    const { percent } = params
+    const direction = getScriptDirection(name, params.direction)
+    if (!isNumber(percent) || percent <= 0 || percent > 1) {
+        throw new Error(`The 'percent' of "${name}" must be a number above 0 and at most 1, got ${JSON.stringify(percent)}`)
+    }
+    const speed = getScriptSpeed(session, name, params.speed, DEFAULT_SWIPE_GESTURE_SPEED)
+    const area = await getScriptArea(session, name, params)
+    const { from, to } = getSwipeRectLine(area, direction, percent)
+
+    await act(session, 'device.io.swipe', { x1: from.x, y1: from.y, x2: to.x, y2: to.y, duration: getMoveDuration(from, to, speed) })
+    return null
+}
+
+/**
+ * The `direction` of a gesture script of UiAutomator2, in any case, as
+ * UiAutomator2 takes it
+ */
+export function getScriptDirection (name: string, value: unknown): Direction {
+    const direction = typeof value === 'string' ? value.toLowerCase() : value
+    if (typeof direction !== 'string' || !DIRECTIONS.includes(direction)) {
+        throw new Error(`The 'direction' of "${name}" must be up, down, left or right, got ${JSON.stringify(value)}`)
+    }
+    return direction as Direction
+}
+
+/**
+ * The `speed` of a gesture script of UiAutomator2 in pixels a second, the
+ * default in dp a second times the density of the screen without it. A
+ * mobilecli that does not give the density counts as a density of 1.
+ */
+export function getScriptSpeed (session: Session, name: string, value: unknown, defaultDpPerSecond: number): number {
+    const speed = value ?? defaultDpPerSecond * (session.device.screenSize?.density || 1)
+    if (!isNumber(speed) || speed <= 0) {
+        throw new Error(`The 'speed' of "${name}" must be a number above 0, got ${JSON.stringify(speed)}`)
+    }
+    return speed
+}
+
+/**
+ * The area of a gesture script of UiAutomator2: the element without its
+ * margins, see `getGestureArea`, else `left`, `top`, `width` and `height`
+ * as they are, without a wait. The element wins, as in UiAutomator2.
+ * @param fallback  the area without both, else an error
+ */
+export async function getScriptArea (
+    session: Session,
+    name: string,
+    { left, top, width, height, elementId, element }: Record<string, unknown>,
+    fallback?: () => Promise<GestureArea>
+): Promise<GestureArea> {
+    const id = elementId ?? element
+    if (id !== undefined) {
+        if (typeof id !== 'string') {
+            throw new TypeError(`The elementId of "${name}" must be the id of an element, got ${JSON.stringify(id)}`)
+        }
+        return getGestureArea(session, id)
+    }
+    if (isNumber(left) && isNumber(top) && isNumber(width) && isNumber(height)) {
+        return { left: Math.round(left), top: Math.round(top), right: Math.round(left + width), bottom: Math.round(top + height) }
+    }
+    if (fallback) {
+        return fallback()
+    }
+    throw new Error(`"${name}" needs an elementId, or left, top, width and height`)
+}
+
+/**
+ * The line of a swipe of UiAutomator, `swipeRect` of `Gestures`: from the
+ * edge of the area, in the middle of it, `percent` of the area in
+ * `direction`, so `up` starts at the bottom. In the whole pixels of `Rect`
+ * of Android: `centerX()` and `(int)` of a part.
+ */
+export function getSwipeRectLine (area: GestureArea, direction: Direction, percent: number): { from: Point, to: Point } {
+    const centerX = (area.left + area.right) >> 1
+    const centerY = (area.top + area.bottom) >> 1
+    const dx = Math.trunc((area.right - area.left) * percent)
+    const dy = Math.trunc((area.bottom - area.top) * percent)
+    const [x1, y1, x2, y2] = {
+        left: [area.right, centerY, area.right - dx, centerY],
+        right: [area.left, centerY, area.left + dx, centerY],
+        up: [centerX, area.bottom, centerX, area.bottom - dy],
+        down: [centerX, area.top, centerX, area.top + dy]
+    }[direction]
+    return { from: { x: x1, y: y1 }, to: { x: x2, y: y2 } }
+}
+
+/**
+ * how long a finger takes from one place to another at a speed in pixels
+ * a second, in whole ms and at least 1
+ */
+export function getMoveDuration (from: Point, to: Point, speed: number) {
+    return Math.max(1, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / speed * 1000))
 }

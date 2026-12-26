@@ -1,5 +1,7 @@
+import type { GestureAction } from '../../gestures.js'
 import { act, getInViewRect, getScreenSize, waitForActionableOnScreen } from '../../screen.js'
 import type { Session } from '../../types.js'
+import { type GestureArea, withGestureMargins } from './swipe.js'
 
 /**
  * an element of WebdriverIO
@@ -27,11 +29,18 @@ const MIN_DURATION_MS = 500
 const MAX_DURATION_MS = 10000
 
 /**
- * How far from the middle each finger of `device.io.pinch` touches the
- * screen ("out") or lifts ("in"): `pinchStartGap` of mobilecli. A pinch
- * with `scale` 1 brings the fingers to the edges of the element.
+ * How far from the middle each finger of `mobile: pinch` touches the
+ * screen to zoom in, or lifts to zoom out, in points: as `pinchStartGap` of
+ * mobilecli, so that a zoom factor is a distance.
  */
 export const PINCH_START_GAP = 30
+
+/**
+ * How long the fingers hold still at the end of a pinch that brings them
+ * together, before they lift: the `pause(250)` of `pinchClose` of
+ * UiAutomator. Without it the content can still move on with the fingers.
+ */
+export const PINCH_CLOSE_PAUSE = 250
 
 /**
  * The `duration` and `scale` of `pinch()` and `zoom()`, with the defaults,
@@ -60,76 +69,90 @@ function getOptions (options: PinchAndZoomOptions | undefined): { duration: numb
     return { duration, scale }
 }
 
-/**
- * a part of the screen to pinch in
- */
-interface Area {
-    x: number
-    y: number
-    width: number
-    height: number
-}
-
 type Direction = 'in' | 'out'
 
+interface Point {
+    x: number
+    y: number
+}
+
 /**
- * The part of an element that is on the screen, once it is visible,
- * enabled and not moving, as for every finger that goes to an element, and
- * at least a part of it is on the screen: on iOS the UI tree also has the
- * elements that are scrolled away, and both fingers have to touch the
- * screen. On Android `isOnScreen` does not look, and the whole element is
- * the fallback for a part that the driver can not find.
+ * where a finger touches the screen and where it lifts
  */
-async function getElementArea (session: Session, elementId: string): Promise<Area> {
+type FingerPath = [from: Point, to: Point]
+
+/**
+ * The part of an element that is on the screen, without a margin of 10% on
+ * each side, as `getVisibleBoundsForGestures` of UiAutomator2, once it is
+ * visible, enabled and not moving, as for every finger that goes to an
+ * element, and at least a part of it is on the screen: on iOS the UI tree
+ * also has the elements that are scrolled away, and both fingers have to
+ * touch the screen. On Android `isOnScreen` does not look, and the whole
+ * element is the fallback for a part that the driver can not find.
+ */
+async function getElementArea (session: Session, elementId: string): Promise<GestureArea> {
     const { rect } = await waitForActionableOnScreen(session, elementId)
-    return await getInViewRect(session, rect) ?? rect
+    return withGestureMargins(await getInViewRect(session, rect) ?? rect)
 }
 
 /**
- * the most each finger can travel in an area: from its edge to
- * `PINCH_START_GAP` from its middle
+ * The fingers of a pinch of UiAutomator2, `calcPinchCoordinates` of
+ * `Gestures`: on the diagonal from the bottom left to the top right corner
+ * of the area. Each finger moves between its corner and `percent` of the
+ * way to the middle, `in` from the corner, `out` to it. With `percent` 1
+ * both fingers meet in the middle.
  */
-const getMaxDistance = ({ width }: Area) => width / 2 - PINCH_START_GAP
-
-/**
- * One `device.io.pinch` in the middle of an area. The distance is at least
- * 1: mobilecli picks a distance itself for 0. The same goes for a duration
- * of 0.
- */
-async function pinchArea (session: Session, { x, y, width, height }: Area, direction: Direction, distance: number, duration: number) {
-    await act(session, 'device.io.pinch', {
-        x: Math.round(x + width / 2),
-        y: Math.round(y + height / 2),
-        direction,
-        distance: Math.max(1, Math.round(distance)),
-        duration: Math.max(1, Math.round(duration))
-    })
+function getPinchPaths ({ left, top, right, bottom }: GestureArea, direction: Direction, percent: number): FingerPath[] {
+    const offsetX = Math.trunc(Math.trunc((right - left) / 2) * percent)
+    const offsetY = Math.trunc(Math.trunc((bottom - top) / 2) * percent)
+    const outer: Point[] = [{ x: left, y: bottom }, { x: right, y: top }]
+    const inner: Point[] = [{ x: left + offsetX, y: bottom - offsetY }, { x: right - offsetX, y: top + offsetY }]
+    return outer.map((corner, finger) => direction === 'in' ? [corner, inner[finger]] : [inner[finger], corner])
 }
 
 /**
- * `$(selector).pinch()` and `$(selector).zoom()`: one `device.io.pinch` in
- * the middle of the element, in place of the Appium script that WebdriverIO
- * sends (`mobile: pinch` on iOS, `mobile: pinchCloseGesture` and
- * `mobile: pinchOpenGesture` on Android).
- * - Two fingers on a horizontal line through the middle of the element.
- *   `pinch()` brings them together and zooms out, `zoom()` spreads them and
- *   zooms in.
+ * One `device.io.gesture` with two fingers that move at the same time, for
+ * `duration` ms. A pinch `in` holds them still for `PINCH_CLOSE_PAUSE` ms
+ * before they lift, as UiAutomator2 does. A duration of 0 is 1 ms, so the
+ * move is not skipped.
+ */
+async function playPinch (session: Session, paths: FingerPath[], direction: Direction, duration: number) {
+    const ms = Math.max(1, Math.round(duration))
+    const at = ({ x, y }: Point) => ({ x: Math.round(x), y: Math.round(y) })
+    const actions = paths.flatMap(([from, to], button): GestureAction[] => [
+        { type: 'pointerMove', ...at(from), button },
+        { type: 'pointerDown', button },
+        { type: 'pointerMove', ...at(to), duration: ms, button },
+        ...(direction === 'in' ? [{ type: 'pointerMove' as const, ...at(to), duration: PINCH_CLOSE_PAUSE, button }] : []),
+        { type: 'pointerUp', button }
+    ])
+    await act(session, 'device.io.gesture', { actions })
+}
+
+/**
+ * `$(selector).pinch()` and `$(selector).zoom()`: one `device.io.gesture`
+ * with two fingers, the pinch of UiAutomator2 on both platforms, in place
+ * of the Appium script that WebdriverIO sends (`mobile: pinch` on iOS,
+ * `mobile: pinchCloseGesture` and `mobile: pinchOpenGesture` on Android).
+ * - The fingers move on the diagonal from the bottom left to the top right
+ *   corner of the element, see `getPinchPaths`. `pinch()` brings them
+ *   together and zooms out, and holds them still for `PINCH_CLOSE_PAUSE`
+ *   ms before they lift; `zoom()` spreads them and zooms in.
  * - `scale` is the size of the pinch as a part of the element, as
  *   `percent` of UiAutomator2, on iOS too: with 1 the fingers go from the
- *   edges of the element to `PINCH_START_GAP` from its middle, or the
- *   other way. On iOS WebdriverIO sends `scale` to XCUITest as a zoom
- *   factor, which mobilecli has no option for.
+ *   corners to the middle, or the other way. On iOS WebdriverIO sends
+ *   `scale` to XCUITest as a zoom factor.
  * - `duration` is how long the fingers move. On iOS WebdriverIO sends it to
- *   XCUITest as a velocity. mobilecli holds both fingers still for 50 ms
- *   before they move.
- * - The element is the part of it that is on the screen, as UiAutomator2
- *   takes its visible bounds, so that both fingers touch the screen.
+ *   XCUITest as a velocity, on Android it makes a speed of it.
+ * - The element is the part of it that is on the screen without a margin
+ *   of 10% on each side, as UiAutomator2 takes it, so that both fingers
+ *   touch the screen inside the element.
  * - It waits until the element is visible, enabled and not moving, as for
  *   every finger that goes to an element, and until at least a part of it
  *   is on the screen. An element that stays scrolled away fails when the
  *   time is up.
  * Mobilewright: `screen.gesture()` with two fingers. mobilecli:
- * `device.io.pinch`
+ * `device.io.gesture`
  */
 export async function pinchElement (session: Session, gesture: Gesture, element: PinchElement, options?: PinchAndZoomOptions) {
     const { duration, scale } = getOptions(options)
@@ -141,8 +164,9 @@ export async function pinchElement (session: Session, gesture: Gesture, element:
     if (!element.elementId) {
         await element.waitForExist()
     }
+    const direction: Direction = gesture === 'pinch' ? 'in' : 'out'
     const area = await getElementArea(session, element.elementId!)
-    await pinchArea(session, area, gesture === 'pinch' ? 'in' : 'out', scale * getMaxDistance(area), duration)
+    await playPinch(session, getPinchPaths(area, direction, scale), direction, duration)
 }
 
 export function pinch (session: Session, element: PinchElement, options?: PinchAndZoomOptions) {
@@ -176,28 +200,49 @@ function getScriptElementId ({ elementId, element }: ScriptParams): string | und
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
 /**
- * The whole screen as it is held now, for a script without an element:
- * XCUITest pinches on the app, which is the whole screen.
+ * The whole screen as it is held now, without the margins, for a script
+ * without an element: XCUITest pinches on the app, which is the whole
+ * screen, and the margins keep the fingers away from the edges, where iOS
+ * has gestures of its own.
  */
-async function getScreenArea (session: Session): Promise<Area> {
+async function getScreenArea (session: Session): Promise<GestureArea> {
     const { width, height } = await getScreenSize(session)
-    return { x: 0, y: 0, width, height }
+    return withGestureMargins({ x: 0, y: 0, width, height })
 }
 
 /**
- * `mobile: pinch` of XCUITest (iOS): one `device.io.pinch` on the element,
- * or on the whole screen without one, as XCUITest pinches on the app then.
+ * The fingers of `mobile: pinch`: on the diagonal of the area through its
+ * middle, as the other pinches, from `near` to `far` from the middle or
+ * the other way.
+ */
+function getDiagonalPaths ({ left, top, right, bottom }: GestureArea, direction: Direction, near: number, far: number): FingerPath[] {
+    const middle = { x: (left + right) / 2, y: (top + bottom) / 2 }
+    const half = Math.hypot(right - left, bottom - top) / 2 || 1
+    const unit = { x: (right - left) / 2 / half, y: (bottom - top) / 2 / half }
+    const point = (sign: number, distance: number) => ({ x: middle.x + sign * unit.x * distance, y: middle.y - sign * unit.y * distance })
+    return [-1, 1].map((sign) => direction === 'out'
+        ? [point(sign, near), point(sign, far)]
+        : [point(sign, far), point(sign, near)])
+}
+
+/**
+ * `mobile: pinch` of XCUITest (iOS): one `device.io.gesture` with two
+ * fingers on the element, or on the whole screen without one, as XCUITest
+ * pinches on the app then. Both without a margin of 10% on each side.
+ * - The fingers move on the diagonal from the bottom left to the top right
+ *   corner, as the other pinches, see `getDiagonalPaths`.
  * - `scale` is the zoom factor of XCUITest: the distance between the
  *   fingers at the end against the start. Below 1 they come together, above
- *   1 they go apart. The fingers of mobilecli start or stop
- *   `PINCH_START_GAP` from the middle, so each one travels
- *   `PINCH_START_GAP` × (`scale` − 1) to zoom in and `PINCH_START_GAP` ×
- *   (1 / `scale` − 1) to zoom out. At most to the edge of the element: a
- *   bigger factor zooms as far as the element allows.
+ *   1 they go apart. The fingers start or stop `PINCH_START_GAP` from the
+ *   middle, so each one travels `PINCH_START_GAP` × (`scale` − 1) to zoom
+ *   in and `PINCH_START_GAP` × (1 / `scale` − 1) to zoom out. At most to
+ *   the corner: a bigger factor zooms as far as the element allows.
  * - `velocity` is in scale factor per second, as in XCUITest: the fingers
  *   move |`scale` − 1| / |`velocity`| seconds. Its sign is ignored.
+ * - Fingers that come together hold still for `PINCH_CLOSE_PAUSE` ms
+ *   before they lift, as with the other pinches.
  * Mobilewright: `screen.gesture()` with two fingers. mobilecli:
- * `device.io.pinch`
+ * `device.io.gesture`
  */
 export async function mobilePinch (session: Session, params: ScriptParams = {}) {
     const { scale, velocity } = params
@@ -211,8 +256,10 @@ export async function mobilePinch (session: Session, params: ScriptParams = {}) 
     const area = elementId ? await getElementArea(session, elementId) : await getScreenArea(session)
     const direction: Direction = scale < 1 ? 'in' : 'out'
     const distance = direction === 'out' ? PINCH_START_GAP * (scale - 1) : PINCH_START_GAP * (1 / scale - 1)
+    const maxDistance = Math.max(0, Math.hypot(area.right - area.left, area.bottom - area.top) / 2 - PINCH_START_GAP)
+    const paths = getDiagonalPaths(area, direction, PINCH_START_GAP, PINCH_START_GAP + Math.min(distance, maxDistance))
 
-    await pinchArea(session, area, direction, Math.min(distance, getMaxDistance(area)), Math.abs(scale - 1) / Math.abs(velocity) * 1000)
+    await playPinch(session, paths, direction, Math.abs(scale - 1) / Math.abs(velocity) * 1000)
     return null
 }
 
@@ -227,16 +274,21 @@ export const DEFAULT_PINCH_SPEED = 1000
 
 /**
  * `mobile: pinchOpenGesture` and `mobile: pinchCloseGesture` of
- * UiAutomator2 (Android): one `device.io.pinch` on the element, or on the
+ * UiAutomator2 (Android): one `device.io.gesture` with two fingers, as
+ * `pinchOpen` and `pinchClose` of UiAutomator, on the element or on the
  * area of `left`, `top`, `width` and `height`.
- * - `percent` is the part of the element or area that the fingers move
- *   over, as `scale` of `zoom()` and `pinch()`.
+ * - The fingers move on the diagonal from the bottom left to the top right
+ *   corner, see `getPinchPaths`. `pinchCloseGesture` holds them still for
+ *   `PINCH_CLOSE_PAUSE` ms before they lift.
+ * - `percent` is the part of the way from the corners to the middle that
+ *   the fingers move, as `scale` of `zoom()` and `pinch()`.
  * - `speed` is how many pixels a second each finger moves, see
  *   `DEFAULT_PINCH_SPEED` for the default: 1000 times the density.
- * - The element wins over the area, as in UiAutomator2. An area is used as
- *   it is, without a wait.
+ * - The element wins over the area, as in UiAutomator2. The element is the
+ *   part of it on the screen without a margin of 10% on each side; an area
+ *   is used as it is, without a wait.
  * Mobilewright: `screen.gesture()` with two fingers. mobilecli:
- * `device.io.pinch`
+ * `device.io.gesture`
  */
 export async function mobilePinchGesture (session: Session, direction: Direction, params: ScriptParams = {}) {
     const name = `mobile: ${direction === 'out' ? 'pinchOpenGesture' : 'pinchCloseGesture'}`
@@ -248,16 +300,17 @@ export async function mobilePinchGesture (session: Session, direction: Direction
         throw new Error(`The 'speed' of "${name}" must be a number above 0, got ${JSON.stringify(speed)}`)
     }
     const elementId = getScriptElementId(params)
-    let area: Area
+    let area: GestureArea
     if (elementId) {
         area = await getElementArea(session, elementId)
     } else if (isNumber(left) && isNumber(top) && isNumber(width) && isNumber(height)) {
-        area = { x: left, y: top, width, height }
+        area = { left: Math.round(left), top: Math.round(top), right: Math.round(left + width), bottom: Math.round(top + height) }
     } else {
         throw new Error(`"${name}" needs an elementId, or left, top, width and height`)
     }
-    const distance = percent * getMaxDistance(area)
+    const paths = getPinchPaths(area, direction, percent)
+    const [[from, to]] = paths
 
-    await pinchArea(session, area, direction, distance, distance / speed * 1000)
+    await playPinch(session, paths, direction, Math.hypot(to.x - from.x, to.y - from.y) / speed * 1000)
     return null
 }

@@ -1,6 +1,13 @@
 import { PACKAGE_NAME } from '../../constants.js'
 import type { Session } from '../../types.js'
 import { mobilePinch, mobilePinchGesture } from '../mobile/pinch.js'
+import { mobileDragFromToForDuration, mobileDragFromToWithVelocity, mobileDragGesture } from '../mobile/drag.js'
+import {
+    mobileFlingGesture, mobileScroll, mobileScrollBackTo, mobileScrollGesture, mobileScrollToElement, mobileScrollToSelector, mobileSwipe
+} from '../mobile/scrollScripts.js'
+import { mobileSwipeGesture } from '../mobile/swipe.js'
+import { mobileDoubleTap, mobileLongPress, mobileTap } from '../mobile/tap.js'
+import { mobileRotateElement, mobileTapWithNumberOfTaps, mobileTwoFingerTap } from '../mobile/touches.js'
 
 type MobileScript = (session: Session, params?: Record<string, unknown>) => Promise<unknown>
 
@@ -11,11 +18,31 @@ type MobileScript = (session: Session, params?: Record<string, unknown>) => Prom
  */
 export const MOBILE_SCRIPTS: Record<'ios' | 'android', Record<string, MobileScript>> = {
     ios: {
-        pinch: mobilePinch
+        pinch: mobilePinch,
+        tap: (session, params) => mobileTap(session, 'tap', params),
+        doubleTap: (session, params) => mobileDoubleTap(session, 'doubleTap', params),
+        touchAndHold: (session, params) => mobileLongPress(session, 'touchAndHold', params),
+        dragFromToWithVelocity: mobileDragFromToWithVelocity,
+        dragFromToForDuration: mobileDragFromToForDuration,
+        swipe: mobileSwipe,
+        scroll: mobileScroll,
+        scrollToElement: mobileScrollToElement,
+        twoFingerTap: mobileTwoFingerTap,
+        tapWithNumberOfTaps: mobileTapWithNumberOfTaps,
+        rotateElement: mobileRotateElement
     },
     android: {
         pinchOpenGesture: (session, params) => mobilePinchGesture(session, 'out', params),
-        pinchCloseGesture: (session, params) => mobilePinchGesture(session, 'in', params)
+        pinchCloseGesture: (session, params) => mobilePinchGesture(session, 'in', params),
+        clickGesture: (session, params) => mobileTap(session, 'clickGesture', params),
+        doubleClickGesture: (session, params) => mobileDoubleTap(session, 'doubleClickGesture', params),
+        longClickGesture: (session, params) => mobileLongPress(session, 'longClickGesture', params),
+        swipeGesture: mobileSwipeGesture,
+        dragGesture: mobileDragGesture,
+        scrollGesture: mobileScrollGesture,
+        flingGesture: mobileFlingGesture,
+        scroll: mobileScrollToSelector,
+        scrollBackTo: mobileScrollBackTo
     }
 }
 

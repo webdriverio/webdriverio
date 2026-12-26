@@ -16,12 +16,16 @@ const MAP = [{ ref: '@e1', type: 'Map', identifier: 'map', label: 'map', rect: {
 const mockPinch = () => mockServer({
     'device.dump.ui': () => ({ elements: MAP }),
     'device.info': () => ({ device: ANDROID_DEVICE }),
-    'device.io.pinch': () => ({ message: 'Pinched' })
+    'device.io.gesture': () => ({ status: 'ok' })
 })
 
+/**
+ * `in` for a pinch whose fingers hold still before they lift: 5 actions
+ * each, `out` for one with 4
+ */
 const getPinchDirections = (fetchMock: ReturnType<typeof mockServer>) => getRequests(fetchMock)
-    .filter(({ method }) => method === 'device.io.pinch')
-    .map(({ params }) => params.direction)
+    .filter(({ method }) => method === 'device.io.gesture')
+    .map(({ params }) => (params.actions as unknown[]).length === 10 ? 'in' : 'out')
 
 describe('executeScript', () => {
     it('runs mobile: pinch on iOS with the params of the first argument, and returns null', async () => {
@@ -56,8 +60,8 @@ describe('executeScript', () => {
     it('says that other scripts and JavaScript are not supported', async () => {
         const session = createSession()
 
-        await expect(executeScript(session, 'mobile: tap', [{ x: 1, y: 2 }]))
-            .rejects.toThrow('The command "executeScript" with the script "mobile: tap" is not supported by @wdio/mobilecli-driver')
+        await expect(executeScript(session, 'mobile: siriCommand', [{ text: 'Hello' }]))
+            .rejects.toThrow('The command "executeScript" with the script "mobile: siriCommand" is not supported by @wdio/mobilecli-driver')
         await expect(executeScript(session, 'mobile: toString', []))
             .rejects.toThrow('with the script "mobile: toString" is not supported')
         await expect(executeScript(session, 'return document.title', []))

@@ -33,6 +33,7 @@ import { keys } from './mobile/keys.js'
 import { pinch, zoom, type PinchAndZoomOptions } from './mobile/pinch.js'
 import { scrollIntoView, type ScrollIntoViewOptions } from './mobile/scrollIntoView.js'
 import { swipe, type SwipeOptions } from './mobile/swipe.js'
+import { doubleClickElement, tapElement, type TapOptions } from './mobile/tap.js'
 
 const log = logger(PACKAGE_NAME)
 
@@ -71,8 +72,12 @@ interface CommandClient {
  * slower than it needs to. Only these: a command that is replaced
  * does not get the wait of WebdriverIO for an element that is not on the
  * screen yet, so every other command stays the one of WebdriverIO.
- * - `$(selector).tap()` is `$(selector).click()`: mobilecli only has a tap.
- *   WebdriverIO sends its own `tap()` as an Appium script (`mobile: tap`).
+ * - `$(selector).tap()` scrolls to an element that is not on the screen,
+ *   as WebdriverIO does, and then is `$(selector).click()`, see
+ *   `tapElement`. WebdriverIO sends its own `tap()` as an Appium script
+ *   (`mobile: tap`, `mobile: clickGesture`). `browser.tap({ x, y })`
+ *   stays the one of WebdriverIO: its script runs with mobilecli, see
+ *   `executeScript`.
  * - `$(selector).setValue(text)` is one `setElementValue`, in place of
  *   `elementClear` and `elementSendKeys`. It is not a command of the
  *   session, so a test can not call it on its own.
@@ -81,8 +86,10 @@ interface CommandClient {
  *   the end, and on iOS in the direction of the element, see
  *   `scrollIntoView`. WebdriverIO does not wait for a missing
  *   element before this command either.
- * - `$(selector).pinch()` and `$(selector).zoom()` are one
- *   `device.io.pinch`, see `pinchElement`. WebdriverIO sends them as an
+ * - `$(selector).doubleClick()` is one `device.io.doubletap`, see
+ *   `doubleClickElement`. WebdriverIO sends it as pointer actions.
+ * - `$(selector).pinch()` and `$(selector).zoom()` are one two-finger
+ *   `device.io.gesture`, see `pinchElement`. WebdriverIO sends them as an
  *   Appium script (`mobile: pinch`, `mobile: pinchCloseGesture`,
  *   `mobile: pinchOpenGesture`).
  */
@@ -99,10 +106,13 @@ export function getApiCommands (session: Session): Record<string, ApiCommand> {
     const zoomCommand = wrapCommand(session, 'zoom', function (this: Client, session: Session, options?: PinchAndZoomOptions) {
         return zoom(session, this as unknown as ApiElement, options)
     })
+    const doubleClickCommand = wrapCommand(session, 'doubleClick', function (this: Client, session: Session) {
+        return doubleClickElement(session, this as unknown as ApiElement)
+    })
 
     return {
-        tap () {
-            return this.click()
+        tap (_original, options?: TapOptions) {
+            return tapElement(session, this as unknown as Parameters<typeof tapElement>[1], options)
         },
         async setValue (_original, value, options?: { mask?: boolean }) {
             if (typeof value !== 'string' && typeof value !== 'number') {
@@ -134,6 +144,9 @@ export function getApiCommands (session: Session): Record<string, ApiCommand> {
         },
         zoom (_original, options?: PinchAndZoomOptions) {
             return zoomCommand.call(this, options)
+        },
+        doubleClick () {
+            return doubleClickCommand.call(this)
         }
     }
 }

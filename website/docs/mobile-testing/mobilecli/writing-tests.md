@@ -70,20 +70,28 @@ Mobilecli leaves elements out of the UI tree that have no label, text or id and 
 
 ## Tap
 
-Mobilecli has no click. `click()` and `tap()` do the same thing: a tap in the middle of the element.
+Mobilecli has no click. `click()` and `tap()` both tap in the middle of the element, and `doubleClick()` taps it twice.
 
 ```ts
 await $('~button-LOGIN').click()
 await $('~button-LOGIN').tap()
+await $('~map').doubleClick()
+await browser.tap({ x: 200, y: 400 })
 ```
 
-`click({ x, y })` taps that far from the middle of the element. `click({ duration: 1000 })` and `longPress()` hold the finger down.
+`click({ x, y })` taps that far from the middle of the element. `click({ duration: 1000 })` and `longPress()` hold the finger down. `browser.tap({ x, y })` taps that place on the screen.
 
 Before the tap, the engine waits until the element is visible, enabled and no longer moving, see [Waiting and timeouts](/docs/mobile-testing/mobilecli/waiting).
 
+`tap()` scrolls to an element that WebdriverIO did not find, as it does with Appium. It takes the options `direction`, `maxScrolls` and `scrollableElement` of [`scrollIntoView()`](#swipe-and-scroll), and fails with the same errors as with Appium. `click()` and `doubleClick()` do not scroll.
+
 :::info
-`click()` and `tap()` do not scroll to an element that is not on the screen, see [Swipe and scroll](#swipe-and-scroll). `tap()` with options and `browser.tap({ x, y })` are not supported yet.
+- On iOS the UI tree also has the elements that are scrolled away. WebdriverIO finds them, so with Appium `tap()` does not scroll to them and taps outside the screen. The engine scrolls to them, as on Android.
+- With Appium on iOS, `tap()` taps the top left corner of the element: WebdriverIO sends `mobile: tap` with `x: 0` and `y: 0`, which XCUITest takes as an offset from that corner. The engine taps the middle, as on Android.
+- `doubleClick()` is one double tap of mobilecli (`device.io.doubletap`, mobilecli 1.0.24 or later). WebdriverIO sends it as two taps of a mouse, which iOS would take as one tap with two fingers.
 :::
+
+The tap scripts of Appium work as well, with their params: `mobile: tap` and `mobile: doubleTap` on iOS, and `mobile: clickGesture` and `mobile: doubleClickGesture` on Android. With an `elementId` and `x` and `y`, they tap that far from the top left corner of the element; with only an `elementId`, its middle; with only `x` and `y`, that place on the screen.
 
 ## Swipe and scroll
 
@@ -122,12 +130,10 @@ await $('~map').pinch({ scale: 0.8, duration: 1000 })
 `scale` is the size of the movement as a part of the element, from 0 to 1, and 0.5 by default. `duration` is how long the fingers move, from 500 to 10000 ms, and 1500 ms by default. Before the fingers touch the screen, the engine waits until the element is visible, enabled and no longer moving, as before a tap, and until at least a part of it is on the screen, so that both fingers touch the screen. On iOS the UI tree also has the elements that are scrolled away: scroll such an element onto the screen first, with `scrollIntoView()`. The same waits go for a script with an `elementId`.
 
 :::info
-The engine pinches with mobilecli itself (`device.io.pinch`), not with the Appium script that WebdriverIO sends. The fingers move on a horizontal line through the middle of the part of the element that is on the screen. With `scale: 1` they go from the edges of the element to 30 pixels from its middle, or the other way. That differs from Appium in two ways:
-- On Android `scale` and `duration` mean the same as with Appium. On iOS Appium takes `scale` as a zoom factor and `duration` as a speed. With the engine they mean the same on iOS as on Android.
-- Both fingers stand still for 50 ms before they move.
+The engine pinches as UiAutomator2 does, on iOS too, with one two-finger gesture of mobilecli (`device.io.gesture`), not with the Appium script that WebdriverIO sends. The fingers move on the diagonal from the bottom left to the top right corner of the part of the element that is on the screen, inside a margin of 10% on each side. With `scale: 1` they go from the corners to the middle, or the other way. `pinch()` holds the fingers still for 250 ms before they lift, so that the map does not move on. On Android `scale` and `duration` mean the same as with Appium. On iOS Appium takes `scale` as a zoom factor and `duration` as a speed; with the engine they mean the same on iOS as on Android.
 :::
 
-The pinch scripts of Appium work as well, with their params, and also go to `device.io.pinch`:
+The pinch scripts of Appium work as well, with their params, and pinch on the same diagonal:
 
 ```ts
 // iOS (XCUITest)
@@ -137,8 +143,58 @@ await browser.execute('mobile: pinchOpenGesture', { elementId: await $('~map').e
 await browser.execute('mobile: pinchCloseGesture', { left: 0, top: 400, width: 1080, height: 1200, percent: 0.5 })
 ```
 
-- `mobile: pinch`: `scale` is the zoom factor of XCUITest, the distance between the fingers at the end against the start. The fingers start or stop 30 points from the middle, so `scale: 2` moves each one 30 points, and they move at most to the edge of the element: a bigger factor zooms as far as the element allows. `velocity` is in scale factor per second, so `scale: 2, velocity: 1` takes a second. Without `elementId` it pinches in the middle of the screen, as XCUITest does on the app.
-- `mobile: pinchOpenGesture` and `mobile: pinchCloseGesture`: `percent` is the part of the element or the area that the fingers move over, as `scale` of `zoom()`, and `speed` is in pixels a second. Without `speed` the fingers move 1000 times the density of the screen in pixels a second, as with Appium. The density comes from mobilecli (`device.info`); a mobilecli that does not give it yet counts as a density of 1, and the fingers move 1000 pixels a second, which on most phones is slower than with Appium.
+- `mobile: pinch`: `scale` is the zoom factor of XCUITest, the distance between the fingers at the end against the start. The fingers start or stop 30 points from the middle, so `scale: 2` moves each one 30 points, and they move at most to the corners of the element: a bigger factor zooms as far as the element allows. `velocity` is in scale factor per second, so `scale: 2, velocity: 1` takes a second. Without `elementId` it pinches in the middle of the screen, as XCUITest does on the app.
+- `mobile: pinchOpenGesture` and `mobile: pinchCloseGesture`: as UiAutomator2, `percent` is the part of the way from the corners to the middle that the fingers move, as `scale` of `zoom()`, and `speed` is in pixels a second. An area of `left`, `top`, `width` and `height` is used without the margin. Without `speed` the fingers move 1000 times the density of the screen in pixels a second, as with Appium. The density comes from mobilecli (`device.info`); a mobilecli that does not give it yet counts as a density of 1, and the fingers move 1000 pixels a second, which on most phones is slower than with Appium.
+
+## Gesture scripts
+
+These gesture scripts of Appium work with `browser.execute()`, with their params:
+
+| Script | Platform | mobilecli |
+|---|---|---|
+| `mobile: tap`, `mobile: doubleTap` | iOS | `device.io.tap`, `device.io.doubletap`, see [Tap](#tap) |
+| `mobile: clickGesture`, `mobile: doubleClickGesture` | Android | `device.io.tap`, `device.io.doubletap`, see [Tap](#tap) |
+| `mobile: pinch` | iOS | `device.io.gesture`, see [Pinch and zoom](#pinch-and-zoom) |
+| `mobile: pinchOpenGesture`, `mobile: pinchCloseGesture` | Android | `device.io.gesture`, see [Pinch and zoom](#pinch-and-zoom) |
+| `mobile: touchAndHold` | iOS | `device.io.longpress` |
+| `mobile: longClickGesture` | Android | `device.io.longpress` |
+| `mobile: twoFingerTap`, `mobile: tapWithNumberOfTaps`, `mobile: rotateElement` | iOS | `device.io.gesture` |
+| `mobile: dragFromToWithVelocity` | iOS | `device.io.gesture` |
+| `mobile: dragFromToForDuration` | iOS | `device.io.drag` |
+| `mobile: dragGesture` | Android | `device.io.drag` |
+| `mobile: swipe` | iOS | `device.io.swipe` |
+| `mobile: swipeGesture`, `mobile: flingGesture` | Android | `device.io.swipe` |
+| `mobile: scroll` with `direction` | iOS | `device.io.gesture` |
+| `mobile: scrollGesture` | Android | `device.io.gesture` |
+| `mobile: scroll` with `name` or `toVisible`, `mobile: scrollToElement` | iOS | as [`scrollIntoView()`](#swipe-and-scroll) |
+| `mobile: scroll`, `mobile: scrollBackTo` | Android | as [`scrollIntoView()`](#swipe-and-scroll) |
+
+```ts
+// iOS (XCUITest)
+await browser.execute('mobile: touchAndHold', { elementId: await $('~map').elementId, duration: 1.5 })
+await browser.execute('mobile: dragFromToWithVelocity', {
+    fromElementId: await $('~piece').elementId, toElementId: await $('~slot').elementId,
+    pressDuration: 0.5, holdDuration: 0.1, velocity: 400
+})
+// Android (UiAutomator2)
+await browser.execute('mobile: longClickGesture', { x: 500, y: 900, duration: 1000 })
+await browser.execute('mobile: swipeGesture', { elementId: await $('~carousel').elementId, direction: 'left', percent: 0.75 })
+```
+
+- `mobile: touchAndHold`: `duration` is in seconds and needed, as with Appium. With an `elementId` and `x` and `y`, the finger presses that far from the top left corner of the element; with only an `elementId`, its middle; with only `x` and `y`, that place on the screen; with neither, the middle of the screen.
+- `mobile: longClickGesture`: `duration` is in ms, 500 ms without it, as the docs of Appium say. An `elementId`, or `x` and `y`, or both, as with the tap scripts.
+- `mobile: dragFromToWithVelocity`: the finger presses `pressDuration` seconds, moves at `velocity` points a second, holds `holdDuration` seconds and lifts, all in one gesture. It drags from the middle of `fromElementId` to the middle of `toElementId`, or from `fromX`, `fromY` to `toX`, `toY` on the screen.
+- `mobile: swipeGesture`: as UiAutomator2, the finger starts at the edge of the element, 10% inside it, or at the edge of the area (`left`, `top`, `width`, `height`) without that margin, and moves `percent` of its width or height. `speed` is in pixels a second, 5000 times the density of the screen without it.
+- `mobile: twoFingerTap` and `mobile: tapWithNumberOfTaps`: the fingers of one tap are 40 points apart on a horizontal line, touch for 50 ms, and the next tap comes 100 ms after the lift. XCTest does not say how it places and times them.
+- `mobile: rotateElement`: the fingers start left and right of the middle, a quarter of the shortest side of the element away from it, and turn in steps of at most 15 degrees. A negative `rotation` turns clockwise, as in the docs of XCUITest.
+- `mobile: dragFromToForDuration`: the finger presses `duration` seconds, then moves in 800 ms; XCTest does not say how long the move takes. With an `elementId` the places are from the top left corner of the element.
+- `mobile: dragGesture`: the finger long-presses 600 ms before it moves, as UiAutomator2 with the default long-press timeout of Android (400 ms × 1.5), then moves at `speed`, 2500 times the density without it.
+- `mobile: swipe`: the line of `browser.swipe()` on the element or the whole screen; XCTest does not say how far it swipes. `velocity` is in pixels a second.
+- `mobile: scroll` with `direction` (iOS) and `mobile: scrollGesture` (Android): `down` shows what is further down, so the finger moves up, from the edge of the element without its margin. The finger holds still for 250 ms before it lifts, so that the content stops with it. On iOS `distance` is a part of the screen height (or width), 1 by default, at most the element, and the finger moves 400 points a second: faster, iOS flings the content on despite the hold. Without an element it scrolls the first element that scrolls, else the screen of the app under the middle of the screen.
+- `mobile: scrollGesture` and `mobile: flingGesture` return whether the content can scroll further. UiAutomator2 hears from Android when the end is reached; mobilecli does not tell, so the engine looks at the screen before and after, and returns `false` when the content did not move: one gesture later than UiAutomator2.
+- `mobile: scroll` with `name` or `toVisible`, `mobile: scrollToElement` (iOS), and `mobile: scroll` with a `strategy` and `mobile: scrollBackTo` (Android) swipe as `scrollIntoView()`, toward the element on iOS. On iOS they swipe in the nearest parent of the element that scrolls, else in the screen of the app it is in, at most 10 times. On Android in the element of `elementId`, else the first element that scrolls, at most `maxSwipes` times (30).
+- With an `elementId` the engine waits until the element is on the screen, visible, enabled and still, see [Waiting](/docs/mobile-testing/mobilecli/waiting).
+- Not supported: `mobile: forcePress` (mobilecli has no pressure), `predicateString` of `mobile: scroll` (no predicate selectors), `fromStart` of the Android `mobile: scroll`, and the strategies of the Android `mobile: scroll` that the engine has no selectors for.
 - The other `mobile:` scripts are not supported yet. A script of the other platform fails, as it does with Appium, and JavaScript can not run in a native app.
 
 ## Type and clear

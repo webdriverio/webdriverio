@@ -1,7 +1,8 @@
 import path from 'node:path'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
-import { DEFAULT_PINCH_SPEED, mobilePinch, mobilePinchGesture, pinch, zoom } from '../../../src/commands/mobile/pinch.js'
+import { DEFAULT_PINCH_SPEED, PINCH_CLOSE_PAUSE, mobilePinch, mobilePinchGesture, pinch, zoom } from '../../../src/commands/mobile/pinch.js'
+import type { GestureAction } from '../../../src/gestures.js'
 import type { TreeNode } from '../../../src/tree.js'
 import type { Session } from '../../../src/types.js'
 import { ANDROID_DEVICE, IOS_DEVICE, getRequests, mockServer } from '../../__fixtures__/server.js'
@@ -30,12 +31,31 @@ const IOS_MAP = mapTree({ x: 0, y: 200, width: 402, height: 400 })
 const mockPinch = (tree: TreeNode[], device = IOS_DEVICE) => mockServer({
     'device.dump.ui': () => ({ elements: tree }),
     'device.info': () => ({ device }),
-    'device.io.pinch': () => ({ message: 'Pinched' })
+    'device.io.gesture': () => ({ status: 'ok' })
 })
 
+/**
+ * Each `device.io.gesture` as where each finger touches and lifts
+ * (`[fromX, fromY, toX, toY]`), how long the fingers move, and how long they
+ * hold still before they lift. It checks that every finger presses, moves
+ * once at the same time as the other, maybe holds, and lifts.
+ */
 const getPinches = (fetchMock: ReturnType<typeof mockServer>) => getRequests(fetchMock)
-    .filter(({ method }) => method === 'device.io.pinch')
-    .map(({ params: { deviceId: _deviceId, ...params } }) => params)
+    .filter(({ method }) => method === 'device.io.gesture')
+    .map(({ params: { actions } }) => {
+        const fingers = [0, 1].map((button) => (actions as GestureAction[]).filter((action) => action.button === button))
+        const [first] = fingers
+        const hold = first.length === 5 ? first[3].duration : 0
+        for (const finger of fingers) {
+            expect(finger.map(({ type }) => type)).toEqual(['pointerMove', 'pointerDown', 'pointerMove', ...(hold ? ['pointerMove'] : []), 'pointerUp'])
+            expect(finger[2].duration).toBe(first[2].duration)
+        }
+        return {
+            fingers: fingers.map((finger) => [finger[0].x, finger[0].y, finger[2].x, finger[2].y]),
+            ms: first[2].duration,
+            hold
+        }
+    })
 
 /**
  * an element of WebdriverIO
@@ -54,20 +74,33 @@ async function setUp (tree = IOS_MAP, device = IOS_DEVICE, wait?: Session['wait'
 }
 
 describe('pinch and zoom', () => {
-    it('pinches in the middle of the element with one device.io.pinch, with the defaults of WebdriverIO', async () => {
+    it('pinches with two fingers from the bottom left and top right corner of the element, without a margin of 10%, in one device.io.gesture', async () => {
         const { session, fetchMock, map } = await setUp()
 
         await pinch(session, map)
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 201, y: 400, direction: 'in', distance: 86, duration: 1500 }])
+        // the map is 0..402 by 200..600, without the margins 40..362 by 240..560
+        expect(getRequests(fetchMock).filter(({ method }) => method === 'device.io.gesture')).toEqual([{ method: 'device.io.gesture', params: { deviceId: IOS_DEVICE.id, actions: [
+            { type: 'pointerMove', x: 40, y: 560, button: 0 },
+            { type: 'pointerDown', button: 0 },
+            { type: 'pointerMove', x: 120, y: 480, duration: 1500, button: 0 },
+            { type: 'pointerMove', x: 120, y: 480, duration: 250, button: 0 },
+            { type: 'pointerUp', button: 0 },
+            { type: 'pointerMove', x: 362, y: 240, button: 1 },
+            { type: 'pointerDown', button: 1 },
+            { type: 'pointerMove', x: 282, y: 320, duration: 1500, button: 1 },
+            { type: 'pointerMove', x: 282, y: 320, duration: 250, button: 1 },
+            { type: 'pointerUp', button: 1 }
+        ] } }])
+        expect(PINCH_CLOSE_PAUSE).toBe(250)
     })
 
-    it('zooms with the fingers going apart', async () => {
+    it('zooms with the fingers going apart, to the corners, without the pause at the end', async () => {
         const { session, fetchMock, map } = await setUp()
 
         await zoom(session, map)
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 201, y: 400, direction: 'out', distance: 86, duration: 1500 }])
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[120, 480, 40, 560], [282, 320, 362, 240]], ms: 1500, hold: 0 }])
     })
 
     it('takes scale as the part of the element the fingers move over, and duration as how long they move', async () => {
@@ -77,8 +110,8 @@ describe('pinch and zoom', () => {
         await pinch(session, map, { scale: 0.2, duration: 500 })
 
         expect(getPinches(fetchMock)).toEqual([
-            { x: 201, y: 400, direction: 'out', distance: 171, duration: 4000 },
-            { x: 201, y: 400, direction: 'in', distance: 34, duration: 500 }
+            { fingers: [[201, 400, 40, 560], [201, 400, 362, 240]], ms: 4000, hold: 0 },
+            { fingers: [[40, 560, 72, 528], [362, 240, 330, 272]], ms: 500, hold: 250 }
         ])
     })
 
@@ -91,7 +124,7 @@ describe('pinch and zoom', () => {
 
         await zoom(session, element, { scale: 1 })
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 540, y: 1200, direction: 'out', distance: 510, duration: 1500 }])
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[540, 1200, 108, 1840], [540, 1200, 972, 560]], ms: 1500, hold: 0 }])
     })
 
     it('pinches in the part of the element that is on the screen', async () => {
@@ -100,15 +133,16 @@ describe('pinch and zoom', () => {
 
         await pinch(session, element)
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 201, y: 787, direction: 'in', distance: 86, duration: 1500 }])
+        // 700..874 is on the screen, without the margins 717..857
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[40, 857, 120, 822], [362, 717, 282, 752]], ms: 1500, hold: 250 }])
     })
 
-    it('moves the fingers at least 1, as mobilecli picks a distance itself for 0', async () => {
+    it('holds the fingers still on the corners with a scale of 0', async () => {
         const { session, fetchMock, map } = await setUp(mapTree({ x: 100, y: 200, width: 40, height: 40 }))
 
         await pinch(session, map, { scale: 0 })
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 120, y: 220, direction: 'in', distance: 1, duration: 1500 }])
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[104, 236, 104, 236], [136, 204, 136, 204]], ms: 1500, hold: 250 }])
     })
 
     it('takes the default for a scale or a duration that is not a number, as WebdriverIO', async () => {
@@ -116,7 +150,7 @@ describe('pinch and zoom', () => {
 
         await pinch(session, map, { scale: '1' as never, duration: '4000' as never })
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 201, y: 400, direction: 'in', distance: 86, duration: 1500 }])
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[40, 560, 120, 480], [362, 240, 282, 320]], ms: 1500, hold: 250 }])
     })
 
     it('fails with the errors of WebdriverIO for a scale or a duration out of range, without a pinch', async () => {
@@ -171,13 +205,13 @@ describe('pinch and zoom', () => {
         const fetchMock = mockServer({
             'device.dump.ui': () => ({ elements: looks++ < 4 ? mapTree({ x: 0, y: 900, width: 402, height: 400 }) : IOS_MAP }),
             'device.info': () => ({ device: IOS_DEVICE }),
-            'device.io.pinch': () => ({ message: 'Pinched' })
+            'device.io.gesture': () => ({ status: 'ok' })
         })
         const map = element(await findElementId(session, 'accessibility id', 'map'))
 
         await zoom(session, map)
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 201, y: 400, direction: 'out', distance: 86, duration: 1500 }])
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[120, 480, 40, 560], [282, 320, 362, 240]], ms: 1500, hold: 0 }])
     })
 
     it('does not pinch on an element that is not enabled', async () => {
@@ -197,18 +231,19 @@ describe('mobile: pinch of XCUITest', () => {
         await mobilePinch(session, { elementId: map.elementId, scale: 3, velocity: 2 })
         await mobilePinch(session, { elementId: map.elementId, scale: 0.5, velocity: -1 })
 
+        // on the diagonal 30 from the middle (201, 400), and 30 x (3 - 1) and 30 x (2 - 1) further
         expect(getPinches(fetchMock)).toEqual([
-            { x: 201, y: 400, direction: 'out', distance: 60, duration: 1000 },
-            { x: 201, y: 400, direction: 'in', distance: 30, duration: 500 }
+            { fingers: [[180, 421, 137, 463], [222, 379, 265, 337]], ms: 1000, hold: 0 },
+            { fingers: [[158, 442, 180, 421], [244, 358, 222, 379]], ms: 500, hold: 250 }
         ])
     })
 
-    it('moves the fingers at most to the edge of the element', async () => {
+    it('moves the fingers at most to the corners of the element, without the margins', async () => {
         const { session, fetchMock, map } = await setUp()
 
         await mobilePinch(session, { elementId: map.elementId, scale: 10, velocity: 9 })
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 201, y: 400, direction: 'out', distance: 171, duration: 1000 }])
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[180, 421, 40, 560], [222, 379, 362, 240]], ms: 1000, hold: 0 }])
     })
 
     it('takes element, the name of elementId before Appium 1.22', async () => {
@@ -216,7 +251,7 @@ describe('mobile: pinch of XCUITest', () => {
 
         await mobilePinch(session, { element: map.elementId, scale: 2, velocity: 1 })
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 201, y: 400, direction: 'out', distance: 30, duration: 1000 }])
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[180, 421, 158, 442], [222, 379, 244, 358]], ms: 1000, hold: 0 }])
     })
 
     it('pinches in the middle of the screen without an element, as XCUITest pinches on the app', async () => {
@@ -224,7 +259,8 @@ describe('mobile: pinch of XCUITest', () => {
 
         await mobilePinch(session, { scale: 2, velocity: 1 })
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 201, y: 437, direction: 'out', distance: 30, duration: 1000 }])
+        // the screen without the margins is 40..362 by 87..787, its diagonal is steeper
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[188, 464, 176, 492], [214, 410, 226, 382]], ms: 1000, hold: 0 }])
     })
 
     it('needs a scale above 0 and a velocity other than 0, without a pinch', async () => {
@@ -243,15 +279,16 @@ describe('mobile: pinch of XCUITest', () => {
 describe('mobile: pinchOpenGesture and mobile: pinchCloseGesture of UiAutomator2', () => {
     const ANDROID_MAP = mapTree({ x: 0, y: 400, width: 1080, height: 1600 }, { type: 'android.view.View', identifier: undefined, label: 'map' })
 
-    it('takes percent as the part of the element the fingers move over, and speed in pixels a second', async () => {
+    it('takes percent as the part of the way from the corners to the middle, and speed in pixels a second', async () => {
         const { session, fetchMock, map } = await setUp(ANDROID_MAP, ANDROID_DEVICE)
 
         await mobilePinchGesture(session, 'out', { elementId: map.elementId, percent: 1, speed: 1020 })
         await mobilePinchGesture(session, 'in', { elementId: map.elementId, percent: 0.5, speed: 255 })
 
+        // without the margins the map is 108..972 by 560..1840: each finger moves 772 pixels with percent 1, 386 with 0.5
         expect(getPinches(fetchMock)).toEqual([
-            { x: 540, y: 1200, direction: 'out', distance: 510, duration: 500 },
-            { x: 540, y: 1200, direction: 'in', distance: 255, duration: 1000 }
+            { fingers: [[540, 1200, 108, 1840], [540, 1200, 972, 560]], ms: 757, hold: 0 },
+            { fingers: [[108, 1840, 324, 1520], [972, 560, 756, 880]], ms: 1514, hold: 250 }
         ])
     })
 
@@ -262,7 +299,7 @@ describe('mobile: pinchOpenGesture and mobile: pinchCloseGesture of UiAutomator2
         await mobilePinchGesture(session, 'out', { elementId: map.elementId, percent: 1 })
 
         expect(DEFAULT_PINCH_SPEED).toBe(1000)
-        expect(getPinches(fetchMock)).toEqual([{ x: 540, y: 1200, direction: 'out', distance: 510, duration: 200 }])
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[540, 1200, 108, 1840], [540, 1200, 972, 560]], ms: 303, hold: 0 }])
     })
 
     it('takes a density of 1 without a density from mobilecli', async () => {
@@ -270,16 +307,16 @@ describe('mobile: pinchOpenGesture and mobile: pinchCloseGesture of UiAutomator2
 
         await mobilePinchGesture(session, 'out', { elementId: map.elementId, percent: 1 })
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 540, y: 1200, direction: 'out', distance: 510, duration: 510 }])
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[540, 1200, 108, 1840], [540, 1200, 972, 560]], ms: 772, hold: 0 }])
     })
 
-    it('pinches in the area of left, top, width and height without an element, and without a wait', async () => {
+    it('pinches in the area of left, top, width and height as it is, without an element and without a wait', async () => {
         const { session, fetchMock } = await setUp(ANDROID_MAP, ANDROID_DEVICE)
 
         await mobilePinchGesture(session, 'in', { left: 100, top: 200, width: 400, height: 600, percent: 1, speed: 170 })
 
         expect(fetchMock.mock.calls).toHaveLength(1)
-        expect(getPinches(fetchMock)).toEqual([{ x: 300, y: 500, direction: 'in', distance: 170, duration: 1000 }])
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[100, 800, 300, 500], [500, 200, 300, 500]], ms: 2121, hold: 250 }])
     })
 
     it('takes the element over the area, as UiAutomator2', async () => {
@@ -287,7 +324,7 @@ describe('mobile: pinchOpenGesture and mobile: pinchCloseGesture of UiAutomator2
 
         await mobilePinchGesture(session, 'in', { elementId: map.elementId, left: 100, top: 200, width: 400, height: 600, percent: 1, speed: 510 })
 
-        expect(getPinches(fetchMock)).toEqual([{ x: 540, y: 1200, direction: 'in', distance: 510, duration: 1000 }])
+        expect(getPinches(fetchMock)).toEqual([{ fingers: [[108, 1840, 540, 1200], [972, 560, 540, 1200]], ms: 1514, hold: 250 }])
     })
 
     it('needs a percent above 0 and at most 1, a speed above 0, and an element or an area, without a pinch', async () => {

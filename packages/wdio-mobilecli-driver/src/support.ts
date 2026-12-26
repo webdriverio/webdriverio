@@ -45,7 +45,7 @@ export const SUPPORTED_PROTOCOL_COMMANDS: readonly string[] = [
  * supported commands. A command in `SUPPORTED_COMMANDS` has its note there.
  */
 export const PROTOCOL_COMMAND_NOTES: Readonly<Record<string, string>> = {
-    executeScript: 'Only the `mobile:` scripts `mobile: pinch` on iOS, and `mobile: pinchOpenGesture` and `mobile: pinchCloseGesture` on Android, see [Pinch and zoom](/docs/mobile-testing/mobilecli/writing-tests#pinch-and-zoom). JavaScript can not run in a native app.',
+    executeScript: 'Only the gesture scripts of Appium, see [Gesture scripts](/docs/mobile-testing/mobilecli/writing-tests#gesture-scripts). JavaScript can not run in a native app.',
     findElement: 'Only the strategies `accessibility id`, `id`, `class name`, and a `css selector` that is only a class, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
     findElements: 'Only the strategies `accessibility id`, `id`, `class name`, and a `css selector` that is only a class, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
     getElementAttribute: 'Not every attribute of Appium, see [Read an attribute](/docs/mobile-testing/mobilecli/writing-tests#read-an-attribute).',
@@ -111,8 +111,12 @@ export const SUPPORTED_COMMANDS: readonly SupportedCommand[] = [
     {
         scope: 'mobile',
         command: 'tap',
-        usage: '$(selector).tap()',
-        note: 'A tap in the middle of the element, without options. `browser.tap()` is not supported yet.'
+        note: 'A tap in the middle of the element, after a scroll to an element that WebdriverIO did not find, or on iOS one that is scrolled away, with the options `direction`, `maxScrolls` and `scrollableElement`. `browser.tap({ x, y })` taps that place on the screen. See [Tap](/docs/mobile-testing/mobilecli/writing-tests#tap).'
+    },
+    {
+        scope: 'element',
+        command: 'doubleClick',
+        note: 'One `device.io.doubletap` in the middle of the element (mobilecli 1.0.24 or later), see [Tap](/docs/mobile-testing/mobilecli/writing-tests#tap).'
     },
     {
         scope: 'mobile',
@@ -132,19 +136,19 @@ export const SUPPORTED_COMMANDS: readonly SupportedCommand[] = [
         scope: 'mobile',
         command: 'pinch',
         usage: '$(selector).pinch()',
-        note: 'One `device.io.pinch` in the middle of the element. `scale` is the size of the pinch as a part of the element, also on iOS, and `duration` is how long the fingers move, see [Pinch and zoom](/docs/mobile-testing/mobilecli/writing-tests#pinch-and-zoom).'
+        note: 'One two-finger `device.io.gesture` on the diagonal of the element, as UiAutomator2, also on iOS. `scale` is the size of the pinch as a part of the element, also on iOS, and `duration` is how long the fingers move, see [Pinch and zoom](/docs/mobile-testing/mobilecli/writing-tests#pinch-and-zoom).'
     },
     {
         scope: 'mobile',
         command: 'zoom',
         usage: '$(selector).zoom()',
-        note: 'One `device.io.pinch` in the middle of the element. `scale` is the size of the zoom as a part of the element, also on iOS, and `duration` is how long the fingers move, see [Pinch and zoom](/docs/mobile-testing/mobilecli/writing-tests#pinch-and-zoom).'
+        note: 'One two-finger `device.io.gesture` on the diagonal of the element, as UiAutomator2, also on iOS. `scale` is the size of the zoom as a part of the element, also on iOS, and `duration` is how long the fingers move, see [Pinch and zoom](/docs/mobile-testing/mobilecli/writing-tests#pinch-and-zoom).'
     },
     {
         scope: 'browser',
         command: 'execute',
         usage: "browser.execute('mobile: pinch', params)",
-        note: 'Only the `mobile:` scripts `mobile: pinch` on iOS, and `mobile: pinchOpenGesture` and `mobile: pinchCloseGesture` on Android, with the params of Appium, see [Pinch and zoom](/docs/mobile-testing/mobilecli/writing-tests#pinch-and-zoom). JavaScript can not run in a native app.'
+        note: 'Only the gesture scripts of Appium, with their params: `mobile: tap`, `mobile: doubleTap`, `mobile: twoFingerTap`, `mobile: tapWithNumberOfTaps`, `mobile: touchAndHold`, `mobile: pinch`, `mobile: rotateElement`, `mobile: dragFromToWithVelocity`, `mobile: dragFromToForDuration`, `mobile: swipe`, `mobile: scroll` and `mobile: scrollToElement` on iOS, and `mobile: clickGesture`, `mobile: doubleClickGesture`, `mobile: longClickGesture`, `mobile: pinchOpenGesture`, `mobile: pinchCloseGesture`, `mobile: dragGesture`, `mobile: swipeGesture`, `mobile: flingGesture`, `mobile: scrollGesture`, `mobile: scroll` and `mobile: scrollBackTo` on Android, see [Gesture scripts](/docs/mobile-testing/mobilecli/writing-tests#gesture-scripts). JavaScript can not run in a native app.'
     },
     {
         scope: 'browser',
