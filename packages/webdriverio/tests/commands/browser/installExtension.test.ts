@@ -81,6 +81,31 @@ describe('installExtension', () => {
         })
     })
 
+    it.each([true, false, undefined])('sends the Firefox private browsing flag only when specified (%s)', async (allowPrivateBrowsing) => {
+        vi.mocked(fetch).setMockResponse({
+            sessionId: 'firefox',
+            capabilities: { browserName: 'firefox', webSocketUrl: 'ws://webdriver.io' }
+        })
+        const browser = await bidiBrowser()
+        await browser.installExtension('./dist', { allowPrivateBrowsing })
+
+        const params = vi.mocked(browser.webExtensionInstall).mock.calls[0][0]
+        expect(params.extensionData).toEqual({ type: 'path', path: path.resolve('./dist') })
+        if (allowPrivateBrowsing === undefined) {
+            expect(params).not.toHaveProperty('moz:allowPrivateBrowsing')
+        } else {
+            expect(params).toHaveProperty('moz:allowPrivateBrowsing', allowPrivateBrowsing)
+        }
+    })
+
+    it('does not send a Firefox option to other browsers', async () => {
+        const browser = await bidiBrowser()
+        await browser.installExtension({ base64: 'Ynl0ZXM=' }, { allowPrivateBrowsing: true })
+        expect(browser.webExtensionInstall).toHaveBeenCalledWith({
+            extensionData: { type: 'base64', value: 'Ynl0ZXM=' }
+        })
+    })
+
     it.each(['.zip', '.xpi', '.crx', '.ZIP'])('maps a %s archive to archivePath', async (ext) => {
         const browser = await bidiBrowser()
         const relative = `./ext${ext}`

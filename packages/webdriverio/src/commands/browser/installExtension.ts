@@ -3,28 +3,14 @@ import type { remote } from 'webdriver'
 import { environment } from '../../environment.js'
 import { annotateWebExtensionError } from '../../utils/webExtension.js'
 
-/**
- * Same hosts `wdio session` treats as a local browser in
- * `packages/wdio-session/src/actions/interact.ts`.
- */
+// Same hosts as `wdio session` in packages/wdio-session/src/actions/interact.ts.
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
 
 /**
  * Install a web extension in the current WebDriver BiDi session and return its id.
  *
  * Pass a path to an unpacked extension directory, a path to a `.zip`, `.xpi`, or `.crx`
- * archive, or archive bytes you already have:
- *
- * <example>
-    :installExtension.js
-    import fs from 'node:fs'
-
-    const id = await browser.installExtension('./dist')
-    const idFromArchive = await browser.installExtension('./ext.zip')
-    const base64 = fs.readFileSync('./ext.zip').toString('base64')
-    const idFromBytes = await browser.installExtension({ base64 })
-    await browser.uninstallExtension(id)
- * </example>
+ * archive, or archive bytes you already have.
  *
  * A string path is resolved with `path.resolve` before it is sent.
  *
@@ -50,6 +36,9 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
  * Chrome 136 and newer also require `--user-data-dir` when `--remote-debugging-pipe` is set.
  * Firefox does not need these arguments.
  *
+ * On Firefox desktop 152 and later, use `await browser.installExtension('./dist', { allowPrivateBrowsing: true })`
+ * to let the extension run in private windows. Omit the option to keep the browser's default.
+ *
  * This installs an extension in the middle of a session. To load an extension before the
  * first navigation, keep using `goog:chromeOptions` or Firefox [`installAddOn`](/docs/api/gecko#installaddon).
  * [`browser.webExtensionInstall`](/docs/api/webdriverBidi) remains available when you want the spec payload.
@@ -57,15 +46,29 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
  * Point a directory argument at the extension root (the folder that contains `manifest.json`).
  * Path arguments run in Node. In the browser runner, pass `{ base64 }` instead.
  *
+ * <example>
+    :installExtension.js
+    import fs from 'node:fs'
+
+    const id = await browser.installExtension('./dist')
+    const idFromArchive = await browser.installExtension('./ext.zip')
+    const base64 = fs.readFileSync('./ext.zip').toString('base64')
+    const idFromBytes = await browser.installExtension({ base64 })
+    await browser.uninstallExtension(id)
+ * </example>
+ *
  * @alias browser.installExtension
  * @param {string|object} extension unpacked directory, `.zip` / `.xpi` / `.crx` path, or `{ base64: string }`
+ * @param {object=} options installation options
+ * @param {boolean=} options.allowPrivateBrowsing allow the extension to run in Firefox private windows. Ignored on other browsers.
  * @return {String} extension id
  * @type utility
  * @uses protocol/webExtensionInstall
  */
 export async function installExtension (
     this: WebdriverIO.Browser,
-    extension: string | { base64: string }
+    extension: string | { base64: string },
+    options: { allowPrivateBrowsing?: boolean } = {}
 ): Promise<string> {
     if (!this.isBidi) {
         throw new Error('installExtension requires a WebDriver BiDi session (webExtension.install)')
@@ -74,7 +77,12 @@ export async function installExtension (
     const extensionData = await extensionDataFor.call(this, extension)
     let result: Awaited<ReturnType<WebdriverIO.Browser['webExtensionInstall']>>
     try {
-        result = await this.webExtensionInstall({ extensionData })
+        result = await this.webExtensionInstall({
+            extensionData,
+            ...(this.isFirefox && options.allowPrivateBrowsing !== undefined
+                ? { 'moz:allowPrivateBrowsing': options.allowPrivateBrowsing }
+                : {})
+        })
     } catch (err) {
         throw annotateWebExtensionError(err, 'webExtension.install')
     }

@@ -792,6 +792,9 @@ async function strictSelectors() {
     const extensionId = await browser.installExtension('./dist')
     expectType<string>(extensionId)
     await browser.installExtension('./ext.zip')
+    await browser.installExtension('./dist', { allowPrivateBrowsing: true })
+    // @ts-expect-error a string must not enable private browsing
+    await browser.installExtension('./dist', { allowPrivateBrowsing: 'true' })
     await browser.installExtension({ base64: 'UEsDBA==' })
     await browser.uninstallExtension(extensionId)
     // @ts-expect-error extension payload must be a path or { base64 }
