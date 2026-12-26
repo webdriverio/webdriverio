@@ -96,6 +96,7 @@ export async function findElementReferences (session: Session, requestedUsing: s
     }
 
     const { using, value } = selector
+    session.elements.rememberSearch(using, value)
     const key = JSON.stringify([using, value])
     const platform = session.device.platform
     const { screenFreshTime, maxSearchesPerScreen, stabilityWindow } = session.settings
