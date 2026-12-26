@@ -29,6 +29,11 @@ export interface DeviceInfo {
         width: number
         height: number
         scale?: number
+        /**
+         * Android only: the dpi of the screen / 160, the pixels of one dp.
+         * A mobilecli before it leaves it out.
+         */
+        density?: number
     }
 }
 

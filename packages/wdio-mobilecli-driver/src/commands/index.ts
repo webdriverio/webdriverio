@@ -8,6 +8,7 @@ import { getWaitOptions } from '../settings.js'
 import type { Session } from '../types.js'
 
 import { deleteSession } from './browser/deleteSession.js'
+import { executeScript } from './browser/executeScript.js'
 import { findElement } from './browser/findElement.js'
 import { findElements } from './browser/findElements.js'
 import { getPageSource } from './browser/getPageSource.js'
@@ -29,6 +30,7 @@ import { isElementDisplayed } from './element/isElementDisplayed.js'
 import { isElementEnabled } from './element/isElementEnabled.js'
 import { setElementValue } from './element/setElementValue.js'
 import { keys } from './mobile/keys.js'
+import { pinch, zoom, type PinchAndZoomOptions } from './mobile/pinch.js'
 import { scrollIntoView, type ScrollIntoViewOptions } from './mobile/scrollIntoView.js'
 import { swipe, type SwipeOptions } from './mobile/swipe.js'
 
@@ -66,7 +68,7 @@ interface CommandClient {
 /**
  * Commands of an element of the WebdriverIO API that the driver gives its own meaning,
  * because WebdriverIO sends them in a way that is made for Appium, or
- * slower than it needs to. Only these three: a command that is replaced
+ * slower than it needs to. Only these: a command that is replaced
  * does not get the wait of WebdriverIO for an element that is not on the
  * screen yet, so every other command stays the one of WebdriverIO.
  * - `$(selector).tap()` is `$(selector).click()`: mobilecli only has a tap.
@@ -79,9 +81,24 @@ interface CommandClient {
  *   the end, and on iOS in the direction of the element, see
  *   `scrollIntoView`. WebdriverIO does not wait for a missing
  *   element before this command either.
+ * - `$(selector).pinch()` and `$(selector).zoom()` are one
+ *   `device.io.pinch`, see `pinchElement`. WebdriverIO sends them as an
+ *   Appium script (`mobile: pinch`, `mobile: pinchCloseGesture`,
+ *   `mobile: pinchOpenGesture`).
  */
 export function getApiCommands (session: Session): Record<string, ApiCommand> {
     const fill = wrapCommand(session, 'setElementValue', setElementValue)
+    /**
+     * through `wrapCommand`, as the commands of the session: it takes the
+     * timeout that `browser.setTimeout()` set, fails once the session has
+     * ended, and logs the command
+     */
+    const pinchCommand = wrapCommand(session, 'pinch', function (this: Client, session: Session, options?: PinchAndZoomOptions) {
+        return pinch(session, this as unknown as ApiElement, options)
+    })
+    const zoomCommand = wrapCommand(session, 'zoom', function (this: Client, session: Session, options?: PinchAndZoomOptions) {
+        return zoom(session, this as unknown as ApiElement, options)
+    })
 
     return {
         tap () {
@@ -111,6 +128,12 @@ export function getApiCommands (session: Session): Record<string, ApiCommand> {
         },
         scrollIntoView (_original, options?: ScrollIntoViewOptions | boolean) {
             return scrollIntoView(session, this, options)
+        },
+        pinch (_original, options?: PinchAndZoomOptions) {
+            return pinchCommand.call(this, options)
+        },
+        zoom (_original, options?: PinchAndZoomOptions) {
+            return zoomCommand.call(this, options)
         }
     }
 }
@@ -175,6 +198,7 @@ type Command = (session: Session, ...args: never[]) => Promise<unknown>
  */
 export const BROWSER_COMMANDS: Record<string, Command> = {
     deleteSession,
+    executeScript,
     findElement,
     findElements,
     getPageSource,

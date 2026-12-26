@@ -51,7 +51,7 @@ describe('getProtocolCommands', () => {
         await expect(client.getAppiumContexts())
             .rejects.toThrow('The command "getAppiumContexts" is not supported by @wdio/mobilecli-driver')
         await expect(client.executeScript('mobile: tap', [{ x: 1, y: 2 }]))
-            .rejects.toThrow('The command "executeScript" is not supported by @wdio/mobilecli-driver')
+            .rejects.toThrow('The command "executeScript" with the script "mobile: tap" is not supported by @wdio/mobilecli-driver')
     })
 
     it('waits as long as WebdriverIO says with waitforTimeout and waitforInterval', async () => {
@@ -178,7 +178,7 @@ describe('addApiCommands', () => {
     it('does not change swipe() of a client that does not have it, as one of the webdriver package', () => {
         const client = { overwriteCommand: vi.fn() }
         addApiCommands(client, createSession())
-        expect(client.overwriteCommand.mock.calls.map(([name]) => name)).toEqual(['tap', 'setValue', 'scrollIntoView'])
+        expect(client.overwriteCommand.mock.calls.map(([name]) => name)).toEqual(['tap', 'setValue', 'scrollIntoView', 'pinch', 'zoom'])
     })
 
     it('makes swipe() of the browser one device.io.swipe and not the actions of WebdriverIO', async () => {
@@ -230,8 +230,40 @@ describe('addApiCommands', () => {
         waitForExist: vi.fn()
     })
 
-    it('changes tap(), setValue() and scrollIntoView() of an element and no other command', () => {
-        expect(Object.keys(getCommands())).toEqual(['tap', 'setValue', 'scrollIntoView'])
+    it('changes tap(), setValue(), scrollIntoView(), pinch() and zoom() of an element and no other command', () => {
+        expect(Object.keys(getCommands())).toEqual(['tap', 'setValue', 'scrollIntoView', 'pinch', 'zoom'])
+    })
+
+    it('makes pinch() and zoom() of an element one device.io.pinch, run as a command of the session', async () => {
+        const session = createSession()
+        const fetchMock = mockServer({
+            'device.dump.ui': () => ({ elements: [{ ref: '@e1', type: 'Map', identifier: 'map', rect: { x: 0, y: 200, width: 402, height: 400 } }] }),
+            'device.info': () => ({ device: IOS_DEVICE }),
+            'device.io.pinch': () => ({ message: 'Pinched' })
+        })
+        const element = createElement(await findElementId(session, 'accessibility id', 'map'))
+        const original = vi.fn()
+
+        await getCommands(session).pinch.call(element, original)
+        await getCommands(session).zoom.call(element, original, { scale: 1 })
+
+        expect(getRequests(fetchMock).filter(({ method }) => method === 'device.io.pinch').map(({ params }) => params.direction)).toEqual(['in', 'out'])
+        expect(element.emit.mock.calls.map(([name, event]) => [name, event.command])).toEqual([
+            ['command', 'pinch'],
+            ['result', 'pinch'],
+            ['command', 'zoom'],
+            ['result', 'zoom']
+        ])
+        expect(original).not.toHaveBeenCalled()
+    })
+
+    it('does not run pinch() or zoom() after the session has ended', async () => {
+        const session = createSession()
+        session.ended = true
+        const element = createElement('element-1')
+
+        await expect(getCommands(session).pinch.call(element, vi.fn())).rejects.toThrow('Can not run "pinch"')
+        await expect(getCommands(session).zoom.call(element, vi.fn())).rejects.toThrow('Can not run "zoom"')
     })
 
     it('makes tap() of an element the same as click()', async () => {

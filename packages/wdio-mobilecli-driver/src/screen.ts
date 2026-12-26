@@ -348,7 +348,19 @@ export async function isOnScreen (session: Session, node: TreeNode) {
  * partly scrolled away goes to the part that can be seen. An element that
  * is not on the screen at all gives its middle.
  */
-export async function getInViewCenter (session: Session, { x, y, width, height }: TreeNode['rect']) {
+export async function getInViewCenter (session: Session, rect: TreeNode['rect']) {
+    const inView = await getInViewRect(session, rect)
+    if (!inView) {
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+    }
+    return { x: Math.floor(inView.x + inView.width / 2), y: Math.floor(inView.y + inView.height / 2) }
+}
+
+/**
+ * The part of an element that is on the screen, `undefined` if no part of
+ * it is.
+ */
+export async function getInViewRect (session: Session, { x, y, width, height }: TreeNode['rect']): Promise<TreeNode['rect'] | undefined> {
     const size = session.device.screenSize
     /**
      * most elements are on the screen in portrait and in landscape, which
@@ -363,9 +375,9 @@ export async function getInViewCenter (session: Session, { x, y, width, height }
     const bottom = Math.min(screen.height, y + height)
 
     if (left >= right || top >= bottom) {
-        return { x: x + width / 2, y: y + height / 2 }
+        return undefined
     }
-    return { x: Math.floor((left + right) / 2), y: Math.floor((top + bottom) / 2) }
+    return { x: left, y: top, width: right - left, height: bottom - top }
 }
 
 /**

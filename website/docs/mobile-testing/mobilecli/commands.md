@@ -40,13 +40,13 @@ These work with [Appium](/docs/appium) and are not built for the Mobilecli engin
 | Area | Examples |
 |---|---|
 | Selectors | XPath, `-ios predicate string`, `-ios class chain`, chained `$('~list').$('~item')` |
-| Gestures | `pinch()`, `zoom()`, `tap()` with options, `browser.tap({ x, y })` |
+| Gestures | `tap()` with options, `browser.tap({ x, y })` |
 | Screen | `takeScreenshot()`, `saveScreenshot()`, orientation |
 | Apps during a test | `launchApp()`, `closeApp()`, installing or stopping an app. To start an app, use [`mobilecli:app`](/docs/mobile-testing/mobilecli/configuration#apps). |
 | Hybrid apps | `getContexts()`, `switchContext()`, webviews |
 | Sessions | `browser.reloadSession()`, attaching to a running session |
 | Device clouds | Only local devices are supported. Support for device clouds is in progress. |
-| Other mobile commands | The other [mobile commands](/docs/api/mobile) and `mobile:` scripts with `browser.execute()` |
+| Other mobile commands | The other [mobile commands](/docs/api/mobile) and the `mobile:` scripts with `browser.execute()` other than the [pinch scripts](/docs/mobile-testing/mobilecli/writing-tests#pinch-and-zoom) |
 
 `-android uiautomator` (`android=new UiSelector()...`) and, for native apps, CSS that is more than a class (`#login`, `[text="Login"]`) are not in this list: the engine does not support them, and there are no plans to add them. See [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors) for what to use instead.
 

@@ -16,6 +16,7 @@
  */
 export const SUPPORTED_PROTOCOL_COMMANDS: readonly string[] = [
     'deleteSession',
+    'executeScript',
     'findElement',
     'findElements',
     'getPageSource',
@@ -44,6 +45,7 @@ export const SUPPORTED_PROTOCOL_COMMANDS: readonly string[] = [
  * supported commands. A command in `SUPPORTED_COMMANDS` has its note there.
  */
 export const PROTOCOL_COMMAND_NOTES: Readonly<Record<string, string>> = {
+    executeScript: 'Only the `mobile:` scripts `mobile: pinch` on iOS, and `mobile: pinchOpenGesture` and `mobile: pinchCloseGesture` on Android, see [Pinch and zoom](/docs/mobile-testing/mobilecli/writing-tests#pinch-and-zoom). JavaScript can not run in a native app.',
     findElement: 'Only the strategies `accessibility id`, `id`, `class name`, and a `css selector` that is only a class, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
     findElements: 'Only the strategies `accessibility id`, `id`, `class name`, and a `css selector` that is only a class, see [Selectors](/docs/mobile-testing/mobilecli/writing-tests#selectors).',
     getElementAttribute: 'Not every attribute of Appium, see [Read an attribute](/docs/mobile-testing/mobilecli/writing-tests#read-an-attribute).',
@@ -125,6 +127,24 @@ export const SUPPORTED_COMMANDS: readonly SupportedCommand[] = [
     {
         scope: 'element',
         command: 'dragAndDrop'
+    },
+    {
+        scope: 'mobile',
+        command: 'pinch',
+        usage: '$(selector).pinch()',
+        note: 'One `device.io.pinch` in the middle of the element. `scale` is the size of the pinch as a part of the element, also on iOS, and `duration` is how long the fingers move, see [Pinch and zoom](/docs/mobile-testing/mobilecli/writing-tests#pinch-and-zoom).'
+    },
+    {
+        scope: 'mobile',
+        command: 'zoom',
+        usage: '$(selector).zoom()',
+        note: 'One `device.io.pinch` in the middle of the element. `scale` is the size of the zoom as a part of the element, also on iOS, and `duration` is how long the fingers move, see [Pinch and zoom](/docs/mobile-testing/mobilecli/writing-tests#pinch-and-zoom).'
+    },
+    {
+        scope: 'browser',
+        command: 'execute',
+        usage: "browser.execute('mobile: pinch', params)",
+        note: 'Only the `mobile:` scripts `mobile: pinch` on iOS, and `mobile: pinchOpenGesture` and `mobile: pinchCloseGesture` on Android, with the params of Appium, see [Pinch and zoom](/docs/mobile-testing/mobilecli/writing-tests#pinch-and-zoom). JavaScript can not run in a native app.'
     },
     {
         scope: 'browser',

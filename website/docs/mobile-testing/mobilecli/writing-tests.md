@@ -107,6 +107,37 @@ The engine swipes with mobilecli itself, not with the actions of WebDriver. That
 
 To drag an element to another one, use `$('~drag-l1').dragAndDrop($('~drop-l1'))`. For another movement, use [`browser.action('pointer')`](/docs/api/browser/action). It plays the pointer as a finger on the screen, so end it with `up()`. A move to an element goes to the middle of the part of it that is on the screen, as with WebDriver, and first waits until the element is visible, enabled and no longer moving, as before a tap. Keys, a mouse wheel, mouse buttons and a finger that stays down after `perform()` are not supported, see [Not supported](/docs/mobile-testing/mobilecli/commands#not-supported).
 
+## Pinch and zoom
+
+`pinch()` brings two fingers together on the element and zooms out. `zoom()` spreads them apart and zooms in:
+
+```ts
+await $('~map').zoom()
+await $('~map').pinch({ scale: 0.8, duration: 1000 })
+```
+
+`scale` is the size of the movement as a part of the element, from 0 to 1, and 0.5 by default. `duration` is how long the fingers move, from 500 to 10000 ms, and 1500 ms by default. Before the fingers touch the screen, the engine waits until the element is visible, enabled and no longer moving, as before a tap.
+
+:::info
+The engine pinches with mobilecli itself (`device.io.pinch`), not with the Appium script that WebdriverIO sends. The fingers move on a horizontal line through the middle of the part of the element that is on the screen. With `scale: 1` they go from the edges of the element to 30 pixels from its middle, or the other way. That differs from Appium in two ways:
+- On Android `scale` and `duration` mean the same as with Appium. On iOS Appium takes `scale` as a zoom factor and `duration` as a speed. With the engine they mean the same on iOS as on Android.
+- Both fingers stand still for 50 ms before they move.
+:::
+
+The pinch scripts of Appium work as well, with their params, and also go to `device.io.pinch`:
+
+```ts
+// iOS (XCUITest)
+await browser.execute('mobile: pinch', { elementId: await $('~map').elementId, scale: 2, velocity: 1 })
+// Android (UiAutomator2)
+await browser.execute('mobile: pinchOpenGesture', { elementId: await $('~map').elementId, percent: 0.5, speed: 1000 })
+await browser.execute('mobile: pinchCloseGesture', { left: 0, top: 400, width: 1080, height: 1200, percent: 0.5 })
+```
+
+- `mobile: pinch`: `scale` is the zoom factor of XCUITest, the distance between the fingers at the end against the start. The fingers start or stop 30 points from the middle, so `scale: 2` moves each one 30 points, and they move at most to the edge of the element: a bigger factor zooms as far as the element allows. `velocity` is in scale factor per second, so `scale: 2, velocity: 1` takes a second. Without `elementId` it pinches in the middle of the screen, as XCUITest does on the app.
+- `mobile: pinchOpenGesture` and `mobile: pinchCloseGesture`: `percent` is the part of the element or the area that the fingers move over, as `scale` of `zoom()`, and `speed` is in pixels a second. Without `speed` the fingers move 1000 times the density of the screen in pixels a second, as with Appium. The density comes from mobilecli (`device.info`); a mobilecli that does not give it yet counts as a density of 1, and the fingers move 1000 pixels a second, which on most phones is slower than with Appium.
+- The other `mobile:` scripts are not supported yet. A script of the other platform fails, as it does with Appium, and JavaScript can not run in a native app.
+
 ## Type and clear
 
 | Command | What happens |

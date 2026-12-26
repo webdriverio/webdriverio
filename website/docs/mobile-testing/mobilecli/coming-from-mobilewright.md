@@ -33,6 +33,7 @@ describe('Login', () => {
 | `locator.swipe({ direction })`, `screen.swipe(direction)` | `browser.swipe({ direction, scrollableElement })` | `device.io.swipe` |
 | `locator.scrollIntoViewIfNeeded()` | `$(selector).scrollIntoView({ scrollableElement })` | `device.dump.ui`, `device.io.swipe` |
 | `screen.gesture()` | `browser.action('pointer')` | `device.io.gesture` |
+| `screen.gesture()` with two fingers that come together or go apart | `$(selector).pinch()`, `$(selector).zoom()` | `device.io.pinch` |
 | `locator.boundingBox()` | `$(selector).getLocation()` | `device.dump.ui` |
 | `locator.getText()`, `getValue()` | `$(selector).getText()`, `getValue()` | `device.dump.ui` |
 | `locator.isVisible()`, `isEnabled()` | `$(selector).isDisplayed()`, `isEnabled()`. On iOS, `isDisplayed()` is `false` for an element that is scrolled off the screen, where `isVisible()` is `true` | `device.dump.ui` |
