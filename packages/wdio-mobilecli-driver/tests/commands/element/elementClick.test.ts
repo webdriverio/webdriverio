@@ -140,14 +140,14 @@ describe('elementClick of an element that is scrolled away on iOS', () => {
         children: [{ type: 'Image', identifier: 'logo', label: 'logo', rect: { x: 76, y: logoY, width: 250, height: 250 } }]
     }]
 
-    function setUp (logoY: number, { found = true, device = IOS_DEVICE } = {}) {
+    function setUp (logoY: number, { found = true, device = IOS_DEVICE, scrolledY = 300 } = {}) {
         const state = { scrolled: false }
         const scrollUntil = vi.fn(() => {
             state.scrolled = found
             return { found, scrolls: found ? 1 : 10 }
         })
         const fetchMock = mockServer({
-            'device.dump.ui': () => ({ elements: swipeScreen(state.scrolled ? 300 : logoY) }),
+            'device.dump.ui': () => ({ elements: swipeScreen(state.scrolled ? scrolledY : logoY) }),
             'device.info': () => ({ device }),
             'device.io.tap': () => undefined,
             'device.io.scrollUntil': scrollUntil
@@ -174,6 +174,18 @@ describe('elementClick of an element that is scrolled away on iOS', () => {
 
         expect(scrollUntil).toHaveBeenCalledWith(expect.objectContaining({ value: 'logo', maxScrolls: 10, area: { x: 0, y: 0, width: 402, height: 784 } }))
         expect(getTaps(fetchMock)).toEqual([{ deviceId: IOS_DEVICE.id, x: 201, y: 425 }])
+    })
+
+    it('taps the middle of the part on the screen when the swipes stop with the element partly on the screen', async () => {
+        const { fetchMock, session } = setUp(1374, { scrolledY: 774 })
+        const logo = await findElementId(session, 'accessibility id', 'logo')
+
+        await elementClick(session, logo)
+
+        /**
+         * the logo from y 774 to 1024, on the screen up to 874
+         */
+        expect(getTaps(fetchMock)).toEqual([{ deviceId: IOS_DEVICE.id, x: 201, y: 824 }])
     })
 
     it('fails without a tap when 10 swipes do not bring the element onto the screen', async () => {
