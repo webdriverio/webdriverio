@@ -206,6 +206,7 @@ describe('WebdriverIO module interface', () => {
                 isFirefox: false,
                 isIOS: false,
                 isMobile: false,
+                isAppium: false,
                 isSauce: false,
                 isBidi: false,
                 isWindowsApp: false,

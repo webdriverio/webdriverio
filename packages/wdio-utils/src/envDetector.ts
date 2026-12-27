@@ -126,6 +126,32 @@ function isMobile(capabilities: WebdriverIO.Capabilities) {
 }
 
 /**
+ * check if session is driven by Appium, which is the case for every mobile session and
+ * for every session that picked an Appium driver through `appium:automationName`, e.g.
+ * one of the Appium browser drivers (`safari`, `gecko`, `chromium`) that are not mobile.
+ * A driver does not have to return the automation name in its session response, therefore
+ * the automation name of the requested capabilities counts too.
+ *
+ * @param  {Object}  capabilities           caps of session response
+ * @param  {Object}  requestedCapabilities  caps the session was requested with
+ * @return {Boolean}                        true if session is driven by Appium
+ */
+function isAppium(
+    capabilities?: WebdriverIO.Capabilities,
+    requestedCapabilities?: Capabilities.WithRequestedCapabilities['capabilities']
+) {
+    const requested = (requestedCapabilities || {}) as Capabilities.W3CCapabilities | WebdriverIO.Capabilities
+    const candidates = 'alwaysMatch' in requested
+        ? [requested.alwaysMatch, ...(requested.firstMatch || [])]
+        : [requested]
+
+    return Boolean(
+        capabilities && isMobile(capabilities) ||
+        [capabilities, ...candidates].some((caps) => caps && getAutomationName(caps))
+    )
+}
+
+/**
  * check if session is run on iOS device
  * @param  {Object}  capabilities  of session response
  * @return {Boolean}               true if run on iOS device
@@ -276,6 +302,7 @@ export function capabilitiesEnvironmentDetector(capabilities: WebdriverIO.Capabi
         isChrome: isChrome(capabilities),
         isFirefox: isFirefox(capabilities),
         isMobile: isMobile(capabilities),
+        isAppium: isAppium(capabilities),
         isIOS: isIOS(capabilities),
         isAndroid: isAndroid(capabilities),
         isSauce: isSauce(capabilities),
@@ -303,6 +330,7 @@ export function sessionEnvironmentDetector({
         isChrome: isChrome(capabilities),
         isFirefox: isFirefox(capabilities),
         isMobile: isMobile(capabilities),
+        isAppium: isAppium(capabilities, requestedCapabilities),
         isIOS: isIOS(capabilities),
         isAndroid: isAndroid(capabilities),
         isSauce: isSauce(requestedCapabilities),

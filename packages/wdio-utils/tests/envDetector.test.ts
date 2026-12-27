@@ -69,6 +69,54 @@ describe('sessionEnvironmentDetector', () => {
         expect(sessionEnvironmentDetector({ capabilities: chromiumAppiumCaps, requestedCapabilities }).isMobile).toBe(false)
     })
 
+    it('isAppium', () => {
+        const requestedCapabilities = { browserName: '' }
+        expect(sessionEnvironmentDetector({ capabilities: {}, requestedCapabilities: {} }).isAppium).toBe(false)
+        expect(sessionEnvironmentDetector({ capabilities: chromeCaps, requestedCapabilities: { browserName: 'chrome' } }).isAppium).toBe(false)
+        expect(sessionEnvironmentDetector({ capabilities: geckoCaps, requestedCapabilities: { browserName: 'firefox' } }).isAppium).toBe(false)
+        expect(sessionEnvironmentDetector({ capabilities: { ...chromeCaps, 'appium:options': {} }, requestedCapabilities }).isAppium).toBe(false)
+
+        // every mobile session is an Appium session, also if the response has no automation name
+        expect(sessionEnvironmentDetector({ capabilities: appiumCaps, requestedCapabilities }).isAppium).toBe(true)
+        expect(sessionEnvironmentDetector({ capabilities: experitestAppiumCaps, requestedCapabilities }).isAppium).toBe(true)
+        for (const capabilities of [
+            { platformName: 'iOS' },
+            { platformName: 'Android' },
+            { 'bstack:options': { platformName: 'Android' } }
+        ]) {
+            const flags = sessionEnvironmentDetector({ capabilities, requestedCapabilities })
+            expect(flags.isMobile).toBe(true)
+            expect(flags.isAppium).toBe(true)
+        }
+
+        // Appium browser drivers are no mobile sessions but Appium sessions
+        for (const capabilities of [
+            { 'appium:automationName': 'Gecko' },
+            { 'appium:options': { automationName: 'safari' } },
+            { 'appium:automationName': 'chrome' },
+            { 'appium:automationName': 'Chromium' },
+            // some drivers return the automation name without the vendor prefix
+            { automationName: 'safari' } as WebdriverIO.Capabilities
+        ]) {
+            const flags = sessionEnvironmentDetector({ capabilities, requestedCapabilities })
+            expect(flags.isMobile).toBe(false)
+            expect(flags.isAppium).toBe(true)
+        }
+
+        // a driver does not have to return the automation name it was picked with
+        const safariResponse = { browserName: 'Safari', platformName: 'mac' }
+        const requested: WebdriverIO.Capabilities = { platformName: 'mac', 'appium:automationName': 'safari' }
+        for (const requestedCaps of [
+            requested,
+            { alwaysMatch: requested, firstMatch: [{}] },
+            { alwaysMatch: { platformName: 'mac' }, firstMatch: [{ 'appium:options': { automationName: 'safari' } }] }
+        ] as Capabilities.RequestedStandaloneCapabilities[]) {
+            const flags = sessionEnvironmentDetector({ capabilities: safariResponse, requestedCapabilities: requestedCaps })
+            expect(flags.isMobile).toBe(false)
+            expect(flags.isAppium).toBe(true)
+        }
+    })
+
     it('isChrome', () => {
         const requestedCapabilities = { browserName: '' }
         expect(sessionEnvironmentDetector({ capabilities: {}, requestedCapabilities: {} }).isChrome).toBe(false)
@@ -486,5 +534,14 @@ describe('capabilitiesEnvironmentDetector', () => {
 
         const expectedFlags = Object.keys(sessionFlags).filter(flagName => flagName !== 'isSeleniumStandalone')
         expect(Object.keys(capabilitiesFlags)).toEqual(expectedFlags)
+    })
+
+    it('should detect Appium sessions', () => {
+        expect(capabilitiesEnvironmentDetector({ browserName: 'chrome' }).isAppium).toBe(false)
+        expect(capabilitiesEnvironmentDetector({ platformName: 'Android' }).isAppium).toBe(true)
+
+        const safariFlags = capabilitiesEnvironmentDetector({ platformName: 'mac', 'appium:automationName': 'safari' })
+        expect(safariFlags.isMobile).toBe(false)
+        expect(safariFlags.isAppium).toBe(true)
     })
 })
