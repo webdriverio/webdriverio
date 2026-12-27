@@ -199,6 +199,21 @@ export class BidiHandler extends BidiCore {
     }
 
     /**
+     * WebDriver Bidi command to send command method "browser.setFileDialogBehavior" with parameters.
+     * @url https://w3c.github.io/webdriver-bidi/#command-browser-setFileDialogBehavior
+     * @param params `remote.BrowserSetFileDialogBehaviorParameters` {@link https://w3c.github.io/webdriver-bidi/#command-browser-setFileDialogBehavior | command parameter}
+     * @returns `Promise<local.BrowserSetFileDialogBehaviorResult>`
+     **/
+    async browserSetFileDialogBehavior(params: remote.BrowserSetFileDialogBehaviorParameters): Promise<local.BrowserSetFileDialogBehaviorResult> {
+        const result = await this.send({
+            method: 'browser.setFileDialogBehavior',
+            params
+        })
+
+        return result.result as local.BrowserSetFileDialogBehaviorResult
+    }
+
+    /**
      * WebDriver Bidi command to send command method "browsingContext.activate" with parameters.
      * @url https://w3c.github.io/webdriver-bidi/#command-browsingContext-activate
      * @param params `remote.BrowsingContextActivateParameters` {@link https://w3c.github.io/webdriver-bidi/#command-browsingContext-activate | command parameter}
