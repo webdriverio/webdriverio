@@ -119,13 +119,14 @@ export function getContextManager(browser: WebdriverIO.Browser) {
 }
 
 /**
- * A browser remains an instance of a multi-remote browser when its session
- * manager is recreated by reloadSession().
+ * The instances of multi-remote browsers and their instance names. A browser
+ * remains an instance of a multi-remote browser when its session manager is
+ * recreated by reloadSession().
  */
-const multiRemoteInstances = new WeakSet<WebdriverIO.Browser>()
+const multiRemoteInstances = new WeakMap<WebdriverIO.Browser, string>()
 
-export function registerMultiRemoteInstance(browser: WebdriverIO.Browser) {
-    multiRemoteInstances.add(browser)
+export function registerMultiRemoteInstance(browser: WebdriverIO.Browser, instanceName: string) {
+    multiRemoteInstances.set(browser, instanceName)
 }
 
 export type FlatContextTree = Omit<local.BrowsingContextInfo, 'children'> & { children: string[] }
@@ -743,10 +744,13 @@ export class ContextManager extends SessionManager {
              * must leave the other instances available to the test (#15043).
              * A protocol failure rejects before this method is called.
              */
-            if (multiRemoteInstances.has(this.#browser)) {
+            const instanceName = multiRemoteInstances.get(this.#browser)
+            if (typeof instanceName === 'string') {
                 log.warn(
-                    `All windows of the multi-remote instance with session "${this.#browser.sessionId}" ` +
-                    'were closed, so its session ended. The other instances keep running.'
+                    `All windows of the multi-remote instance "${instanceName}" (session "${this.#browser.sessionId}") ` +
+                    'were closed, so its session ended. The other instances keep running, but a command on the ' +
+                    'multi-remote browser still runs on this instance and fails. Use the other instances directly ' +
+                    'or through `select()`.'
                 )
                 return
             }

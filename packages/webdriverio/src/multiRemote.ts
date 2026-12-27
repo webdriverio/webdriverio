@@ -57,7 +57,7 @@ export default class MultiRemote {
      */
     async addInstance (browserName: string, client: WebdriverIO.Browser) {
         this.instances.set(browserName, client)
-        registerMultiRemoteInstance(client)
+        registerMultiRemoteInstance(client, browserName)
         return client
     }
 

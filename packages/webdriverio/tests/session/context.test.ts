@@ -116,7 +116,7 @@ describe('ContextManager', () => {
 
     describe('closing the last window of a multi-remote instance (#15043)', () => {
         it('ends only the marked instance and clears its cached context', async () => {
-            registerMultiRemoteInstance(browser)
+            registerMultiRemoteInstance(browser, 'browserA')
             const manager = getContextManager(browser)
             manager.setCurrentContext('closed-window')
             manager.setCurrentWindowHandle('closed-window')
@@ -127,13 +127,15 @@ describe('ContextManager', () => {
             expect(manager.getCurrentWindowHandle()).toBeUndefined()
             expect(await manager.getCurrentContext()).toBe('')
             expect(logMock.warn).toHaveBeenCalledWith(
-                `All windows of the multi-remote instance with session "${browser.sessionId}" ` +
-                'were closed, so its session ended. The other instances keep running.'
+                `All windows of the multi-remote instance "browserA" (session "${browser.sessionId}") ` +
+                'were closed, so its session ended. The other instances keep running, but a command on the ' +
+                'multi-remote browser still runs on this instance and fails. Use the other instances directly ' +
+                'or through `select()`.'
             )
         })
 
         it('still awaits the switch when a marked instance has another window', async () => {
-            registerMultiRemoteInstance(browser)
+            registerMultiRemoteInstance(browser, 'browserA')
             let release!: () => void
             browser.switchToWindow.mockImplementation(() => new Promise<void>((resolve) => { release = resolve }))
             let resolved = false
@@ -150,7 +152,7 @@ describe('ContextManager', () => {
         })
 
         it('keeps the instance marked when the session manager is recreated', async () => {
-            registerMultiRemoteInstance(browser)
+            registerMultiRemoteInstance(browser, 'browserA')
             const originalManager = getContextManager(browser)
             for (const handler of [...(getListeners().command ?? [])]) {
                 handler({ command: 'deleteSession' })
@@ -162,7 +164,7 @@ describe('ContextManager', () => {
         })
 
         it('does not change another browser into a multi-remote instance', async () => {
-            registerMultiRemoteInstance(browser)
+            registerMultiRemoteInstance(browser, 'browserA')
             const standalone = createBrowserStub()
 
             await expect(getContextManager(standalone.browser).switchToRemainingWindow([])).rejects.toThrow(
