@@ -1,8 +1,10 @@
 import { describe, it } from 'vitest'
 import { RuleTester } from 'eslint'
+import tseslint from 'typescript-eslint'
 import rule from '../src/rules/no-pause.js'
 
 const ruleTester = new RuleTester({})
+const tsRuleTester = new RuleTester({ languageOptions: { parser: tseslint.parser } })
 const errors = [{ messageId : 'unexpectedPause' }]
 
 describe('no-pause', () => {
@@ -56,7 +58,6 @@ describe('no-pause', () => {
             valid: [
                 // `pause` here is a variable, not the method name
                 'const pause = "url"; browser[pause]();',
-                'browser[`pause`]();',
                 'browser[1]();',
             ],
             invalid: [
@@ -66,6 +67,33 @@ describe('no-pause', () => {
                 },
                 {
                     code: 'driver["pause"](500);',
+                    errors
+                },
+                {
+                    code: 'browser[`pause`](500);',
+                    errors
+                }
+            ]
+        })
+    })
+
+    it('handles TypeScript wrapped instances', () => {
+        tsRuleTester.run('no-pause', rule, {
+            valid: [
+                'browser!.url();',
+                '(other as any).pause();',
+            ],
+            invalid: [
+                {
+                    code: 'driver!.pause();',
+                    errors: [{ message: 'Unexpected driver.pause() not allowed' }]
+                },
+                {
+                    code: '(browser as any).pause();',
+                    errors
+                },
+                {
+                    code: '(browser satisfies object)!.pause();',
                     errors
                 }
             ]

@@ -8,14 +8,32 @@ type MemberExpression = Extract<CallExpression['callee'], { type: 'MemberExpress
  */
 export const DEFAULT_INSTANCES: string[] = ['browser', 'driver']
 
+const TS_WRAPPERS = ['TSNonNullExpression', 'TSAsExpression', 'TSSatisfiesExpression']
+
 /**
- * Name of the called method: `pause` for `browser.pause()` and `browser['pause']()`.
- * `browser[pause]()` (a variable) has no static name.
+ * Strips TypeScript wrappers: `browser!` and `(browser as Foo)` become `browser`.
+ * These node types are not part of the ESTree typings.
+ */
+const unwrap = function(node: MemberExpression['object']): MemberExpression['object'] {
+    type Wrapped = { type: string, expression?: Wrapped }
+    let current = node as unknown as Wrapped
+    while (TS_WRAPPERS.includes(current.type) && current.expression) {
+        current = current.expression
+    }
+    return current as unknown as MemberExpression['object']
+}
+
+/**
+ * Name of the called method: `pause` for `browser.pause()`, `browser['pause']()`
+ * and ``browser[`pause`]()``. `browser[pause]()` (a variable) has no static name.
  */
 const getMethodName = function(callee: MemberExpression): string | undefined {
     const { property } = callee
     if (!callee.computed) {
         return property.type === 'Identifier' ? property.name : undefined
+    }
+    if (property.type === 'TemplateLiteral' && property.expressions.length === 0) {
+        return property.quasis[0].value.cooked ?? undefined
     }
     return property.type === 'Literal' && typeof property.value === 'string'
         ? property.value
@@ -32,13 +50,16 @@ export const getCommandInstance = function(
     instances: string[] = DEFAULT_INSTANCES
 ): string | undefined {
     const callee = expression?.callee
+    if (callee?.type !== 'MemberExpression') {
+        return undefined
+    }
+    const object = unwrap(callee.object)
     if (
-        callee?.type === 'MemberExpression' &&
-        callee.object.type === 'Identifier' &&
-        instances.includes(callee.object.name) &&
+        object.type === 'Identifier' &&
+        instances.includes(object.name) &&
         getMethodName(callee) === command
     ) {
-        return callee.object.name
+        return object.name
     }
     return undefined
 }
