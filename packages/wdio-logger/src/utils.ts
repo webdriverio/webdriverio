@@ -64,7 +64,8 @@ const maskPattern = (text: string, maskingRegex: RegExp): string => {
         }
 
         if (match[0].length === 0) {
-            regex.lastIndex++
+            const isUnicode = regex.unicode || regex.flags.includes('v')
+            regex.lastIndex += isUnicode && (text.codePointAt(regex.lastIndex) ?? 0) > 0xffff ? 2 : 1
         }
     }
 

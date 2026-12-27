@@ -229,5 +229,10 @@ describe('wdio-logger utils', () => {
         it('should handle nested capturing groups cleanly', () => {
             expect(mask('--key=secret_123', [/--key=((secret)_(\d+))/])).toEqual('--key=**MASKED**')
         })
+
+        it('should not hang on zero-length matches with global unicode patterns and astral characters', () => {
+            expect(mask('😀', [/a*/gu])).toEqual('😀')
+            expect(mask('a😀a', [/a*/gu])).toEqual('**MASKED**😀**MASKED**')
+        })
     })
 })
