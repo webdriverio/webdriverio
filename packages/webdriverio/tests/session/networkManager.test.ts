@@ -62,6 +62,17 @@ describe('NetworkManager', () => {
         expect(manager.getRequestResponseData('other')?.navigation).toBe('other')
     })
 
+    it.each(['about:blank', 'blob:http://example.test/id'])('retires the previous page when navigating to %s', (url) => {
+        navigate('A', 'first')
+        const release = manager.retainNavigations('A')
+        browser.emit('browsingContext.navigationStarted', { context: 'A', navigation: 'next', url, timestamp: 2 })
+
+        expect(manager.getRequestResponseData('next')).toBeUndefined()
+        expect(manager.getRequestResponseData('first')).toBeDefined()
+        release()
+        expect(manager.getRequestResponseData('first')).toBeUndefined()
+    })
+
     it('keeps a navigation readable until overlapping commands have finished', () => {
         const release = manager.retainNavigations('A')
         navigate('A', 'first')

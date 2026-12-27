@@ -161,20 +161,8 @@ export class NetworkManager extends SessionManager {
     }
 
     #navigationStarted(log: local.BrowsingContextNavigationInfo) {
-        if (
-            /**
-             * we need a navigation id to identify the request
-             */
-            !log.navigation ||
-            /**
-             * ignore urls that users wouldn't navigate to
-             */
-            !isTrackedNavigationUrl(log.url)
-        ) {
-            /**
-             * Chrome v127 and below does not support yet navigation ids, hence we have to
-             * accept that we have to accept the event without it
-             */
+        if (!log.navigation) {
+            // Chrome 127 and earlier can omit the navigation id.
             if (log.navigation === null && log.url === '') {
                 this.#dropRequest(UNKNOWN_NAVIGATION_ID)
                 this.#lastNetworkId = UNKNOWN_NAVIGATION_ID
@@ -194,6 +182,9 @@ export class NetworkManager extends SessionManager {
             return
         }
         this.#retireNavigation(log.context)
+        if (!isTrackedNavigationUrl(log.url)) {
+            return
+        }
         this.#lastNetworkId = log.navigation
         this.#lastNavigationByContext.set(log.context, log.navigation)
         this.#requests.set(log.navigation, {
