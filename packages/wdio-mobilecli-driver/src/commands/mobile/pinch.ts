@@ -1,5 +1,6 @@
 import type { GestureAction } from '../../gestures.js'
-import { act, getScreenSize, waitForInView } from '../../screen.js'
+import { waitForReachableInView } from '../element/reachable.js'
+import { act, getScreenSize } from '../../screen.js'
 import type { Session } from '../../types.js'
 import { type GestureArea, withGestureMargins } from './swipe.js'
 
@@ -87,11 +88,12 @@ type FingerPath = [from: Point, to: Point]
  * visible, enabled and not moving, as for every finger that goes to an
  * element, and at least a part of it is on the screen: on iOS the UI tree
  * also has the elements that are scrolled away, and both fingers have to
- * touch the screen. On Android `isOnScreen` does not look, and the whole
+ * touch the screen, so such an element is swiped onto the screen first, as
+ * XCTest does before `pinch`, see `waitForReachableInView`. On Android `isOnScreen` does not look, and the whole
  * element is the fallback for a part that the driver can not find.
  */
 async function getElementArea (session: Session, elementId: string): Promise<GestureArea> {
-    return withGestureMargins((await waitForInView(session, elementId)).inView)
+    return withGestureMargins((await waitForReachableInView(session, elementId)).inView)
 }
 
 /**

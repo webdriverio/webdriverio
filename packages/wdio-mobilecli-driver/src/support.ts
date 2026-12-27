@@ -101,7 +101,7 @@ export const SUPPORTED_COMMANDS: readonly SupportedCommand[] = [
     {
         scope: 'element',
         command: 'click',
-        note: 'A tap in the middle of the element, or at another place with `{ x, y }`. `{ duration }` holds the finger down. The option `button` is not supported.'
+        note: 'A tap in the middle of the element, or at another place with `{ x, y }`. `{ duration }` holds the finger down. On iOS an element that is scrolled away is swiped onto the screen first, without options. The option `button` is not supported.'
     },
     {
         scope: 'mobile',
@@ -116,7 +116,7 @@ export const SUPPORTED_COMMANDS: readonly SupportedCommand[] = [
     {
         scope: 'element',
         command: 'doubleClick',
-        note: 'One `device.io.doubletap` in the middle of the element (mobilecli 1.0.24 or later), see [Tap](/docs/mobile-testing/mobilecli/writing-tests#tap).'
+        note: 'One `device.io.doubletap` in the middle of the element (mobilecli 1.0.24 or later). On iOS an element that is scrolled away is swiped onto the screen first, see [Tap](/docs/mobile-testing/mobilecli/writing-tests#tap).'
     },
     {
         scope: 'mobile',

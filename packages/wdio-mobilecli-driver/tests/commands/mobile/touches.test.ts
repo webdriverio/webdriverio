@@ -21,7 +21,8 @@ async function setUp (tree = map(), wait?: { timeout: number, interval: number }
     const fetchMock = mockServer({
         'device.dump.ui': () => ({ elements: tree }),
         'device.info': () => ({ device: IOS_DEVICE }),
-        'device.io.gesture': () => ({ status: 'ok' })
+        'device.io.gesture': () => ({ status: 'ok' }),
+        'device.io.scrollUntil': () => ({ found: false, scrolls: 10 })
     })
     const elementId = await findElementId(session, 'accessibility id', 'map')
     fetchMock.mockClear()
@@ -86,12 +87,13 @@ describe('mobile: tapWithNumberOfTaps of XCUITest', () => {
 })
 
 describe('the element of the touch scripts', () => {
-    it('has to be on the screen, on iOS, where the UI tree also has an element that is scrolled away', async () => {
+    it('is swiped onto the screen first on iOS, where the UI tree also has an element that is scrolled away, and fails without a touch when the swipes do not bring it there', async () => {
         const { session, fetchMock, elementId } = await setUp(map({ rect: { x: 100, y: 900, width: 200, height: 100 } }), NO_WAIT)
+        const notThere = 'element found but not on the screen, and 10 swipes did not bring it there'
 
-        await expect(mobileTapWithNumberOfTaps(session, { elementId })).rejects.toThrow('element found but not on the screen')
-        await expect(mobileTwoFingerTap(session, { elementId })).rejects.toThrow('element found but not on the screen')
-        await expect(mobileRotateElement(session, { elementId, rotation: 1, velocity: 1 })).rejects.toThrow('element found but not on the screen')
+        await expect(mobileTapWithNumberOfTaps(session, { elementId })).rejects.toThrow(notThere)
+        await expect(mobileTwoFingerTap(session, { elementId })).rejects.toThrow(notThere)
+        await expect(mobileRotateElement(session, { elementId, rotation: 1, velocity: 1 })).rejects.toThrow(notThere)
 
         expect(getGestures(fetchMock)).toEqual([])
     })

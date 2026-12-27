@@ -1,4 +1,5 @@
-import { act, getCenter, waitForInView } from '../../screen.js'
+import { waitForReachableInView } from '../element/reachable.js'
+import { act, getCenter } from '../../screen.js'
 import type { Session } from '../../types.js'
 import { performActions } from '../browser/performActions.js'
 
@@ -16,14 +17,15 @@ const MAX_DRAG_SECONDS = 60
 
 /**
  * the middle of the part of an element that is on the screen, once it is
- * visible, enabled, not moving and on the screen, as for every finger that
- * goes to an element
+ * visible, enabled, not moving and on the screen. On iOS one that is
+ * scrolled away is swiped there first, as XCTest does, see
+ * `waitForReachableInView`
  */
 async function getElementCenter (session: Session, name: string, elementId: unknown) {
     if (typeof elementId !== 'string') {
         throw new TypeError(`The element of "mobile: ${name}" must be the id of an element, got ${JSON.stringify(elementId)}`)
     }
-    return getCenter((await waitForInView(session, elementId)).inView)
+    return getCenter((await waitForReachableInView(session, elementId)).inView)
 }
 
 /**
@@ -98,7 +100,7 @@ export const DRAG_FOR_DURATION_MOVE = 800
  * `device.io.drag`.
  * - With an `elementId` the places are that far from the top left corner
  *   of the element, which has to be visible, enabled, not moving and on
- *   the screen first;
+ *   the screen first (on iOS one that is scrolled away is swiped there);
  *   without one they are places on the screen.
  * - The move takes `DRAG_FOR_DURATION_MOVE` ms: XCTest does not say how
  *   long it takes.
@@ -119,7 +121,7 @@ export async function mobileDragFromToForDuration (session: Session, params: Scr
         if (typeof elementId !== 'string') {
             throw new TypeError(`The element of "mobile: ${name}" must be the id of an element, got ${JSON.stringify(elementId)}`)
         }
-        origin = (await waitForInView(session, elementId)).node.rect
+        origin = (await waitForReachableInView(session, elementId)).node.rect
     }
     await act(session, 'device.io.drag', {
         from: { x: Math.round(origin.x + (fromX as number)), y: Math.round(origin.y + (fromY as number)) },
@@ -154,7 +156,8 @@ export const DRAG_GESTURE_HOLD = 600
  * - The start is the middle of the part of the element that is on the
  *   screen, `startX`, `startY` from its top left corner with them, or
  *   `startX`, `startY` on the screen without an element. The element has
- *   to be visible, enabled, not moving and on the screen first.
+ *   to be visible, enabled, not moving and on the screen first; on iOS one
+ *   that is scrolled away is swiped there first.
  * - The press takes `DRAG_GESTURE_HOLD` ms, see there.
  * - `speed` is in pixels a second, 2500 times the density without it.
  * Mobilewright: `screen.gesture()`. mobilecli: `device.io.drag`
@@ -178,7 +181,7 @@ export async function mobileDragGesture (session: Session, params: ScriptParams 
         if (typeof elementId !== 'string') {
             throw new TypeError(`The element of "mobile: ${name}" must be the id of an element, got ${JSON.stringify(elementId)}`)
         }
-        const { node: { rect }, inView } = await waitForInView(session, elementId)
+        const { node: { rect }, inView } = await waitForReachableInView(session, elementId)
         from = hasStart ? { x: rect.x + (startX as number), y: rect.y + (startY as number) } : getCenter(inView)
     } else if (hasStart) {
         from = { x: startX as number, y: startY as number }

@@ -1,6 +1,7 @@
 import type { GestureAction } from '../../gestures.js'
 import { MIN_TOUCH_GAP } from '../../gestures.js'
-import { act, getScreenSize, waitForInView } from '../../screen.js'
+import { waitForReachableInView } from '../element/reachable.js'
+import { act, getScreenSize } from '../../screen.js'
 import type { Session } from '../../types.js'
 
 /**
@@ -43,8 +44,8 @@ export const TAP_GAP = MIN_TOUCH_GAP
 
 /**
  * The part of the element that is on the screen, once it is visible,
- * enabled, not moving and on the screen, as for every finger that goes to
- * an element, or
+ * enabled, not moving and on the screen (on iOS one that is scrolled away
+ * is swiped there first, see `waitForReachableInView`), or
  * the whole screen without an element, as XCUITest takes the app then.
  */
 async function getTarget (session: Session, name: string, params: ScriptParams): Promise<Rect> {
@@ -56,7 +57,7 @@ async function getTarget (session: Session, name: string, params: ScriptParams):
     if (typeof elementId !== 'string') {
         throw new TypeError(`The elementId of "mobile: ${name}" must be the id of an element, got ${JSON.stringify(elementId)}`)
     }
-    return (await waitForInView(session, elementId)).inView
+    return (await waitForReachableInView(session, elementId)).inView
 }
 
 const middleOf = ({ x, y, width, height }: Rect): Point => ({ x: x + width / 2, y: y + height / 2 })

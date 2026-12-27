@@ -31,7 +31,8 @@ const IOS_MAP = mapTree({ x: 0, y: 200, width: 402, height: 400 })
 const mockPinch = (tree: TreeNode[], device = IOS_DEVICE) => mockServer({
     'device.dump.ui': () => ({ elements: tree }),
     'device.info': () => ({ device }),
-    'device.io.gesture': () => ({ status: 'ok' })
+    'device.io.gesture': () => ({ status: 'ok' }),
+    'device.io.scrollUntil': () => ({ found: false, scrolls: 10 })
 })
 
 /**
@@ -189,12 +190,13 @@ describe('pinch and zoom', () => {
         expect(getPinches(fetchMock)).toHaveLength(1)
     })
 
-    it('does not pinch on an element that is scrolled away, on iOS, where the UI tree also has it', async () => {
+    it('swipes an element that is scrolled away onto the screen first on iOS, where the UI tree also has it, and does not pinch when the swipes do not bring it there', async () => {
         const tree = mapTree({ x: 0, y: 900, width: 402, height: 400 })
         const { session, fetchMock, map: element } = await setUp(tree, IOS_DEVICE, NO_WAIT)
+        const notThere = 'element found but not on the screen, and 10 swipes did not bring it there'
 
-        await expect(zoom(session, element)).rejects.toThrow('element found but not on the screen')
-        await expect(mobilePinch(session, { elementId: element.elementId, scale: 2, velocity: 1 })).rejects.toThrow('element found but not on the screen')
+        await expect(zoom(session, element)).rejects.toThrow(notThere)
+        await expect(mobilePinch(session, { elementId: element.elementId, scale: 2, velocity: 1 })).rejects.toThrow(notThere)
 
         expect(getPinches(fetchMock)).toEqual([])
     })

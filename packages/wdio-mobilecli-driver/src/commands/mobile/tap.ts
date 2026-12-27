@@ -1,4 +1,5 @@
-import { act, getCenter, getScreenSize, isScrolledAway, readNode, waitForInView } from '../../screen.js'
+import { waitForReachableInView } from '../element/reachable.js'
+import { act, getCenter, getScreenSize, isScrolledAway, readNode } from '../../screen.js'
 import type { Session } from '../../types.js'
 import type { ScrollIntoViewOptions } from './scrollIntoView.js'
 
@@ -161,8 +162,9 @@ interface DoubleClickElement {
 /**
  * `$(selector).doubleClick()`: one `device.io.doubletap` (mobilecli 1.0.24
  * or later) in the middle of the part of the element that is on the screen,
- * once it is visible, enabled, not moving and on the screen, as for every
- * finger that goes to an element. WebdriverIO sends two taps of a mouse as pointer actions,
+ * once it is visible, enabled, not moving and on the screen (on iOS one
+ * that is scrolled away is swiped there first, as XCTest does before
+ * `doubleTap`, see `waitForReachableInView`). WebdriverIO sends two taps of a mouse as pointer actions,
  * 10 ms apart. mobilecli plays a pointer that goes down twice as two
  * fingers, which iOS takes as a tap with two fingers: Maps zooms out on it
  * instead of in.
@@ -177,7 +179,7 @@ export async function doubleClickElement (session: Session, element: DoubleClick
     if (!element.elementId) {
         await element.waitForExist()
     }
-    const { x, y } = getCenter((await waitForInView(session, element.elementId!)).inView)
+    const { x, y } = getCenter((await waitForReachableInView(session, element.elementId!)).inView)
     await act(session, 'device.io.doubletap', { x: Math.round(x), y: Math.round(y) })
 }
 
@@ -224,7 +226,8 @@ function getElementId (name: TapScript, { elementId, element }: ScriptParams): s
  * - an element without them: its middle, of the part that is on the
  *   screen, as a finger that goes to an element. The element has to be
  *   visible, enabled, not moving and on the screen first, also with `x`
- *   and `y`;
+ *   and `y`; on iOS one that is scrolled away is swiped there first, as
+ *   XCTest does, see `waitForReachableInView`;
  * - `x` and `y` without an element: that place on the screen;
  * - neither: the middle of the screen, as XCUITest taps the app. Only for
  *   the scripts of iOS: UiAutomator2 needs an element, or `x` and `y`.
@@ -233,7 +236,7 @@ async function getTapPoint (session: Session, name: TapScript, params: ScriptPar
     const offset = getOffset(name, params)
     const elementId = getElementId(name, params)
     if (elementId) {
-        const { node: { rect }, inView } = await waitForInView(session, elementId)
+        const { node: { rect }, inView } = await waitForReachableInView(session, elementId)
         return offset ? { x: rect.x + offset.x, y: rect.y + offset.y } : getCenter(inView)
     }
     if (offset) {

@@ -34,7 +34,8 @@ const mockGestures = (tree: TreeNode[], device: typeof IOS_DEVICE) => mockServer
     'device.io.longpress': () => ({ message: 'ok' }),
     'device.io.gesture': () => ({ status: 'ok' }),
     'device.io.swipe': () => ({ status: 'ok' }),
-    'device.io.drag': () => ({ message: 'ok' })
+    'device.io.drag': () => ({ message: 'ok' }),
+    'device.io.scrollUntil': () => ({ found: false, scrolls: 10 })
 })
 
 /**
@@ -193,15 +194,24 @@ describe('mobile: dragFromToForDuration of XCUITest', () => {
 })
 
 describe('the element of the drag and swipe scripts', () => {
-    it('has to be on the screen, on iOS, where the UI tree also has an element that is scrolled away', async () => {
+    it('is swiped onto the screen first on iOS, where the UI tree also has an element that is scrolled away, and fails without a gesture when the swipes do not bring it there', async () => {
+        const tree = [node('piece', { x: 50, y: 900, width: 40, height: 40 }), IOS_TREE[1]]
+        const { session, fetchMock, ids } = await setUp(IOS_DEVICE, tree, NO_WAIT)
+        const notThere = 'element found but not on the screen, and 10 swipes did not bring it there'
+
+        await expect(mobileLongPress(session, 'touchAndHold', { elementId: ids.piece, duration: 1 })).rejects.toThrow(notThere)
+        await expect(mobileDragFromToWithVelocity(session, { fromElementId: ids.piece, toElementId: ids.slot, pressDuration: 0.5, holdDuration: 0.1, velocity: 500 })).rejects.toThrow(notThere)
+        await expect(mobileDragFromToWithVelocity(session, { fromElementId: ids.slot, toElementId: ids.piece, pressDuration: 0.5, holdDuration: 0.1, velocity: 500 })).rejects.toThrow(notThere)
+        await expect(mobileDragFromToForDuration(session, { elementId: ids.piece, duration: 1, fromX: 0, fromY: 0, toX: 10, toY: 10 })).rejects.toThrow(notThere)
+        await expect(mobileDragGesture(session, { elementId: ids.piece, endX: 10, endY: 10 })).rejects.toThrow(notThere)
+
+        expect(getActions(fetchMock).map(({ method }) => method)).toEqual(Array(5).fill('scrollUntil'))
+    })
+
+    it('swipes in its element, so the element of a swipe script is not swiped to: it has to be on the screen', async () => {
         const tree = [node('piece', { x: 50, y: 900, width: 40, height: 40 }), IOS_TREE[1]]
         const { session, fetchMock, ids } = await setUp(IOS_DEVICE, tree, NO_WAIT)
 
-        await expect(mobileLongPress(session, 'touchAndHold', { elementId: ids.piece, duration: 1 })).rejects.toThrow('element found but not on the screen')
-        await expect(mobileDragFromToWithVelocity(session, { fromElementId: ids.piece, toElementId: ids.slot, pressDuration: 0.5, holdDuration: 0.1, velocity: 500 })).rejects.toThrow('element found but not on the screen')
-        await expect(mobileDragFromToWithVelocity(session, { fromElementId: ids.slot, toElementId: ids.piece, pressDuration: 0.5, holdDuration: 0.1, velocity: 500 })).rejects.toThrow('element found but not on the screen')
-        await expect(mobileDragFromToForDuration(session, { elementId: ids.piece, duration: 1, fromX: 0, fromY: 0, toX: 10, toY: 10 })).rejects.toThrow('element found but not on the screen')
-        await expect(mobileDragGesture(session, { elementId: ids.piece, endX: 10, endY: 10 })).rejects.toThrow('element found but not on the screen')
         await expect(mobileSwipeGesture(session, { elementId: ids.piece, direction: 'up', percent: 0.5 })).rejects.toThrow('element found but not on the screen')
 
         expect(getActions(fetchMock)).toEqual([])

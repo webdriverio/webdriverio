@@ -31,7 +31,8 @@ const mockTaps = (tree: TreeNode[], device = IOS_DEVICE) => mockServer({
     'device.dump.ui': () => ({ elements: tree }),
     'device.info': () => ({ device }),
     'device.io.tap': () => ({ message: 'Tapped' }),
-    'device.io.doubletap': () => ({ message: 'Double tapped' })
+    'device.io.doubletap': () => ({ message: 'Double tapped' }),
+    'device.io.scrollUntil': () => ({ found: false, scrolls: 10 })
 })
 
 /**
@@ -259,13 +260,14 @@ describe('mobile: tap and mobile: doubleTap of XCUITest', () => {
 })
 
 describe('the element of the tap scripts and doubleClick()', () => {
-    it('has to be on the screen, on iOS, where the UI tree also has an element that is scrolled away', async () => {
+    it('is swiped onto the screen first on iOS, where the UI tree also has an element that is scrolled away, and fails without a tap when the swipes do not bring it there', async () => {
         const { session, fetchMock, elementId } = await setUp(button({ x: 100, y: 900, width: 80, height: 40 }), IOS_DEVICE, NO_WAIT)
+        const notThere = 'element found but not on the screen, and 10 swipes did not bring it there'
 
-        await expect(mobileTap(session, 'tap', { elementId })).rejects.toThrow('element found but not on the screen')
-        await expect(mobileTap(session, 'tap', { elementId, x: 5, y: 5 })).rejects.toThrow('element found but not on the screen')
-        await expect(mobileDoubleTap(session, 'doubleTap', { elementId })).rejects.toThrow('element found but not on the screen')
-        await expect(doubleClickElement(session, { elementId, waitForExist: vi.fn() })).rejects.toThrow('element found but not on the screen')
+        await expect(mobileTap(session, 'tap', { elementId })).rejects.toThrow(notThere)
+        await expect(mobileTap(session, 'tap', { elementId, x: 5, y: 5 })).rejects.toThrow(notThere)
+        await expect(mobileDoubleTap(session, 'doubleTap', { elementId })).rejects.toThrow(notThere)
+        await expect(doubleClickElement(session, { elementId, waitForExist: vi.fn() })).rejects.toThrow(notThere)
 
         expect(getTapCalls(fetchMock)).toEqual([])
     })
