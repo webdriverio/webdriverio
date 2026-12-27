@@ -57,7 +57,8 @@ describe('utils', () => {
                     hostname: 'foobar',
                     maxInstances: 2,
                     browserName: 'chrome'
-                }
+                },
+                requestedCapabilities: { browserName: 'chrome' }
             }
 
             expect(attach).toBeCalledWith({ ...attachParams, options: attachParams })
@@ -102,8 +103,8 @@ describe('utils', () => {
                 true
             )
 
-            const paramsA = { foo: 'bar', hostname: 'localhost', capabilities: { browserName: 'chrome' }, sessionId: 'session-a', port: 1111 }
-            const paramsB = { foo: 'bar', hostname: 'localhost', capabilities: { browserName: 'firefox' }, sessionId: 'session-b', port: 2222 }
+            const paramsA = { foo: 'bar', hostname: 'localhost', capabilities: { browserName: 'chrome' }, requestedCapabilities: { browserName: 'chrome' }, sessionId: 'session-a', port: 1111 }
+            const paramsB = { foo: 'bar', hostname: 'localhost', capabilities: { browserName: 'firefox' }, requestedCapabilities: { browserName: 'firefox' }, sessionId: 'session-b', port: 2222 }
             expect(attachMultiRemote).toBeCalledWith({
                 browserA: { ...paramsA, options: paramsA },
                 browserB: { ...paramsB, options: paramsB }

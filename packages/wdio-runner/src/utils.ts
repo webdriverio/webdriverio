@@ -100,7 +100,11 @@ export async function initializeInstance (
             port: caps.port || config.port,
             path: caps.path || config.path
         }
-        const params = { ...config, ...connectionProps, capabilities } as AttachOptions
+        /**
+         * `reloadSession` requests the new session with these
+         */
+        const requestedCapabilities = config.capabilities
+        const params = { ...config, ...connectionProps, capabilities, requestedCapabilities } as AttachOptions
         return attach({ ...params, options: params })
     }
 
@@ -149,7 +153,12 @@ function getMultiRemoteAttachOptions (
                 `No session to attach to for multi-remote instance "${browserName}", sessions given for: ${Object.keys(instances).join(', ') || 'none'}`
             )
         }
-        const params = { ...deepmerge(baseConfig, instanceCaps), ...session } as AttachOptions
+        const instanceConfig = deepmerge(baseConfig, instanceCaps)
+        /**
+         * `reloadSession` requests the new session with these
+         */
+        const requestedCapabilities = instanceConfig.capabilities
+        const params = { ...instanceConfig, requestedCapabilities, ...session } as AttachOptions
         return [browserName, { ...params, options: params }]
     }))
 }
