@@ -149,10 +149,20 @@ export const attach = async function (attachOptions: AttachOptions): Promise<Web
     /**
      * Wait for the Bidi handler to be connected before registering the session manager
      */
-    if (isBidi(driver.capabilities) && '_bidiHandler' in driver) {
-        await (driver['_bidiHandler'] as WebDriverTypes.BidiHandler).waitForConnected()
+    const bidiHandler = isBidi(driver.capabilities) && '_bidiHandler' in driver
+        ? driver['_bidiHandler'] as WebDriverTypes.BidiHandler
+        : undefined
+    try {
+        await bidiHandler?.waitForConnected()
+        await registerSessionManager(driver)
+    } catch (err) {
+        /**
+         * nothing references the instance once this rejects, so close its
+         * BiDi socket; the session stays open, it belongs to the caller
+         */
+        bidiHandler?.close()
+        throw err
     }
-    await registerSessionManager(driver)
 
     applyBidiBrowserOverwrites(driver)
 

@@ -477,6 +477,38 @@ describe('WebdriverIO module interface', () => {
             expect(bidiHandler.close).toHaveBeenCalledTimes(1)
             expect(deleteSession).toHaveBeenCalledTimes(0)
         })
+
+        it('closes the BiDi socket of an instance that fails after it connected', async () => {
+            const bidiHandlers: Record<string, { waitForConnected: ReturnType<typeof vi.fn>, close: ReturnType<typeof vi.fn> }> = {}
+            const original = vi.mocked(WebDriver.attachToSession).getMockImplementation()
+            vi.mocked(WebDriver.attachToSession).mockImplementation(((params: { sessionId: string }) => {
+                bidiHandlers[params.sessionId] = { waitForConnected: vi.fn().mockResolvedValue(true), close: vi.fn() }
+                return {
+                    sessionId: params.sessionId,
+                    options: {},
+                    strategies: new Map(),
+                    capabilities: { webSocketUrl: 'ws://' },
+                    on: vi.fn(),
+                    _bidiHandler: bidiHandlers[params.sessionId]
+                }
+            }) as never)
+            vi.mocked(registerSessionManager).mockImplementation(((instance: { sessionId: string }) => (
+                instance.sessionId === 'session-b'
+                    ? Promise.reject(new Error('no window of session-b'))
+                    : Promise.resolve([])
+            )) as never)
+            try {
+                await expect(attachMultiRemote({
+                    browserA: { sessionId: 'session-a', capabilities: { browserName: 'chrome' } },
+                    browserB: { sessionId: 'session-b', capabilities: { browserName: 'firefox' } }
+                })).rejects.toThrow('no window of session-b')
+            } finally {
+                vi.mocked(WebDriver.attachToSession).mockImplementation(original!)
+                vi.mocked(registerSessionManager).mockReset()
+            }
+            expect(bidiHandlers['session-a'].close).toHaveBeenCalledTimes(1)
+            expect(bidiHandlers['session-b'].close).toHaveBeenCalledTimes(1)
+        })
     })
 
     describe('attach', () => {

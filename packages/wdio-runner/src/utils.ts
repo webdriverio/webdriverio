@@ -68,7 +68,13 @@ export async function initializeInstance (
      */
     await enableFileLogging(config.outputDir, { keepLogPath: true })
 
-    if (isMultiRemote && 'instances' in config && config.instances) {
+    /**
+     * the `browser` stub that exists before the session never attaches: a watch
+     * rerun creates it with the sessions of the previous run in its config
+     */
+    const isStub = config.automationProtocol === './protocol-stub.js'
+
+    if (!isStub && isMultiRemote && 'instances' in config && config.instances) {
         log.debug('attach to multi-remote sessions')
         const browser = await attachMultiRemote(
             getMultiRemoteAttachOptions(config as ConfigWithSessionId, capabilities as Capabilities.RequestedMultiRemoteCapabilities),
@@ -80,7 +86,7 @@ export async function initializeInstance (
     /**
      * check if config has sessionId and attach it to a running session if so
      */
-    if ('sessionId' in config) {
+    if (!isStub && 'sessionId' in config) {
         log.debug(`attach to session with id ${config.sessionId}`)
         config.capabilities = sanitizeCaps(capabilities as WebdriverIO.Capabilities)
 

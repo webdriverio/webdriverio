@@ -122,6 +122,23 @@ describe('utils', () => {
             expect(attach).toHaveBeenCalledTimes(0)
         })
 
+        it('creates the browser stub of a watch rerun without attaching to its sessions', async () => {
+            const automationProtocol = './protocol-stub.js'
+            await initializeInstance(
+                { automationProtocol, instances: { browserA: { sessionId: 'session-a' } } } as unknown as ConfigWithSessionId,
+                { browserA: { capabilities: { browserName: 'chrome' } } },
+                true
+            )
+            await initializeInstance(
+                { automationProtocol, sessionId: '123' } as unknown as ConfigWithSessionId,
+                { browserName: 'chrome' }
+            )
+            expect(attachMultiRemote).toHaveBeenCalledTimes(0)
+            expect(attach).toHaveBeenCalledTimes(0)
+            expect(multiRemote).toHaveBeenCalledTimes(1)
+            expect(remote).toHaveBeenCalledTimes(1)
+        })
+
         it('names the instance that has no session to attach to', async () => {
             await expect(initializeInstance(
                 { instances: { browserA: { sessionId: 'session-a' } } } as unknown as ConfigWithSessionId,
