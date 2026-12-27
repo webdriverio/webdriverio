@@ -17,13 +17,8 @@ const log = logger('WebDriverInterception')
 
 const DEFAULT_SPY_COLLECTED_BODY_SIZE = 10 * 1024 * 1024
 
-/**
- * the session id that each browser subscribed to the network events and added a data
- * collector for. Each session needs its own: a second session in the same process, a
- * new session after `reloadSession()` and each multi-remote instance. A WeakMap keeps
- * one entry per browser object, so ended sessions are not retained.
- */
-const subscribedSessions = new WeakMap<WebdriverIO.Browser, string | undefined>()
+// Concurrent mocks share setup. reloadSession() reuses the browser with a new session id.
+const subscriptions = new WeakMap<WebdriverIO.Browser, { sessionId: string, ready: Promise<void> }>()
 
 let registeredMocks = 0
 
@@ -198,6 +193,31 @@ export default class WebDriverInterception {
         }
     }
 
+    static async #subscribe(browser: WebdriverIO.Browser, collectData: boolean) {
+        await browser.sessionSubscribe({
+            events: [
+                'network.beforeRequestSent',
+                'network.responseStarted',
+                'network.responseCompleted',
+                'network.fetchError',
+                'browsingContext.contextCreated'
+            ]
+        })
+        if (collectData) {
+            try {
+                await browser.networkAddDataCollector({
+                    dataTypes: ['request', 'response'],
+                    maxEncodedDataSize: typeof browser.options.maxSpyCollectedBodySize === 'number'
+                        ? browser.options.maxSpyCollectedBodySize
+                        : DEFAULT_SPY_COLLECTED_BODY_SIZE
+                })
+            } catch (error) {
+                log.warn(`[BiDi] network.addDataCollector not supported: ${(error as Error)?.message}`)
+            }
+        }
+        log.info('subscribed to network events')
+    }
+
     static async initiate(
         url: string | URLPattern | globalThis.URLPattern,
         filterOptions: MockFilterOptions,
@@ -206,32 +226,19 @@ export default class WebDriverInterception {
     ) {
         const pattern = parseUrlPattern(url)
         const isCollectingNetworkData = browser.options.maxSpyCollectedBodySize !== 0
-
-        if (!subscribedSessions.has(browser) || subscribedSessions.get(browser) !== browser.sessionId) {
-            await browser.sessionSubscribe({
-                events: [
-                    'network.beforeRequestSent',
-                    'network.responseStarted',
-                    'network.responseCompleted',
-                    'network.fetchError',
-                    'browsingContext.contextCreated'
-                ]
-            })
-            try {
-                if (isCollectingNetworkData) {
-                    await browser.networkAddDataCollector({
-                        dataTypes: ['request', 'response'],
-                        maxEncodedDataSize: typeof browser.options.maxSpyCollectedBodySize === 'number'
-                            ? browser.options.maxSpyCollectedBodySize
-                            : DEFAULT_SPY_COLLECTED_BODY_SIZE
-                    })
-                }
-            } catch (error) {
-                // Log a warning instead of failing the test
-                log.warn(`[BiDi] network.addDataCollector not supported: ${(error as Error)?.message}`)
+        const { sessionId } = browser
+        let subscription = subscriptions.get(browser)
+        if (!subscription || subscription.sessionId !== sessionId) {
+            subscription = { sessionId, ready: this.#subscribe(browser, isCollectingNetworkData) }
+            subscriptions.set(browser, subscription)
+        }
+        try {
+            await subscription.ready
+        } catch (error) {
+            if (subscriptions.get(browser) === subscription) {
+                subscriptions.delete(browser)
             }
-            log.info('subscribed to network events')
-            subscribedSessions.set(browser, browser.sessionId)
+            throw error
         }
 
         /**
