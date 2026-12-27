@@ -1,5 +1,5 @@
 import { waitForReachableInView } from '../element/reachable.js'
-import { act, getCenter } from '../../screen.js'
+import { act, getCenter, getInViewInLastLook } from '../../screen.js'
 import type { Session } from '../../types.js'
 import { performActions } from '../browser/performActions.js'
 
@@ -16,16 +16,42 @@ const isNumber = (value: unknown): value is number => typeof value === 'number' 
 const MAX_DRAG_SECONDS = 60
 
 /**
- * the middle of the part of an element that is on the screen, once it is
- * visible, enabled, not moving and on the screen. On iOS one that is
- * scrolled away is swiped there first, as XCTest does, see
- * `waitForReachableInView`
+ * the part of an element that is on the screen, once it is visible,
+ * enabled, not moving and on the screen. On iOS one that is scrolled away
+ * is swiped there first, as XCTest does, see `waitForReachableInView`
  */
-async function getElementCenter (session: Session, name: string, elementId: unknown) {
+async function reachElement (session: Session, name: string, elementId: unknown) {
     if (typeof elementId !== 'string') {
         throw new TypeError(`The element of "mobile: ${name}" must be the id of an element, got ${JSON.stringify(elementId)}`)
     }
-    return getCenter((await waitForReachableInView(session, elementId)).inView)
+    return waitForReachableInView(session, elementId)
+}
+
+/**
+ * The middles of the parts of two elements that are on the screen, see
+ * `reachElement`, for a drag from one to the other.
+ * - When the second element had to be swiped onto the screen, the swipes
+ *   moved the first one too, if they share a parent that scrolls. So its
+ *   place is read again, from the look of the second wait, without a new
+ *   call.
+ * - When the swipes took the first element off the screen, it fails: the
+ *   two have to be on the screen together. XCTest presses the place where
+ *   the first element was before the swipes and drags from there, which
+ *   moves other content (checked on 2026-12-27 with Appium and the demo
+ *   app; decided on 2026-12-27 to fail instead).
+ */
+async function getElementCenters (session: Session, name: string, fromElementId: unknown, toElementId: unknown) {
+    const from = await reachElement(session, name, fromElementId)
+    const to = await reachElement(session, name, toElementId)
+    let fromInView: typeof from.inView | undefined = from.inView
+    if (to.swiped) {
+        fromInView = await getInViewInLastLook(session, fromElementId as string)
+    }
+    if (!fromInView) {
+        const { using, value } = session.elements.getQuery(fromElementId as string)
+        throw new Error(`"mobile: ${name}": the element of fromElementId with the selector "${value}" (${using}) left the screen when the element of toElementId was swiped onto it. Both elements have to be on the screen together`)
+    }
+    return { from: getCenter(fromInView), to: getCenter(to.inView) }
 }
 
 /**
@@ -36,6 +62,9 @@ async function getElementCenter (session: Session, name: string, elementId: unkn
  * of XCTest. One `device.io.gesture`, as `browser.action('pointer')`.
  * - From `fromElementId` to `toElementId`, the middle of each, or from
  *   `fromX`, `fromY` to `toX`, `toY` on the screen.
+ * - Both elements have to be on the screen together: when the swipe to
+ *   `toElementId` takes `fromElementId` off the screen, it fails without a
+ *   gesture, where XCTest drags from the old place, see `getElementCenters`.
  * Mobilewright: `screen.gesture()`. mobilecli: `device.io.gesture`
  */
 export async function mobileDragFromToWithVelocity (session: Session, params: ScriptParams = {}) {
@@ -56,8 +85,7 @@ export async function mobileDragFromToWithVelocity (session: Session, params: Sc
         if (toElementId === undefined) {
             throw new Error(`"mobile: ${name}" needs a toElementId together with the fromElementId`)
         }
-        from = await getElementCenter(session, name, fromElementId)
-        to = await getElementCenter(session, name, toElementId)
+        ({ from, to } = await getElementCenters(session, name, fromElementId, toElementId))
     } else {
         if (![fromX, fromY, toX, toY].every(isNumber)) {
             throw new Error(`"mobile: ${name}" needs a fromElementId and a toElementId, or the numbers fromX, fromY, toX and toY`)

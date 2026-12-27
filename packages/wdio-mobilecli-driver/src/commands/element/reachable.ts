@@ -51,11 +51,14 @@ export async function waitForReachable (session: Session, elementId: string): Pr
  * Not for pointer actions: WebDriver does not scroll for them.
  * - The second wait uses the look of the first, so an element on the
  *   screen costs the same calls as `waitForInView`.
+ * - `swiped` says whether it swiped: the swipes also move the other
+ *   elements in the same parent, see `mobileDragFromToWithVelocity`.
  */
 export async function waitForReachableInView (session: Session, elementId: string) {
     const node = await waitForActionable(session, elementId)
-    if (await isScrolledAway(session, node)) {
+    const swiped = await isScrolledAway(session, node)
+    if (swiped) {
         await swipeOntoScreen(session, elementId)
     }
-    return waitForInView(session, elementId)
+    return { ...await waitForInView(session, elementId), swiped }
 }

@@ -163,6 +163,30 @@ export async function readNode (session: Session, elementId: string): Promise<Tr
 }
 
 /**
+ * The part of an element that is on the screen in the last look, without
+ * a new one, `undefined` if no part of it is on the screen or the look
+ * does not have it. Only right after a wait for an element, whose last
+ * look showed a screen that holds still. Without a last look, a new one.
+ * @throws `no such element` if the id is not of this session
+ */
+export async function getInViewInLastLook (session: Session, elementId: string): Promise<TreeNode['rect'] | undefined> {
+    let node: TreeNode | null
+    if (session.lastDump) {
+        try {
+            node = session.elements.resolve(elementId, session.lastDump.tree, session.device.platform)
+        } catch (error) {
+            if (error instanceof ElementError && error.name === 'stale element reference') {
+                return undefined
+            }
+            throw error
+        }
+    } else {
+        node = await getNode(session, elementId)
+    }
+    return node && isNodeVisible(node) ? getInViewRect(session, node.rect) : undefined
+}
+
+/**
  * The size of the screen as the device is held now. `session.device` has
  * the size of the start of the session, which is wrong after a rotation.
  */

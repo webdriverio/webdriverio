@@ -2,7 +2,7 @@ import path from 'node:path'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
 import { performActions } from '../../../src/commands/browser/performActions.js'
-import { mobileDragFromToForDuration } from '../../../src/commands/mobile/drag.js'
+import { mobileDragFromToForDuration, mobileDragFromToWithVelocity } from '../../../src/commands/mobile/drag.js'
 import { zoom } from '../../../src/commands/mobile/pinch.js'
 import { doubleClickElement, mobileLongPress, mobileTap } from '../../../src/commands/mobile/tap.js'
 import { mobileTwoFingerTap } from '../../../src/commands/mobile/touches.js'
@@ -20,9 +20,10 @@ afterEach(() => {
 
 /**
  * A form that scrolls, with a target at `targetY` until mobilecli scrolled
- * it onto the screen at y 600.
+ * it onto the screen at y 600. With `sourceY`, a source in the same form
+ * that the swipe moves the same distance.
  */
-function setUp (targetY: number, { device = IOS_DEVICE, wait }: { device?: typeof IOS_DEVICE, wait?: { timeout: number, interval: number } } = {}) {
+function setUp (targetY: number, { device = IOS_DEVICE, wait, sourceY }: { device?: typeof IOS_DEVICE, wait?: { timeout: number, interval: number }, sourceY?: number } = {}) {
     const state = { scrolled: false }
     const scrollUntil = vi.fn(() => {
         state.scrolled = true
@@ -30,7 +31,13 @@ function setUp (targetY: number, { device = IOS_DEVICE, wait }: { device?: typeo
     })
     const form = (): TreeNode[] => [{
         type: 'ScrollView', identifier: 'form', label: 'form', rect: { x: 0, y: 0, width: 402, height: 784 },
-        children: [{ type: 'Button', identifier: 'target', label: 'target', rect: { x: 100, y: state.scrolled ? 600 : targetY, width: 200, height: 40 } }]
+        children: [
+            { type: 'Button', identifier: 'target', label: 'target', rect: { x: 100, y: state.scrolled ? 600 : targetY, width: 200, height: 40 } },
+            ...(sourceY === undefined ? [] : [{
+                type: 'Button', identifier: 'source', label: 'source',
+                rect: { x: 100, y: state.scrolled ? sourceY - (targetY - 600) : sourceY, width: 200, height: 40 }
+            }])
+        ]
     }]
     const fetchMock = mockServer({
         'device.dump.ui': () => ({ elements: form() }),
@@ -132,5 +139,56 @@ describe('a gesture on an element that is scrolled away on iOS', () => {
 
         expect(scrollUntil).not.toHaveBeenCalled()
         expect(getMethods(fetchMock)).not.toContain('info')
+    })
+})
+
+describe('a drag from one element to another that is scrolled away on iOS', () => {
+    const drag = { pressDuration: 0.5, holdDuration: 0.1, velocity: 500 }
+
+    it('starts the drag where the swipe moved the source to, without an extra call', async () => {
+        // the swipe moves the form up 600 points: the source from y 700 to 100
+        const { fetchMock, session } = setUp(1200, { sourceY: 700 })
+        const source = await findElementId(session, 'accessibility id', 'source')
+        const target = await findElementId(session, 'accessibility id', 'target')
+        fetchMock.mockClear()
+
+        await mobileDragFromToWithVelocity(session, { fromElementId: source, toElementId: target, ...drag })
+
+        // the same calls as before the source was read again: it comes from the last look of the target's wait
+        expect(getMethods(fetchMock)).toEqual([
+            'dump.ui', 'dump.ui', 'info', 'dump.ui', 'dump.ui', 'info', 'dump.ui', 'dump.ui', 'info', 'dump.ui',
+            'io.scrollUntil', 'dump.ui', 'dump.ui', 'info', 'io.gesture'
+        ])
+        const actions = getActions(fetchMock)
+        expect(actions.map(({ method }) => method)).toEqual(['scrollUntil', 'gesture'])
+        const moves = (actions[1].actions as GestureAction[]).filter(({ type }) => type === 'pointerMove')
+        expect(moves[0]).toEqual(expect.objectContaining({ x: 200, y: 120 }))
+        expect(moves.at(-1)).toEqual(expect.objectContaining({ x: 200, y: 620 }))
+    })
+
+    it('fails without a gesture when the swipe takes the source off the screen: both have to be on the screen together', async () => {
+        // the swipe moves the source from y 100 to -500
+        const { fetchMock, session } = setUp(1200, { sourceY: 100 })
+        const source = await findElementId(session, 'accessibility id', 'source')
+        const target = await findElementId(session, 'accessibility id', 'target')
+
+        await expect(mobileDragFromToWithVelocity(session, { fromElementId: source, toElementId: target, ...drag }))
+            .rejects.toThrow('"mobile: dragFromToWithVelocity": the element of fromElementId with the selector "source" (accessibility id) left the screen when the element of toElementId was swiped onto it. Both elements have to be on the screen together')
+
+        expect(getActions(fetchMock).map(({ method }) => method)).toEqual(['scrollUntil'])
+    })
+
+    it('keeps the place of the source when the target needs no swipe', async () => {
+        const { fetchMock, session } = setUp(600, { sourceY: 100 })
+        const source = await findElementId(session, 'accessibility id', 'source')
+        const target = await findElementId(session, 'accessibility id', 'target')
+
+        await mobileDragFromToWithVelocity(session, { fromElementId: source, toElementId: target, ...drag })
+
+        const actions = getActions(fetchMock)
+        expect(actions.map(({ method }) => method)).toEqual(['gesture'])
+        const moves = (actions[0].actions as GestureAction[]).filter(({ type }) => type === 'pointerMove')
+        expect(moves[0]).toEqual(expect.objectContaining({ x: 200, y: 120 }))
+        expect(moves.at(-1)).toEqual(expect.objectContaining({ x: 200, y: 620 }))
     })
 })
