@@ -16,5 +16,12 @@ runs:
         path: ${{ inputs.path }}
 
     - name: Extract Archive
+      if: runner.os != 'Windows'
       run: unzip -q -o ${{ inputs.path }}/${{ inputs.filename }} -d ${{ inputs.path }}
       shell: bash
+
+    # the bash of the Windows runner image has no `unzip`
+    - name: Extract Archive (Windows)
+      if: runner.os == 'Windows'
+      run: Expand-Archive -Force -Path "${{ inputs.path }}/${{ inputs.filename }}" -DestinationPath "${{ inputs.path }}"
+      shell: pwsh
