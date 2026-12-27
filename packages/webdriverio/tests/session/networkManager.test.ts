@@ -73,6 +73,20 @@ describe('NetworkManager', () => {
         expect(manager.getRequestResponseData('first')).toBeUndefined()
     })
 
+    it('keeps requests from a blob page out of other tabs', () => {
+        navigate('A', 'first')
+        navigate('B', 'other')
+        browser.emit('browsingContext.navigationStarted', {
+            context: 'A', navigation: 'blob', url: 'blob:http://example.test/id', timestamp: 2
+        })
+        browser.emit('network.beforeRequestSent', subresource('A', 'image'))
+
+        expect(manager.getRequestResponseData('other')?.children).toEqual([])
+        navigate('A', 'next')
+        browser.emit('network.beforeRequestSent', subresource('A', 'script'))
+        expect(manager.getPendingRequests('next').map((r) => r.id)).toEqual(['script'])
+    })
+
     it('keeps a navigation readable until overlapping commands have finished', () => {
         const release = manager.retainNavigations('A')
         navigate('A', 'first')
@@ -105,6 +119,18 @@ describe('NetworkManager', () => {
         manager.removeListeners()
         expect(browser.listenerCount('browsingContext.contextDestroyed')).toBe(0)
         expect(manager.getRequestResponseData('first')).toBeUndefined()
+    })
+
+    it('accepts a navigation id first reported with the response on older Chrome', () => {
+        browser.emit('browsingContext.navigationStarted', { context: 'A', navigation: null, url: '', timestamp: 1 })
+        const request = subresource('A', 'document')
+        browser.emit('network.responseCompleted', {
+            ...request, navigation: 'first',
+            response: { url: request.request.url, status: 200, headers: [] }
+        })
+        expect(manager.getRequestResponseData('UNKNOWN_NAVIGATION_ID')).toMatchObject({
+            navigation: 'first', response: { status: 200 }
+        })
     })
 
     it('falls back to the last navigation overall for unknown contexts', () => {

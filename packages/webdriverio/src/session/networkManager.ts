@@ -182,11 +182,11 @@ export class NetworkManager extends SessionManager {
             return
         }
         this.#retireNavigation(log.context)
+        this.#lastNavigationByContext.set(log.context, log.navigation)
         if (!isTrackedNavigationUrl(log.url)) {
             return
         }
         this.#lastNetworkId = log.navigation
-        this.#lastNavigationByContext.set(log.context, log.navigation)
         this.#requests.set(log.navigation, {
             url: log.url,
             headers: {},
@@ -211,20 +211,19 @@ export class NetworkManager extends SessionManager {
     }
 
     #findRootRequest (navigationId: string | null, context?: string | null) {
-        const response = this.#requests.get(navigationId || UNKNOWN_NAVIGATION_ID)
+        const response = navigationId && this.#requests.get(navigationId)
         if (response) {
             return response
         }
 
         /**
-         * Subresources carry no navigation id: attribute them to the last navigation
-         * of their own context so parallel tabs don't share one. Iframe contexts are
-         * not tracked and fall through to the global fallback below.
+         * A subresource inherits its context's navigation. Even an untracked page
+         * like a blob URL has an id, so only unknown contexts (e.g. iframes)
+         * can fall back to another page.
          */
-        const contextNavigation = context ? this.#lastNavigationByContext.get(context) : undefined
-        const contextRequest = contextNavigation ? this.#requests.get(contextNavigation) : undefined
-        if (contextRequest) {
-            return contextRequest
+        const id = context && this.#lastNavigationByContext.get(context)
+        if (id) {
+            return this.#requests.get(id)
         }
 
         /**
