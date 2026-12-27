@@ -339,6 +339,17 @@ export const TESTRUNNER_DEFAULTS: Options.Definition<Options.Testrunner & { capa
     afterAssertion: HOOK_DEFINITION
 }
 
+/**
+ * longest delay a Node.js timer supports, a longer one fires after 1ms
+ */
+export const MAX_TIMER_DELAY = 2 ** 31 - 1
+
+/**
+ * how long the launcher waits for the workers to stop after `globalTimeout` elapsed, before
+ * it ends the test run without them. The local runner force kills a worker after 7 seconds.
+ */
+export const WORKER_TERMINATION_TIMEOUT = 10000
+
 export const WORKER_GROUPLOGS_MESSAGES = {
     normalExit: (cid: string) => `\n***** List of steps of WorkerID=[${cid}] *****`,
     exitWithError: (cid: string) => `\n***** List of steps of WorkerID=[${cid}] that preceded the error above *****`

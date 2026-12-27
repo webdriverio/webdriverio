@@ -458,7 +458,9 @@ If you want your test run to stop after a specific number of test failures, use 
 
 Maximum time in milliseconds the test run may take. The time is counted from the moment the first spec file starts, so `onPrepare` and driver setup do not count against it.
 
-When the time is up, WebdriverIO starts no further spec files, ends the WebDriver sessions of the running ones gracefully, runs the `onComplete` hooks, and exits with code `1`. Set it a few minutes below the timeout of your CI job, so that reporters that generate their report in `onComplete`, e.g. the Allure reporter, still get to write it before the CI job is killed. It is ignored in watch mode.
+When the time is up, WebdriverIO starts no further spec files, ends the WebDriver sessions of the running ones, stops their workers, runs the `onComplete` hooks, and exits with code `1`. Spec files that were stopped are reported as failed and are not retried. Set it a few minutes below the timeout of your CI job, so that reporters that generate their report in `onComplete`, e.g. the Allure reporter, still get to write it before the CI job is killed. It is ignored in watch mode.
+
+A worker that is stopped gets 5 seconds to finish its hooks and reporters. A spec file that is waiting on the browser fails on its next command and reports that failure. A spec file that is not waiting on the browser, e.g. during a long `browser.pause()`, is interrupted as with `Ctrl+C`, and its reporters may not have written a report for it. Stopping the run can take up to 15 seconds, so leave room for that as well.
 
 ```ts
 export const config: WebdriverIO.Config = {

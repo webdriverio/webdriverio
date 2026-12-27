@@ -1236,6 +1236,40 @@ const globalTimeout = async () => {
 }
 
 /**
+ * a spec file that waits on the browser when `globalTimeout` elapses fails on its next
+ * command, so its reporters still write their report before `onComplete` runs
+ */
+const globalTimeoutReport = async () => {
+    const outputDir = path.resolve(__dirname, 'helpers', 'global-timeout')
+    await fs.rm(outputDir, { recursive: true, force: true })
+    let reporterLogsOnComplete = ''
+    const start = Date.now()
+    const failed = await launch('globalTimeoutReport', baseConfig, {
+        specs: [path.resolve(__dirname, 'global-timeout', 'waiting.js')],
+        globalTimeout: 3000,
+        // the spec file is stopped, not retried
+        specFileRetries: 1,
+        mochaOpts: { ui: 'bdd', timeout: 60000 },
+        reporters: [['smoke-test', { outputDir }]],
+        onComplete: [async () => {
+            reporterLogsOnComplete = (await fs.readFile(path.join(outputDir, 'wdio-0-0-smoke-test-reporter.log'))).toString()
+        }]
+    }).then(
+        () => false,
+        () => true
+    )
+    const duration = Date.now() - start
+    await fs.rm(outputDir, { recursive: true, force: true })
+
+    assert.equal(failed, true, 'Expected the run to fail after the globalTimeout')
+    assert.ok(
+        reporterLogsOnComplete.trim().endsWith('onRunnerEnd'),
+        `expected the report to be complete when onComplete runs, got:\n${reporterLogsOnComplete}`
+    )
+    assert.ok(duration < 15000, `Expected the run to stop well before the 20s spec ended, took ${duration}ms`)
+}
+
+/**
  * specfile-level retries (fail)
  */
 const retryFail = async () => {
@@ -1864,6 +1898,7 @@ const jasmineAfterHookArgsValidation = async () => {
         retryFail,
         retryPass,
         globalTimeout,
+        globalTimeoutReport,
         customReporterString,
         customReporterObject,
         sessionGoneReport,

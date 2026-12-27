@@ -324,12 +324,12 @@ describe('launcher', () => {
             expect(await run).toBe(1)
         })
 
-        it('should interrupt running workers and wait for them to end', async () => {
+        it('should have the runner stop running workers and wait for them to end', async () => {
             launcher.configParser.getConfig = vi.fn().mockReturnValue({ onWorkerEnd: vi.fn() })
-            const kill = vi.fn()
+            const terminateWorkers = vi.fn().mockResolvedValue(undefined)
             launcher.runner = {
                 shutdown: vi.fn().mockResolvedValue(true),
-                workerPool: { '0-0': { kill } }
+                terminateWorkers
             } as any
             launcher['_runSpecs'] = vi.fn().mockReturnValue(false)
             const run = launcher['_runMode']({ specs: ['./'], globalTimeout: 1000, shard } as any, [caps])
@@ -338,7 +338,7 @@ describe('launcher', () => {
             run.then(onSettled)
 
             await vi.advanceTimersByTimeAsync(1000)
-            expect(kill).toBeCalledWith('SIGINT')
+            expect(terminateWorkers).toBeCalledTimes(1)
             expect(onSettled).not.toBeCalled()
 
             // like the real `_runSpecs` once the exit routine was triggered
@@ -403,6 +403,96 @@ describe('launcher', () => {
             releaseWorkerEnd()
             await ending
             expect(await result).toBe(1)
+        })
+
+        it('should end the run if a worker can not be stopped', async () => {
+            // e.g. a runner without `terminateWorkers` whose worker keeps running
+            launcher.runner = { shutdown: vi.fn().mockResolvedValue(true) } as any
+            launcher['_runSpecs'] = vi.fn().mockReturnValue(false)
+            const run = launcher['_runMode']({ specs: ['./'], globalTimeout: 1000, shard } as any, [caps])
+            launcher['_schedule'][0].runningInstances = 1
+            const onSettled = vi.fn()
+            run.then(onSettled)
+
+            await vi.advanceTimersByTimeAsync(1000 + 9999)
+            expect(onSettled).not.toBeCalled()
+
+            await vi.advanceTimersByTimeAsync(1)
+            expect(await run).toBe(1)
+            expect(logger('@wdio/cli:launcher').warn).toBeCalledWith(expect.stringContaining('1 worker(s) did not stop'))
+        })
+
+        it('should wait for a pending onWorkerEnd hook if no worker runs when the timeout elapses', async () => {
+            let releaseWorkerEnd = () => {}
+            const onWorkerEnd = vi.fn(() => new Promise<void>((resolve) => { releaseWorkerEnd = resolve }))
+            launcher.configParser.getConfig = vi.fn().mockReturnValue({ maxInstances: 1, onWorkerEnd: [onWorkerEnd] })
+            launcher.runner = { shutdown: vi.fn().mockResolvedValue(true) } as any
+            launcher['_runSpecs'] = vi.fn().mockReturnValue(false)
+            const run = launcher['_runMode']({ specs: ['./'], globalTimeout: 1000, shard } as any, [caps])
+            launcher['_schedule'][0].runningInstances = 1
+            const onSettled = vi.fn()
+            run.then(onSettled)
+
+            // the only worker has ended, its onWorkerEnd hook is still busy
+            const ending = launcher['_endHandler']({ cid: '0-0', exitCode: 0, specs: ['/a.js'], retries: 0 })
+            await vi.advanceTimersByTimeAsync(0)
+            expect(launcher['_getNumberOfRunningInstances']()).toBe(0)
+
+            launcher['_runSpecs'] = vi.fn().mockReturnValue(true)
+            await vi.advanceTimersByTimeAsync(1000)
+            expect(onSettled).not.toBeCalled()
+
+            releaseWorkerEnd()
+            await ending
+            expect(await run).toBe(1)
+        })
+
+        it('should not retry a spec file that was stopped by the timeout', async () => {
+            launcher.configParser.getConfig = vi.fn().mockReturnValue({ onWorkerEnd: vi.fn() })
+            launcher.runner = { shutdown: vi.fn().mockResolvedValue(true) } as any
+            launcher['_runSpecs'] = vi.fn().mockReturnValue(false)
+            const run = launcher['_runMode']({ specs: ['./'], globalTimeout: 1000, shard } as any, [caps])
+            launcher['_schedule'][0].runningInstances = 1
+            launcher.interface!.emit = vi.fn()
+
+            await vi.advanceTimersByTimeAsync(1000)
+            launcher['_runSpecs'] = vi.fn().mockReturnValue(true)
+            await launcher['_endHandler']({ cid: '0-0', exitCode: 130, specs: ['/a.js'], retries: 2 })
+
+            expect(await run).toBe(1)
+            expect(launcher['_getNumberOfSpecsLeft']()).toBe(0)
+            expect(launcher['_runnerFailed']).toBe(1)
+            expect(launcher.interface!.emit).toBeCalledWith('job:end', { cid: '0-0', passed: false, retries: 2, willRetry: false })
+        })
+
+        it('should not stop a run that has already ended', async () => {
+            launcher.runner = { shutdown: vi.fn() } as any
+            launcher['_runSpecs'] = vi.fn().mockReturnValue(false)
+            const run = launcher['_runMode']({ specs: ['./'], globalTimeout: 1000, shard } as any, [caps])
+            launcher['_resolve']!(0)
+
+            await vi.advanceTimersByTimeAsync(1000)
+            expect(await run).toBe(0)
+            expect(launcher.runner!.shutdown).not.toBeCalled()
+            expect(launcher.interface!.globalTimeoutTrigger).not.toBeCalled()
+        })
+
+        it('should treat an infinite globalTimeout as no limit', async () => {
+            launcher.runner = { shutdown: vi.fn() } as any
+            launcher['_runSpecs'] = vi.fn().mockReturnValue(false)
+            launcher['_runMode']({ specs: ['./'], globalTimeout: Infinity, shard } as any, [caps])
+
+            await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
+            expect(launcher.runner!.shutdown).not.toBeCalled()
+        })
+
+        it('should not fire early for a globalTimeout longer than a timer supports', async () => {
+            launcher.runner = { shutdown: vi.fn() } as any
+            launcher['_runSpecs'] = vi.fn().mockReturnValue(false)
+            launcher['_runMode']({ specs: ['./'], globalTimeout: 2 ** 31, shard } as any, [caps])
+
+            await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
+            expect(launcher.runner!.shutdown).not.toBeCalled()
         })
 
         it('should not stop the run if no globalTimeout is set', async () => {

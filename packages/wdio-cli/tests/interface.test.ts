@@ -418,6 +418,15 @@ describe('cli interface', () => {
         })
     })
 
+    it('should count a failed job with retries left as failed if it will not be retried', () => {
+        wdioClInterface['_specFileRetries'] = 2
+        wdioClInterface.emit('job:start', { cid: '0-0', hasTests: true })
+        wdioClInterface.emit('job:end', { cid: '0-0', passed: false, retries: 2, willRetry: false })
+        expect(wdioClInterface.result.failed).toBe(1)
+        expect(wdioClInterface.result.retries).toBe(0)
+        expect(wdioClInterface.result.finished).toBe(1)
+    })
+
     describe('globalTimeoutTrigger', () => {
         it('should print the timeout and how many spec files will not start', () => {
             const [message] = wdioClInterface.globalTimeoutTrigger(1000, 3) as string[]

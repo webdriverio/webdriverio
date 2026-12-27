@@ -209,12 +209,15 @@ export default class WDIOCLInterface extends EventEmitter {
     /**
      * clear job from interface
      */
-    clearJob({ cid, passed, retries }: { cid: string, passed: boolean, retries: number }) {
+    clearJob({ cid, passed, retries, willRetry }: { cid: string, passed: boolean, retries: number, willRetry?: boolean }) {
         const job = this._jobs.get(cid)
 
         this._jobs.delete(cid)
         const retryAttempts = this._specFileRetries - retries
-        const retry = !passed && retries > 0
+        /**
+         * the launcher doesn't retry a failed spec file once the run is being stopped
+         */
+        const retry = willRetry ?? (!passed && retries > 0)
         if (!retry) {
             this.result.finished++
         }

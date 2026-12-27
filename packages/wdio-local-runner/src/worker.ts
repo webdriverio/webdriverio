@@ -12,6 +12,7 @@ import logger from '@wdio/logger'
 import runnerTransformStream from './transformStream.js'
 import ReplQueue from './replQueue.js'
 import RunnerStream from './stdStream.js'
+import { INTERRUPT_COMMAND } from './constants.js'
 
 const log = logger('@wdio/local-runner')
 const replQueue = new ReplQueue()
@@ -453,6 +454,31 @@ export default class WorkerInstance extends EventEmitter implements Workers.Work
 
         if (childProcess) {
             childProcess.kill('SIGTERM')
+        }
+    }
+
+    /**
+     * Ask the worker to stop the way it does on ctrl+c: it gets `SHUTDOWN_TIMEOUT` ms to
+     * finish reporting and then exits with code 130. The request is sent as a message, as
+     * a signal ends the process at once on Windows. Unlike `kill` this keeps the reference
+     * to the child process, so a worker that doesn't react can still be force killed.
+     */
+    interrupt(): void {
+        const { cid, childProcess, configFile, capabilities, specs, retries } = this
+        if (!childProcess) {
+            log.debug(`Worker ${cid} has no child process to interrupt`)
+            return
+        }
+
+        log.info(`Interrupting worker ${cid}`)
+        try {
+            if (childProcess.connected) {
+                childProcess.send(<Workers.WorkerCommand>{ cid, command: INTERRUPT_COMMAND, configFile, args: {}, caps: capabilities, specs, retries })
+            } else {
+                childProcess.kill('SIGINT')
+            }
+        } catch (err) {
+            log.warn(`Failed to interrupt worker ${cid}:`, err)
         }
     }
 
