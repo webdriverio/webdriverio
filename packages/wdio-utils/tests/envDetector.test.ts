@@ -115,6 +115,27 @@ describe('sessionEnvironmentDetector', () => {
             expect(flags.isMobile).toBe(false)
             expect(flags.isAppium).toBe(true)
         }
+
+        // an alternative in `firstMatch` that the server did not pick is no sign of Appium
+        for (const firstMatch of [
+            [{ browserName: 'firefox' }, { browserName: 'safari', 'appium:automationName': 'safari' }],
+            [{}],
+            []
+        ] as WebdriverIO.Capabilities[][]) {
+            expect(sessionEnvironmentDetector({
+                capabilities: geckoCaps,
+                requestedCapabilities: { alwaysMatch: {}, firstMatch }
+            }).isAppium).toBe(false)
+        }
+
+        // if every alternative has an automation name, the session is an Appium session
+        expect(sessionEnvironmentDetector({
+            capabilities: safariResponse,
+            requestedCapabilities: {
+                alwaysMatch: { platformName: 'mac' },
+                firstMatch: [{ 'appium:automationName': 'safari' }, { 'appium:automationName': 'gecko' }]
+            }
+        }).isAppium).toBe(true)
     })
 
     it('isChrome', () => {

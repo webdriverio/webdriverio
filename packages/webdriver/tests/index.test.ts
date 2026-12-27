@@ -372,6 +372,29 @@ describe('WebDriver', () => {
             expect(client.isAppium).toBe(true)
             expect(typeof client.getAppiumCommands).toBe('function')
         })
+
+        it('should have Appium commands when attaching with requested capabilities only', () => {
+            const client = WebDriver.attachToSession({
+                ...sessionOptions,
+                capabilities: { browserName: 'Safari', platformName: 'mac' },
+                requestedCapabilities: capabilities
+            }) as unknown as TestClient
+
+            expect(client.isMobile).toBe(false)
+            expect(client.isAppium).toBe(true)
+            expect(typeof client.getAppiumCommands).toBe('function')
+        })
+
+        it('should not have Appium commands when attaching to a browser session', () => {
+            const client = WebDriver.attachToSession({
+                ...sessionOptions,
+                capabilities: { browserName: 'firefox' },
+                requestedCapabilities: { browserName: 'firefox' }
+            }) as unknown as TestClient
+
+            expect(client.isAppium).toBe(false)
+            expect(client.getAppiumCommands).toBeUndefined()
+        })
     })
 
     describe('attachToSession', () => {

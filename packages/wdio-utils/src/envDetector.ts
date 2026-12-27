@@ -130,7 +130,9 @@ function isMobile(capabilities: WebdriverIO.Capabilities) {
  * for every session that picked an Appium driver through `appium:automationName`, e.g.
  * one of the Appium browser drivers (`safari`, `gecko`, `chromium`) that are not mobile.
  * A driver does not have to return the automation name in its session response, therefore
- * the automation name of the requested capabilities counts too.
+ * the automation name of the requested capabilities counts too, if it is certain that it was
+ * used: `firstMatch` holds alternatives of which the server picks one, so they only count if
+ * every one of them has an automation name.
  *
  * @param  {Object}  capabilities           caps of session response
  * @param  {Object}  requestedCapabilities  caps the session was requested with
@@ -141,13 +143,16 @@ function isAppium(
     requestedCapabilities?: Capabilities.WithRequestedCapabilities['capabilities']
 ) {
     const requested = (requestedCapabilities || {}) as Capabilities.W3CCapabilities | WebdriverIO.Capabilities
-    const candidates = 'alwaysMatch' in requested
-        ? [requested.alwaysMatch, ...(requested.firstMatch || [])]
-        : [requested]
+    const hasAutomationName = (caps?: WebdriverIO.Capabilities) => Boolean(caps && getAutomationName(caps))
+    const firstMatch = 'alwaysMatch' in requested && requested.firstMatch || []
+    const isRequested = 'alwaysMatch' in requested
+        ? hasAutomationName(requested.alwaysMatch) || (firstMatch.length > 0 && firstMatch.every(hasAutomationName))
+        : hasAutomationName(requested)
 
     return Boolean(
         capabilities && isMobile(capabilities) ||
-        [capabilities, ...candidates].some((caps) => caps && getAutomationName(caps))
+        hasAutomationName(capabilities) ||
+        isRequested
     )
 }
 
