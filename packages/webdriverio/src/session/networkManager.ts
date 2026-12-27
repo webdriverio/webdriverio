@@ -22,10 +22,13 @@ export class NetworkManager extends SessionManager {
     #browser: WebdriverIO.Browser
     #initialize: Promise<boolean>
     #requests = new Map<Context, WebdriverIO.Request>()
+    #pending = new Map<string, WebdriverIO.Request>()
+    #readers = new Map<Context, { count: number, retired: Set<string> }>()
     #lastNetworkId?: string
     #lastNavigationByContext = new Map<Context, string>()
 
     #navigationStartedListener = this.#navigationStarted.bind(this)
+    #contextDestroyedListener = ({ context }: local.BrowsingContextInfo) => this.#retireNavigation(context)
     #responseCompletedListener = this.#responseCompleted.bind(this)
     #beforeRequestSentListener = this.#beforeRequestSent.bind(this)
     #fetchErrorListener = this.#fetchError.bind(this)
@@ -49,6 +52,7 @@ export class NetworkManager extends SessionManager {
             events: [
                 'browsingContext.navigationStarted',
                 'browsingContext.fragmentNavigated',
+                'browsingContext.contextDestroyed',
                 'network.responseCompleted',
                 'network.beforeRequestSent',
                 'network.fetchError'
@@ -56,6 +60,7 @@ export class NetworkManager extends SessionManager {
         }).then(() => true, () => false)
         this.#browser.on('browsingContext.navigationStarted', this.#navigationStartedListener)
         this.#browser.on('browsingContext.fragmentNavigated', this.#navigationStartedListener)
+        this.#browser.on('browsingContext.contextDestroyed', this.#contextDestroyedListener)
         this.#browser.on('network.responseCompleted', this.#responseCompletedListener)
         this.#browser.on('network.beforeRequestSent', this.#beforeRequestSentListener)
         this.#browser.on('network.fetchError', this.#fetchErrorListener)
@@ -65,13 +70,58 @@ export class NetworkManager extends SessionManager {
         super.removeListeners()
         this.#browser.off('browsingContext.navigationStarted', this.#navigationStartedListener)
         this.#browser.off('browsingContext.fragmentNavigated', this.#navigationStartedListener)
+        this.#browser.off('browsingContext.contextDestroyed', this.#contextDestroyedListener)
         this.#browser.off('network.responseCompleted', this.#responseCompletedListener)
         this.#browser.off('network.beforeRequestSent', this.#beforeRequestSentListener)
         this.#browser.off('network.fetchError', this.#fetchErrorListener)
+        this.#pending.clear()
+        this.#requests.clear()
+        this.#lastNavigationByContext.clear()
+        this.#readers.clear()
+        this.#lastNetworkId = undefined
     }
 
     async initialize () {
         return this.#initialize
+    }
+
+    /**
+     * A page can navigate again before the command receives its navigation id
+     * or finishes waiting for network idle. Keep its requests until then.
+     */
+    retainNavigations(context: Context) {
+        const readers = this.#readers.get(context) ?? { count: 0, retired: new Set<string>() }
+        readers.count++
+        this.#readers.set(context, readers)
+        return () => {
+            if (--readers.count === 0) {
+                this.#readers.delete(context)
+                readers.retired.forEach((id) => this.#dropRequest(id))
+            }
+        }
+    }
+
+    #retireNavigation(context: Context) {
+        const id = this.#lastNavigationByContext.get(context)
+        if (!id) {
+            return
+        }
+        this.#lastNavigationByContext.delete(context)
+        const readers = this.#readers.get(context)
+        if (readers) {
+            readers.retired.add(id)
+        } else {
+            this.#dropRequest(id)
+        }
+    }
+
+    #dropRequest(id: string) {
+        for (const child of this.#requests.get(id)?.children ?? []) {
+            if (child.id && this.#pending.get(child.id) === child) {
+                this.#pending.delete(child.id)
+            }
+        }
+        this.#requests.delete(id)
     }
 
     #beforeRequestSent(log: local.NetworkBeforeRequestSentParameters) {
@@ -89,7 +139,7 @@ export class NetworkManager extends SessionManager {
         }
 
         const { request: id, headers, cookies, url } = log.request
-        request.children?.push({
+        const child = {
             id,
             url,
             headers: headerListToObject(headers),
@@ -105,8 +155,9 @@ export class NetworkManager extends SessionManager {
                 expiry: cookie.expiry,
             })),
             timestamp: log.timestamp
-        })
-
+        }
+        request.children?.push(child)
+        this.#pending.set(id, child)
     }
 
     #navigationStarted(log: local.BrowsingContextNavigationInfo) {
@@ -125,6 +176,7 @@ export class NetworkManager extends SessionManager {
              * accept that we have to accept the event without it
              */
             if (log.navigation === null && log.url === '') {
+                this.#dropRequest(UNKNOWN_NAVIGATION_ID)
                 this.#lastNetworkId = UNKNOWN_NAVIGATION_ID
                 return this.#requests.set(UNKNOWN_NAVIGATION_ID, {
                     url: '',
@@ -138,6 +190,10 @@ export class NetworkManager extends SessionManager {
             return
         }
 
+        if (this.#lastNavigationByContext.get(log.context) === log.navigation) {
+            return
+        }
+        this.#retireNavigation(log.context)
         this.#lastNetworkId = log.navigation
         this.#lastNavigationByContext.set(log.context, log.navigation)
         this.#requests.set(log.navigation, {
@@ -150,17 +206,17 @@ export class NetworkManager extends SessionManager {
         })
     }
 
-    #fetchError (log: local.NetworkFetchErrorParameters) {
-        const response = this.#findRootRequest(log.navigation, log.context)
-        if (!response) {
-            return
-        }
+    #takePending(id: string) {
+        const request = this.#pending.get(id)
+        this.#pending.delete(id)
+        return request
+    }
 
-        const request = response.children?.find((child) => child.id === log.request.request)
-        if (!request) {
-            return
+    #fetchError (log: local.NetworkFetchErrorParameters) {
+        const request = this.#takePending(log.request.request)
+        if (request) {
+            request.error = log.errorText
         }
-        request.error = log.errorText
     }
 
     #findRootRequest (navigationId: string | null, context?: string | null) {
@@ -194,51 +250,33 @@ export class NetworkManager extends SessionManager {
     }
 
     #responseCompleted (log: local.NetworkResponseCompletedParameters) {
-        const response = this.#findRootRequest(log.navigation, log.context)
-        if (!response) {
-            return
-        }
-
         /**
-         * patch for Chrome v127 and below
+         * A subrequest can finish after the next navigation has already started.
+         * Match the original child before looking up the current document.
          */
-        if (!response.navigation && response.url === '') {
-            response.url = log.request.url
-            response.navigation = log.navigation as string
-        }
-
-        /**
-         * update main WebdriverIO.Request object
-         */
-        if (log.navigation === response.navigation) {
-            if (response.url !== log.response.url) {
-                response.redirectChain?.push(response.url)
-            }
-            response.url = log.response.url
-            const { headers: requestHeaders } = log.request
-            const { fromCache, headers: responseHeaders, mimeType, status } = log.response
-            // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-            response.headers = headerListToObject(requestHeaders),
-            response.response = {
-                fromCache,
-                headers: headerListToObject(responseHeaders),
-                mimeType,
-                status
-            }
-            return
-        }
-
-        const request = response.children?.find((child) => child.id === log.request.request)
+        const child = this.#takePending(log.request.request)
+        const request = child ?? this.#findRootRequest(log.navigation, log.context)
         if (!request) {
             return
         }
-        request.response = {
-            fromCache: log.response.fromCache,
-            headers: headerListToObject(log.response.headers),
-            mimeType: log.response.mimeType,
-            status: log.response.status
+
+        if (!child) {
+            // Chrome v127 and below can report the first navigation without an id.
+            if (!request.navigation && request.url === '') {
+                request.url = log.request.url
+                request.navigation = log.navigation as string
+            }
+            if (log.navigation !== request.navigation) {
+                return
+            }
+            if (request.url !== log.response.url) {
+                request.redirectChain?.push(request.url)
+            }
+            request.url = log.response.url
+            request.headers = headerListToObject(log.request.headers)
         }
-        response.children?.push(request)
+        const { fromCache, headers, mimeType, status } = log.response
+        request.response = { fromCache, headers: headerListToObject(headers), mimeType, status }
     }
 
     getRequestResponseData(navigationId: string) {

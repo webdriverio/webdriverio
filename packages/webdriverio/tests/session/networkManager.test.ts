@@ -40,8 +40,60 @@ describe('NetworkManager', () => {
             response: { url: 'http://sub.test/sub-1', fromCache: false, headers: [], mimeType: 'text/css', status: 200 }
         })
         expect(manager.getPendingRequests('nav-A')).toEqual([])
-        expect(manager.getRequestResponseData('nav-A')?.children?.[0].response?.status).toBe(200)
+        expect(manager.getRequestResponseData('nav-A')?.children).toMatchObject([
+            { id: 'sub-1', response: { status: 200 } }
+        ])
         expect(manager.getRequestResponseData('nav-B')?.children).toEqual([])
+    })
+
+    it('drops superseded and closed navigations without changing returned requests', () => {
+        navigate('A', 'first')
+        const first = manager.getRequestResponseData('first')
+        browser.emit('network.beforeRequestSent', subresource('A', 'image'))
+        navigate('B', 'other')
+        navigate('A', 'second')
+
+        expect(manager.getRequestResponseData('first')).toBeUndefined()
+        expect(first?.children?.map((r) => r.id)).toEqual(['image'])
+        browser.emit('network.fetchError', { ...subresource('A', 'image'), errorText: 'stale' })
+        expect(first?.children?.[0].error).toBeUndefined()
+        browser.emit('browsingContext.contextDestroyed', { context: 'A' })
+        expect(manager.getRequestResponseData('second')).toBeUndefined()
+        expect(manager.getRequestResponseData('other')?.navigation).toBe('other')
+    })
+
+    it('keeps a navigation readable until overlapping commands have finished', () => {
+        const release = manager.retainNavigations('A')
+        navigate('A', 'first')
+        browser.emit('network.beforeRequestSent', subresource('A', 'image'))
+        browser.emit('network.beforeRequestSent', subresource('A', 'script'))
+        const finish = manager.retainNavigations('A')
+        navigate('A', 'second')
+        navigate('A', 'third')
+        finish()
+
+        browser.emit('network.responseCompleted', {
+            ...subresource('A', 'image'),
+            response: { status: 200, headers: [] }
+        })
+        browser.emit('network.fetchError', { ...subresource('A', 'script'), errorText: 'aborted' })
+        expect(manager.getPendingRequests('first')).toEqual([])
+        expect(manager.getRequestResponseData('first')?.children).toMatchObject([
+            { id: 'image', response: { status: 200 } },
+            { id: 'script', error: 'aborted' }
+        ])
+        expect(manager.getRequestResponseData('third')?.children).toEqual([])
+        release()
+        expect(manager.getRequestResponseData('first')).toBeUndefined()
+        expect(manager.getRequestResponseData('second')).toBeUndefined()
+        expect(manager.getRequestResponseData('third')?.navigation).toBe('third')
+    })
+
+    it('unregisters lifecycle events and drops request data on teardown', () => {
+        navigate('A', 'first')
+        manager.removeListeners()
+        expect(browser.listenerCount('browsingContext.contextDestroyed')).toBe(0)
+        expect(manager.getRequestResponseData('first')).toBeUndefined()
     })
 
     it('falls back to the last navigation overall for unknown contexts', () => {

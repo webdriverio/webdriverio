@@ -32,6 +32,7 @@ const scriptContaining = (text: string) => expect.toSatisfy((script: unknown) =>
 vi.mock('../../../src/session/networkManager.js', () => ({
     getNetworkManager: vi.fn().mockReturnValue({
         initialize: vi.fn(),
+        retainNavigations: vi.fn().mockReturnValue(vi.fn()),
         getPendingRequests: vi.fn().mockReturnValue([]),
         getRequestResponseData: vi.fn().mockResolvedValue({ url: 'https://example.com' })
     })
