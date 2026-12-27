@@ -179,7 +179,16 @@ describe('watcher', () => {
         expect(watcher['_launcher']).toBeDefined()
     })
 
-    it('should run initial suite when starting watching', async () => {
+    it.each([
+        { mode: 'standalone', capabilities: [{ browserName: 'chrome' }] },
+        {
+            mode: 'multi-remote',
+            capabilities: {
+                left: { capabilities: { browserName: 'chrome' } },
+                right: { capabilities: { browserName: 'firefox' } }
+            }
+        }
+    ])('should watch the configured specs and run the initial suite in $mode mode', async ({ capabilities }) => {
         const fooPath = testPath('foo')
         const barPath = testPath('bar')
         const wdioConf = path.join(__dirname, '__fixtures__', 'wdio.conf')
@@ -194,7 +203,7 @@ describe('watcher', () => {
                 getConfig: vi.fn().mockReturnValue({ filesToWatch: ['./foobar'] }),
                 initialize: vi.fn(),
                 getSpecs: vi.fn().mockReturnValue([toFileUrl(fooPath), toFileUrl(barPath)]),
-                getCapabilities: vi.fn().mockReturnValue([{ browserName: 'chrome' }])
+                getCapabilities: vi.fn().mockReturnValue(capabilities)
             },
             runner: {
                 workerPool: {
@@ -204,6 +213,7 @@ describe('watcher', () => {
         } as any
         await watcher.watch()
 
+        expect(watcher['_launcher'].run).toHaveBeenCalledOnce()
         expect(chokidar.watch).toHaveBeenCalledTimes(2)
         expect(chokidar.watch).toBeCalledWith([fooPath, barPath], expect.any(Object))
         expect(chokidar.watch).toBeCalledWith([expect.stringContaining('foobar')], expect.any(Object))
