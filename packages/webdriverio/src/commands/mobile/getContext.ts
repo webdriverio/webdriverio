@@ -140,9 +140,10 @@ export async function getContext(
         return currentAppiumContext
     }
 
-    delete options.returnDetailedContext
+    // Copy instead of deleting the key, so the caller can reuse the options object
+    const { returnDetailedContext: _, ...contextOptions } = options
 
-    return getDetailedContext(browser, currentAppiumContext as string, options)
+    return getDetailedContext(browser, currentAppiumContext as string, contextOptions)
 }
 
 async function getDetailedContext(
