@@ -406,17 +406,20 @@ describe('groupLogsByTestSpec', () => {
         const stdout = new PassThrough()
         const createWorkerProcess = vi.spyOn(ProcessFactory.prototype, 'createWorkerProcess')
             .mockResolvedValueOnce({ on: vi.fn(), stdout, stderr: null } as any)
-        const worker = new Worker({ groupLogsByTestSpec: true } as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer(), mockXvfbManager as any)
-        await worker.startProcess()
+        try {
+            const worker = new Worker({ groupLogsByTestSpec: true } as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer(), mockXvfbManager as any)
+            await worker.startProcess()
 
-        const line = 'x'.repeat(200)
-        for (let i = 0; i < 5000; i++) {
-            stdout.write(`${line}\n`)
+            const line = 'x'.repeat(200)
+            for (let i = 0; i < 5000; i++) {
+                stdout.write(`${line}\n`)
+            }
+            stdout.end()
+
+            await vi.waitFor(() => expect(worker.logsAggregator).toHaveLength(5000))
+        } finally {
+            vi.unstubAllEnvs()
+            createWorkerProcess.mockRestore()
         }
-        stdout.end()
-
-        await vi.waitFor(() => expect(worker.logsAggregator).toHaveLength(5000))
-        vi.unstubAllEnvs()
-        createWorkerProcess.mockRestore()
     })
 })
