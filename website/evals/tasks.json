@@ -151,7 +151,7 @@
         "task": "Write a component test for a React component in the browser",
         "query": "react component testing",
         "pages": ["/docs/component-testing/react", "/docs/component-testing"],
-        "mustInclude": ["runner: 'browser'"]
+        "mustInclude": ["preset: 'react'"]
     },
     {
         "id": "mcp-setup",
@@ -173,5 +173,61 @@
         "query": "select element by text",
         "pages": ["/docs/selectors"],
         "mustInclude": ["button="]
+    },
+    {
+        "id": "jasmine-options",
+        "task": "In WebdriverIO v10 with Jasmine, what are the replacements for the old jasmineOpts.failFast and jasmineOpts.stopSpecOnExpectationFailure options?",
+        "query": "jasmineOpts failFast replacement",
+        "pages": ["/docs/v10-migration", "/docs/frameworks"],
+        "mustInclude": ["stopOnSpecFailure", "oneFailurePerSpec"]
+    },
+    {
+        "id": "strict-selectors",
+        "task": "$() now throws a StrictSelectorError when the selector matches several elements. How do I opt out for a single query, and how for the whole project?",
+        "query": "strict selector opt out",
+        "pages": ["/docs/v10-migration", "/docs/configuration", "/docs/api/browser/$", "/docs/api/element/$"],
+        "mustInclude": ["strict: false", "strictSelectors"]
+    },
+    {
+        "id": "display-server",
+        "task": "My v9 config sets autoXvfb: false and xvfbAutoInstall. What are the v10 option names, and which option keeps using Xvfb instead of the new preferred display server?",
+        "query": "display server xvfb options",
+        "pages": ["/docs/v10-migration", "/docs/headless-and-display-servers"],
+        "mustInclude": ["displayServerEnabled", "displayServerAutoInstall", "displayServer: 'xvfb'"]
+    },
+    {
+        "id": "upload-file",
+        "task": "browser.uploadFile() is gone. How do I set a file input now, and what kind of session does the replacement need?",
+        "query": "upload file input replacement",
+        "pages": ["/docs/v10-migration", "/docs/seleniumgrid", "/docs/api/element/setFiles"],
+        "mustInclude": ["setFiles", "BiDi"]
+    },
+    {
+        "id": "bidi-timeout",
+        "task": "A long browser.execute call is abandoned because the browser does not answer the WebDriver BiDi command in time. Which config option controls that response timeout and what is its default?",
+        "query": "bidi response timeout",
+        "pages": ["/docs/configuration", "/docs/v10-migration", "/docs/api/browser/setTimeout"],
+        "mustInclude": ["bidiResponseTimeout", "180"]
+    },
+    {
+        "id": "video-reporter",
+        "task": "I used wdio-video-reporter. What package replaces it, do I need to install ffmpeg myself, and which environment variable can point to the ffmpeg binary?",
+        "query": "video reporter ffmpeg",
+        "pages": ["/docs/v10-migration", "/docs/video-reporter"],
+        "mustInclude": ["@wdio/video-reporter", "FFMPEG_PATH"]
+    },
+    {
+        "id": "node-version",
+        "task": "What are the exact minimum Node.js versions (patch level) that WebdriverIO v10 requires?",
+        "query": "minimum node version",
+        "pages": ["/docs/v10-migration", "/docs/gettingstarted"],
+        "mustInclude": ["22.23.4", "24.22.1", "26.12.1"]
+    },
+    {
+        "id": "proxy-download",
+        "task": "Behind a corporate proxy with HTTPS_PROXY set, what are the two ways in v10 to make the Chrome and Firefox browser downloads use the proxy?",
+        "query": "proxy browser download",
+        "pages": ["/docs/v10-migration", "/docs/proxy"],
+        "mustInclude": ["proxy-agent", "NODE_USE_ENV_PROXY"]
     }
 ]

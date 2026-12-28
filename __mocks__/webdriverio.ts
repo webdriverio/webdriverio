@@ -29,6 +29,7 @@ export const remote = vi.fn().mockImplementation(() => {
     return getWdioMock()
 })
 export const multiRemote = vi.fn().mockImplementation(() => (getWdioMock()))
+export const attachMultiRemote = vi.fn().mockImplementation(() => ({ ...getWdioMock(), getInstance: vi.fn((name: string) => name) }))
 
 export const PARALLEL_CONTEXT_STORE_KEY = '__parallelContextStore'
 export const SevereServiceError = SevereServiceErrorImport.default

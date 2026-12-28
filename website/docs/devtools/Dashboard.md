@@ -12,7 +12,7 @@ When you run your tests, the DevTools UI automatically opens in an external brow
 
 - **Live browser preview** — watch the browser under test as commands execute.
 - **Test progress** — suites and tests update as they run.
-- **Command execution** — each action streams in as it happens. A wait appears as soon as it starts, as one row with the commands its condition issues nested under it; see [Waits](/docs/devtools/wdio/trace-mode#waits).
+- **Command execution** — each action streams in as it happens. A wait appears as soon as it starts, as one row with the commands its condition issues nested under it; see [Waits](/docs/devtools/wdio/trace-mode#waits). In WebdriverIO a page load or click (`url`, `navigateTo`, `click`, `elementClick`) also appears as soon as it starts, so a slow first page does not leave the list empty. A row that is still running reads "running" in place of its duration until it ends.
 - **Workbench tabs** — Actions and Metadata, plus Source, Log, Console, Network and Errors (each badged with a count), and Compare after a [Preserve & Rerun](/docs/devtools/wdio/preserve-and-rerun).
 
 ## Live-mode features
@@ -81,7 +81,7 @@ The Python adapter takes `enable(secrets=["...", {"env": "LOGIN_PASSWORD"}])`, `
 
 ## Configuring the dashboard window
 
-The `port`, `hostname`, and `devtoolsCapabilities` options control the DevTools UI server and the window it opens in. See the [Configuration Reference](/docs/devtools/reference) for details.
+The `port`, `hostname`, and `devtoolsCapabilities` options control the DevTools UI server and the window it opens in. See the [Configuration Reference](/docs/devtools/reference) for details. In WebdriverIO the launcher starts the server first and opens the window alongside the first test, so the tests do not wait for the window's browser to start; what they send before the window connects is shown once it does.
 
 ## Running the backend on its own
 
