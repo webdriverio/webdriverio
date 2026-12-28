@@ -12,6 +12,12 @@ import { spawnSync } from 'node:child_process'
 
 const here = path.dirname(url.fileURLToPath(import.meta.url))
 const e2eDir = path.resolve(here, '..', '..', '..')
+/**
+ * Run the bin with Node.js, not through `npx wdio`: on Windows `npx` starts the
+ * `wdio.cmd` shim of pnpm in a way that makes its `%~dp0` the current directory,
+ * so the shim looks for `@wdio/cli` next to `e2e` instead of in `node_modules`.
+ */
+const wdioBin = path.resolve(e2eDir, '..', 'packages', 'wdio-cli', 'bin', 'wdio.js')
 const md5 = (file) => crypto.createHash('md5').update(fs.readFileSync(file)).digest('hex')
 
 const RUNS = {
@@ -29,11 +35,10 @@ const RUNS = {
 
 function check (framework, { tokens, metrics: expectedMetrics }) {
     const errors = []
-    const { status } = spawnSync('pnpm', ['exec', 'wdio', 'run', './wdio/reporters/html/wdio.parallel.conf.ts'], {
+    const { status } = spawnSync(process.execPath, [wdioBin, 'run', './wdio/reporters/html/wdio.parallel.conf.ts'], {
         cwd: e2eDir,
         stdio: 'inherit',
-        env: { ...process.env, HTML_PARALLEL_FRAMEWORK: framework },
-        shell: process.platform === 'win32'
+        env: { ...process.env, HTML_PARALLEL_FRAMEWORK: framework }
     })
     if (status === 0) {
         errors.push('some tests fail on purpose, so wdio must exit with an error')

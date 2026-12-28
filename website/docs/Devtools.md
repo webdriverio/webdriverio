@@ -29,11 +29,11 @@ DevTools helps you find out why an end-to-end test fails. It shows each step's s
 
 - **[WebdriverIO](/docs/devtools/wdio)**: `@wdio/devtools-service` debugs WebdriverIO tests run with Mocha, Jasmine or Cucumber, in browsers and Appium apps.
 - **[Nightwatch](/docs/devtools/nightwatch)**: `@wdio/nightwatch-devtools` debugs Nightwatch.js tests, in browsers and Appium apps, with no change to your tests.
-- **[Selenium](/docs/devtools/selenium)**: `@wdio/selenium-devtools` debugs Selenium WebDriver tests in Node.js run with Mocha, Jest, Cucumber or a plain script.
+- **[Selenium](/docs/devtools/selenium)**: `@wdio/selenium-devtools` debugs Selenium WebDriver tests in JavaScript run with Mocha, Jest, Cucumber or a plain script.
 - **[Python Selenium](/docs/devtools/selenium)**: `selenium-devtools-py` debugs Python Selenium tests run with pytest or a plain script (see the Python tabs).
 
 To open a trace file, run `show-trace`. It ships with each adapter and with `@wdio/devtools-backend`, the server behind the dashboard ([Trace Player](/docs/devtools/trace-player)).
 
 ## Debug a Failing Test
 
-Step-by-step guides for finding why a test fails, on your machine, as a flaky test, or only in CI: [WebdriverIO](/docs/devtools/debug-webdriverio-tests), [Selenium](/docs/devtools/debug-selenium-tests) (Node.js and Python) and [Nightwatch](/docs/devtools/debug-nightwatch-tests).
+Step-by-step guides for finding why a test fails, on your machine, as a flaky test, or only in CI: [WebdriverIO](/docs/devtools/debug-webdriverio-tests), [Selenium](/docs/devtools/debug-selenium-tests) (JavaScript and Python) and [Nightwatch](/docs/devtools/debug-nightwatch-tests).
