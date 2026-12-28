@@ -11,6 +11,7 @@ vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdi
 
 vi.mock('../../../src/session/networkManager.js', () => {
     const networkManagerMock = {
+        retainNavigations: vi.fn().mockReturnValue(vi.fn()),
         getPendingRequests: vi.fn().mockReturnValue([]),
         initialize: vi.fn(),
         getRequestResponseData: vi.fn().mockResolvedValue({
@@ -340,13 +341,18 @@ describe('url', () => {
         })
 
         it('should throw error if navigation fails', async () => {
+            const release = vi.fn()
+            networkManager.retainNavigations.mockReturnValueOnce(release)
             browsingContextNavigate.mockImplementation((async () => {
                 throw new Error('navigation failed')
             }) as any)
             await expect(browser.url('http://google.com')).rejects.toThrow('navigation failed')
+            expect(release).toHaveBeenCalledTimes(1)
         })
 
         it('should wait for network idle using navigation ID', async () => {
+            const release = vi.fn()
+            networkManager.retainNavigations.mockReturnValueOnce(release)
             // Restore implementation for success
             browsingContextNavigate.mockImplementation((async () => ({
                 navigation: 'nav-123'
@@ -355,6 +361,7 @@ describe('url', () => {
             await browser.url('http://google.com', { wait: 'networkIdle' })
 
             expect(networkManager.getPendingRequests).toBeCalledWith('nav-123')
+            expect(release).toHaveBeenCalledAfter(networkManager.getPendingRequests)
             expect(browsingContextNavigate).toBeCalledWith(expect.objectContaining({
                 wait: 'complete' // Default fallback for networkIdle in browsingContextNavigate
             }))

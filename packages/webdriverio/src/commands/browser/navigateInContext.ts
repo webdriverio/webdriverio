@@ -100,6 +100,8 @@ export async function navigateInContext (
         }
     }
 
+    const network = getNetworkManager(browser)
+    const release = network.retainNavigations(contextIdValue(context))
     let navigationError: unknown
     let request: WebdriverIO.Request | undefined = undefined
     let mock: WebDriverInterception | undefined
@@ -194,8 +196,6 @@ export async function navigateInContext (
             return undefined
         }
 
-        const network = getNetworkManager(browser)
-
         /**
          * The network manager does not track `about:` / `blob:` navigations, so
          * polling pending requests for them would throw until timeout.
@@ -228,6 +228,7 @@ export async function navigateInContext (
     } catch (err) {
         navigationError = err
     } finally {
+        release()
         await restoreHeadersMock()
         if (resetPreloadScript) {
             try {
