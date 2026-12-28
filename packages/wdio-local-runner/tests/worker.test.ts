@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { PassThrough } from 'node:stream'
 import type { ChildProcess } from 'node:child_process'
 import { WritableStreamBuffer } from 'stream-buffers'
 import { describe, expect, it, vi } from 'vitest'
@@ -396,5 +397,26 @@ describe('startProcess NODE_OPTIONS', () => {
         expect(nodeOptions).toContain('--require a.js')
         expect(nodeOptions).toContain('--require b.js')
         expect(nodeOptions).toContain('--enable-source-maps')
+    })
+})
+
+describe('groupLogsByTestSpec', () => {
+    it('should collect all worker output, also beyond the stream buffers', async () => {
+        vi.stubEnv('WDIO_UNIT_TESTS', '')
+        const stdout = new PassThrough()
+        const createWorkerProcess = vi.spyOn(ProcessFactory.prototype, 'createWorkerProcess')
+            .mockResolvedValueOnce({ on: vi.fn(), stdout, stderr: null } as any)
+        const worker = new Worker({ groupLogsByTestSpec: true } as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer(), mockXvfbManager as any)
+        await worker.startProcess()
+
+        const line = 'x'.repeat(200)
+        for (let i = 0; i < 5000; i++) {
+            stdout.write(`${line}\n`)
+        }
+        stdout.end()
+
+        await vi.waitFor(() => expect(worker.logsAggregator).toHaveLength(5000))
+        vi.unstubAllEnvs()
+        createWorkerProcess.mockRestore()
     })
 })
