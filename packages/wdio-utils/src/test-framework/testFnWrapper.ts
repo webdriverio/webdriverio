@@ -1,4 +1,4 @@
-import { logHookError } from './errorHandler.js'
+import { logHookError, getSevereServiceError } from './errorHandler.js'
 import { executeHooksWithArgs, executeAsync, followFrameworkTimer } from '../shim.js'
 import { fullTestNameFrom, getDebugAgentPause, runnableFrom, setCurrentRunnable } from './debugAgent.js'
 
@@ -109,7 +109,13 @@ export const testFrameworkFnWrapper = async function (
     if (type === 'Hook' && hookName) {
         beforeArgs.push(hookName)
     }
-    await logHookError(`Before${type}`, await executeHooksWithArgs(`before${type}`, beforeFn, beforeArgs), cid)
+    const beforeResults = await executeHooksWithArgs(`before${type}`, beforeFn, beforeArgs)
+    /**
+     * A `SevereServiceError` from `beforeTest` fails the test: its body is not run, and
+     * the error is reported as the test failure instead of as a hook failure.
+     */
+    const beforeTestFailure = type === 'Test' ? getSevereServiceError(beforeResults) : undefined
+    await logHookError(`Before${type}`, beforeTestFailure ? beforeResults.filter((result) => result !== beforeTestFailure) : beforeResults, cid)
 
     /**
      * Snapshot the runnable identity BEFORE running the spec/hook body.
@@ -137,6 +143,9 @@ export const testFrameworkFnWrapper = async function (
 
     const testStart = Date.now()
     try {
+        if (beforeTestFailure) {
+            throw beforeTestFailure
+        }
         result = await executeAsync.call(this, specFn, retries, specFnArgs, timeout, timeoutTitle)
         const frameworkResult = readFrameworkResult?.()
         if (frameworkResult) {
@@ -233,10 +242,23 @@ export const testFrameworkFnWrapper = async function (
         }
     }
 
-    await logHookError(`After${type}`, await executeHooksWithArgs(`after${type}`, afterFn, [...afterArgs]), cid)
+    const afterResults = await executeHooksWithArgs(`after${type}`, afterFn, [...afterArgs])
+    /**
+     * A `SevereServiceError` from `afterTest` fails a test that passed. A test that failed
+     * keeps its own error (also a Jasmine expectation failure, which is not thrown below),
+     * and a skipped test stays skipped; the hook error is then only logged.
+     */
+    const afterTestFailure = type === 'Test' && !error && !skip ? getSevereServiceError(afterResults) : undefined
+    await logHookError(`After${type}`, afterTestFailure ? afterResults.filter((result) => result !== afterTestFailure) : afterResults, cid)
 
     if (error && !error.matcherName) {
         throw error
+    }
+    if (afterTestFailure) {
+        if (afterTestFailure.stack) {
+            afterTestFailure.stack = filterStackTrace(afterTestFailure.stack)
+        }
+        throw afterTestFailure
     }
     if (skip && autoSkipError) {
         throw autoSkipError
