@@ -34,3 +34,19 @@ export const logHookError = (hookName: string, hookResults: unknown[] = [], cid:
         })
     }
 }
+
+/**
+ * A `SevereServiceError` among the results of a hook, if one of the hook functions threw it.
+ *
+ * `@wdio/utils` can't import the class as it lives in `webdriverio`, and a service may
+ * ship its own copy of that package, so the error is recognized by its name like the
+ * CLI does for launcher hooks.
+ *
+ * @param  {Array} hookResults hook functions results array
+ * @return {Error|undefined}   the first severe error
+ */
+export const getSevereServiceError = (hookResults: unknown[] = []): Error | undefined => {
+    return hookResults.find((result): result is Error => (
+        result instanceof Error && result.name === 'SevereServiceError'
+    ))
+}
