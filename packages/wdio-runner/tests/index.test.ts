@@ -579,7 +579,7 @@ describe('wdio-runner', () => {
         })
 
         describe('error that no framework reports', () => {
-            const startWith = (frameworkRun: () => unknown, args: Record<string, unknown> = {}, browser: Record<string, unknown> = {}) => {
+            const startWith = (frameworkRun: () => unknown, args: Record<string, unknown> = {}, browser: Record<string, unknown> = {}, caps: Record<string, unknown> = {}) => {
                 const runner = new WDIORunner()
                 const config: any = { reporters: [], before: [], beforeSession: [], framework: 'late', runner: 'local' }
                 vi.spyOn(ConfigParser.prototype, 'getConfig').mockReturnValue(config)
@@ -595,7 +595,7 @@ describe('wdio-runner', () => {
                 const exits: number[] = []
                 runner.on('error', (err) => errors.push(err))
                 runner.on('exit', (code) => exits.push(code))
-                const done = runner.run({ args: { reporters: [], ...args }, cid: '0-0', retries: 0, caps: {}, specs: ['foobar'], configFile: '/foo/bar' })
+                const done = runner.run({ args: { reporters: [], ...args }, cid: '0-0', retries: 0, caps, specs: ['foobar'], configFile: '/foo/bar' })
                 return { runner, errors, exits, done }
             }
             const runWith = async (frameworkRun: () => unknown, args: Record<string, unknown> = {}) => {
@@ -921,6 +921,47 @@ describe('wdio-runner', () => {
                     await vi.advanceTimersByTimeAsync(60_000)
                     await vi.waitFor(() => expect(exits).toEqual([1]))
                     expect(deleteSession).not.toBeCalled()
+                })
+
+                it('reports the session again when a reloadSession during a watch run changed it', async () => {
+                    const started = startWith(() => {
+                        (started.runner['_browser'] as { sessionId: string }).sessionId = 'new'
+                        return 0
+                    }, { watch: true, sessionId: 's' }, { sessionId: 's', deleteSession: vi.fn().mockResolvedValue(undefined) })
+                    await started.done
+
+                    const sessionIds = vi.mocked(process.send!).mock.calls
+                        .map(([m]: any) => m)
+                        .filter((m: any) => m.name === 'sessionStarted')
+                        .map((m: any) => m.content.sessionId)
+                    expect(sessionIds).toEqual(['s', 'new'])
+                })
+
+                it('reports every multi-remote instance with its session after a reloadSession in a watch run', async () => {
+                    const instances: Record<string, { sessionId: string, options: object, capabilities: object }> = {
+                        foo: { sessionId: 'foo-1', options: {}, capabilities: {} },
+                        bar: { sessionId: 'bar-1', options: {}, capabilities: {} }
+                    }
+                    const started = startWith(() => {
+                        instances.foo.sessionId = 'foo-2'
+                        return 0
+                    }, { watch: true }, { instances: ['foo', 'bar'], getInstance: (name: string) => instances[name] }, { foo: { capabilities: {} }, bar: { capabilities: {} } })
+                    await started.done
+
+                    const messages = vi.mocked(process.send!).mock.calls
+                        .map(([m]: any) => m)
+                        .filter((m: any) => m.name === 'sessionStarted')
+                    expect(messages).toHaveLength(2)
+                    expect(messages[1].content.instances).toMatchObject({ foo: { sessionId: 'foo-2' }, bar: { sessionId: 'bar-1' } })
+                })
+
+                it('sends one sessionStarted for a run that is not in watch mode', async () => {
+                    // keeps the session open until the end, where a watch run would report it again
+                    const endSession = vi.spyOn(WDIORunner.prototype, 'endSession').mockResolvedValue(undefined)
+                    onTestFinished(() => { endSession.mockRestore() })
+                    const { done } = startWith(() => 0, {}, { sessionId: 's', deleteSession: vi.fn().mockResolvedValue(undefined) })
+                    await done
+                    expect(vi.mocked(process.send!).mock.calls.filter(([m]: any) => m.name === 'sessionStarted')).toHaveLength(1)
                 })
 
                 it('shows at most 10 late errors and then the number of the others', async () => {
