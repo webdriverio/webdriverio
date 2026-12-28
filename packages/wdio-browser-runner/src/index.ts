@@ -93,7 +93,8 @@ export default class BrowserRunner extends LocalRunner {
         this.#servers.add(server)
 
         try {
-            const port = await server.start()
+            // Vite replaces the whole optimized dependency directory when it discovers new imports.
+            const port = await server.start({ isolateCache: this.#servers.size > 1 })
             const host = this.#options.host || DEFAULT_HOST
             runArgs.args.baseUrl = `${host}:${port}`
 

@@ -162,6 +162,16 @@ describe('BrowserRunner', () => {
         expect(viteServers[0].close).toHaveBeenCalledTimes(1)
     })
 
+    it('isolates the dependency cache for additional Vite servers', async () => {
+        const runner = new BrowserRunner({}, { rootDir: '/foo/bar', framework: 'mocha' } as any)
+        await runner.initialize()
+        vi.mocked(LocalRunner.prototype.run).mockReturnValue({ on: vi.fn() } as any)
+        const run = () => runner.run({ caps: { browserName: 'chrome' }, command: 'run', args: {} } as any)
+        await Promise.all([run(), run()])
+        expect(viteServers[0].start).toHaveBeenCalledWith({ isolateCache: false })
+        expect(viteServers[1].start).toHaveBeenCalledWith({ isolateCache: true })
+    })
+
     describe('_generateCoverageReports', async () => {
         const logOrig = console.log.bind(console)
 

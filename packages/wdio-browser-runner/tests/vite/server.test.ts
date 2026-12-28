@@ -1,5 +1,6 @@
 import url from 'node:url'
 import path from 'node:path'
+import { access } from 'node:fs/promises'
 import { describe, it, vi, expect, afterEach, beforeEach } from 'vitest'
 import { createServer } from 'vite'
 
@@ -64,6 +65,23 @@ describe('ViteServer', () => {
         })
     })
 
+    it('gives parallel servers separate caches and removes them on close', async () => {
+        const servers = [new ViteServer({}, config, {}), new ViteServer({}, config, {})]
+        vi.mocked(createServer).mockResolvedValue({ listen: vi.fn(), close: vi.fn() } as any)
+        try {
+            await Promise.all(servers.map(server => server.start({ isolateCache: true })))
+            const [first, second] = servers.map(server => server.config.cacheDir)
+            expect(first).toBeDefined()
+            expect(second).toBeDefined()
+            expect(first).not.toBe(second)
+            await servers[0].close()
+            await expect(access(path.dirname(first!))).rejects.toMatchObject({ code: 'ENOENT' })
+            await expect(access(path.dirname(second!))).resolves.toBeUndefined()
+        } finally {
+            await Promise.all(servers.map(server => server.close()))
+        }
+    })
+
     it('start with a preset', async () => {
         const server = new ViteServer({
             preset: 'lit'
@@ -110,17 +128,19 @@ describe('ViteServer', () => {
             preset: 'lit',
             viteConfig: {
                 base: '/from-object',
+                cacheDir: 'custom-cache',
                 plugins: [userPlugin],
                 server: { port: 3210 }
             }
         }, { rootDir: __dirname } as any, {})
         const viteServer = { listen: vi.fn() }
         vi.mocked(createServer).mockResolvedValue(viteServer as any)
-        await server.start()
+        await server.start({ isolateCache: true })
 
         expect(viteServer.listen).toBeCalledTimes(1)
         expect(createServer).toBeCalledWith({
             base: '/from-object',
+            cacheDir: 'custom-cache',
             plugins: [userPlugin, 'testrunner plugin', 'mock hoisting plugin', 'worker plugin', 'foobar'],
             root: expect.any(String),
             server: {

@@ -1,4 +1,6 @@
 import path from 'node:path'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { EventEmitter } from 'node:events'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -41,6 +43,7 @@ export class ViteServer extends EventEmitter {
     #config: WebdriverIO.Config
     #viteConfig: Partial<InlineConfig>
     #server?: ViteDevServer
+    #temporaryCache?: string
     #mockHandler: MockHandler
     #hoisting: Plugin[] & { prime?: (specPath: string) => void } = []
     #socketEventHandler: SocketEventHandler[] = []
@@ -105,7 +108,7 @@ export class ViteServer extends EventEmitter {
         this.#socketEventHandler.push(handler)
     }
 
-    async start () {
+    async start ({ isolateCache = false } = {}) {
         /**
          * load additional Vite plugins for framework
          */
@@ -143,9 +146,12 @@ export class ViteServer extends EventEmitter {
             }
         })
 
-        /**
-         * initialize Vite
-         */
+        if (isolateCache && !this.#viteConfig.cacheDir) {
+            this.#temporaryCache = await mkdtemp(path.join(tmpdir(), 'wdio-vite-'))
+            // The browser runner plugins recognize optimized modules by their .vite/deps paths.
+            this.#viteConfig.cacheDir = path.join(this.#temporaryCache, '.vite')
+        }
+
         this.#server = await createServer(this.#viteConfig)
         await this.#server.listen()
         log.info(`Vite server started successfully on port ${vitePort}, root directory: ${this.#viteConfig.root}`)
@@ -250,6 +256,13 @@ export class ViteServer extends EventEmitter {
     }
 
     async close () {
-        await this.#server?.close()
+        try {
+            await this.#server?.close()
+        } finally {
+            if (this.#temporaryCache) {
+                await rm(this.#temporaryCache, { recursive: true, force: true })
+                this.#temporaryCache = undefined
+            }
+        }
     }
 }
