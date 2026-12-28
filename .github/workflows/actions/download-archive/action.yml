@@ -20,11 +20,11 @@ runs:
       run: unzip -q -o ${{ inputs.path }}/${{ inputs.filename }} -d ${{ inputs.path }}
       shell: bash
 
-    # windows-2025-vs2026 image 20261207.335.1 no longer has unzip in Git Bash
+    # the Git Bash of the Windows runner image has no `unzip`
     - name: Extract Archive (Windows)
       if: runner.os == 'Windows'
-      run: Expand-Archive -Force -LiteralPath (Join-Path $env:ARCHIVE_DIR $env:ARCHIVE_FILE) -DestinationPath $env:ARCHIVE_DIR
+      run: Expand-Archive -Path (Join-Path $env:ARCHIVE_PATH $env:ARCHIVE_FILENAME) -DestinationPath $env:ARCHIVE_PATH -Force
       shell: pwsh
       env:
-        ARCHIVE_DIR: ${{ inputs.path }}
-        ARCHIVE_FILE: ${{ inputs.filename }}
+        ARCHIVE_PATH: ${{ inputs.path }}
+        ARCHIVE_FILENAME: ${{ inputs.filename }}

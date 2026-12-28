@@ -44,6 +44,12 @@ export const config: WebdriverIO.Config = {
                  */
                 'headless',
                 'disable-gpu',
+                /**
+                 * The Chrome sandbox cannot start on the Ubuntu runner, where
+                 * AppArmor restricts unprivileged user namespaces. Chrome then
+                 * exits before the session is created. In CI only
+                 * `snapshotUpdates.test.ts` runs this config on Linux.
+                 */
                 ...(os.platform() === 'linux' ? ['no-sandbox'] : [])
             ]
         }

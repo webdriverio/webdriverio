@@ -1389,6 +1389,31 @@ const severeErrorTest = async () => {
         onComplete: () => { throw new SevereServiceError('ups') }
     }).then(() => false, () => true)
     assert.equal(onCompleteFailed, true, 'Expected onWorkerStart to fail testrun')
+
+    /**
+     * in `beforeTest` and `afterTest` it fails the test instead of the testrun
+     */
+    const logFile = path.resolve(__dirname, 'helpers', 'severe-test-hook.log')
+    for (const framework of ['mocha', 'jasmine']) {
+        for (const hookName of ['beforeTest', 'afterTest']) {
+            const testName = `severeErrorTest - ${hookName} (${framework})`
+            await fs.rm(logFile, { force: true })
+            process.env.WDIO_SEVERE_TEST_HOOK = hookName
+            const hasFailed = await launch(
+                testName,
+                path.resolve(__dirname, 'helpers', 'severe-test-hook.conf.js'),
+                { framework, specs: [path.resolve(__dirname, 'mocha', 'severe-test-hook.js')] }
+            ).then(() => false, () => true).finally(() => {
+                delete process.env.WDIO_SEVERE_TEST_HOOK
+            })
+            assert.equal(hasFailed, true, `Expected ${testName} to fail testrun`)
+
+            const { failures, bodyRan } = JSON.parse(await fs.readFile(logFile, 'utf-8'))
+            assert.equal(failures, 1, `Expected ${testName} to fail only the test the hook threw for`)
+            assert.equal(bodyRan, hookName === 'afterTest', `Expected ${testName} to ${hookName === 'afterTest' ? 'run' : 'skip'} the test body`)
+        }
+    }
+    await fs.rm(logFile, { force: true })
 }
 
 /**
