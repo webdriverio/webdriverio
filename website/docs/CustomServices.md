@@ -162,6 +162,8 @@ export default class CustomServiceLauncher {
 }
 ```
 
+In the `beforeTest` and `afterTest` hooks a `SevereServiceError` fails the current test rather than the runner, which continues with the next test. This applies to Mocha and Jasmine tests run in Node.js; with the [browser runner](./Runner.md#browser-runner) the error is logged only.
+
 ## Import Service from Module
 
 The only thing to do now in order to use this service is to assign it to the `services` property.
