@@ -75,6 +75,8 @@ class WorkerMock extends EventEmitter implements Workers.Worker {
     capabilities: WebdriverIO.Capabilities
     sessionId: string
     isBusy: boolean
+    isMultiRemote?: boolean
+    instances?: Record<string, { sessionId: string }>
     postMessage = vi.fn()
 
     constructor({ cid, specs, sessionId, isBusy = false }: WorkerMockRunPayload) {
@@ -544,6 +546,24 @@ describe('watcher', () => {
             baseUrl: 'http://localhost:1234'
         })
         expect(watcher['_launcher'].interface!.totalWorkerCnt).toBe(1)
+    })
+
+    it('should pass the session of each instance to a multi-remote worker', () => {
+        const fooBarPath = testPath('foo', 'bar.js')
+        const wdioConf = path.join(__dirname, '__fixtures__', 'wdio.conf')
+        const watcher = new Watcher(wdioConf, {})
+        const worker = new WorkerMock({ cid: '0-0', specs: [fooBarPath] })
+        worker.isMultiRemote = true
+        worker.instances = { browserA: { sessionId: 'session-a' }, browserB: { sessionId: 'session-b' } }
+        watcher['_launcher'].runner!.workerPool = { '0-0': worker }
+        watcher['_launcher'].interface!.emit = vi.fn()
+        watcher.run()
+
+        expect(worker.postMessage).toHaveBeenCalledWith('run', {
+            instances: worker.instances,
+            baseUrl: 'http://localhost:1234'
+        })
+        expect(worker.postMessage.mock.calls[0][1]).not.toHaveProperty('sessionId')
     })
 
     it('should not clean if no watcher is running', () => {

@@ -204,8 +204,8 @@ export default class Runner extends EventEmitter {
         this._testsStarted = false
         this._runnerStarted = false
         this._watch = Boolean(args.watch)
-        // a watch rerun attaches to the session that the parent already saved
-        this._sessionReported = Boolean((args as { sessionId?: string }).sessionId)
+        // a watch rerun attaches to the session(s) that the parent already saved
+        this._sessionReported = Boolean((args as { sessionId?: string }).sessionId || (args as { instances?: object }).instances)
         this._closingSessions = undefined
         this._retries = retries
         clearTimeout(this._lateRejectionTimer)
