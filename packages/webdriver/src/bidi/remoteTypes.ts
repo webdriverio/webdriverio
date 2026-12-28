@@ -137,7 +137,7 @@ export interface SessionUnsubscribe {
 }
 
 export type SessionUnsubscribeParameters = SessionUnsubscribeByAttributesRequest | SessionUnsubscribeByIdRequest
-export type BrowserCommand = BrowserClose | BrowserCreateUserContext | BrowserGetClientWindows | BrowserGetUserContexts | BrowserRemoveUserContext | BrowserSetClientWindowState | BrowserSetDownloadBehavior
+export type BrowserCommand = BrowserClose | BrowserCreateUserContext | BrowserGetClientWindows | BrowserGetUserContexts | BrowserRemoveUserContext | BrowserSetClientWindowState | BrowserSetDownloadBehavior | BrowserSetFileDialogBehavior
 export type BrowserClientWindow = string
 
 export interface BrowserClientWindowInfo {
@@ -231,6 +231,27 @@ export interface BrowserDownloadBehaviorAllowed {
 
 export interface BrowserDownloadBehaviorDenied {
     type: 'denied';
+}
+
+export interface BrowserSetFileDialogBehavior {
+    method: 'browser.setFileDialogBehavior';
+    params: BrowserSetFileDialogBehaviorParameters;
+}
+
+export interface BrowserSetFileDialogBehaviorParameters {
+    fileDialogBehavior: BrowserFileDialogBehavior | null;
+    userContexts?: BrowserUserContext[];
+}
+
+export type BrowserFileDialogBehavior = (BrowserFileDialogBehaviorAccept | BrowserFileDialogBehaviorDismiss)
+
+export interface BrowserFileDialogBehaviorAccept {
+    type: 'accept';
+    paths: string[];
+}
+
+export interface BrowserFileDialogBehaviorDismiss {
+    type: 'dismiss';
 }
 
 export type BrowsingContextCommand = BrowsingContextActivate | BrowsingContextCaptureScreenshot | BrowsingContextClose | BrowsingContextCreate | BrowsingContextGetTree | BrowsingContextHandleUserPrompt | BrowsingContextLocateNodes | BrowsingContextNavigate | BrowsingContextPrint | BrowsingContextReload | BrowsingContextSetBypassCsp | BrowsingContextSetViewport | BrowsingContextStartScreencast | BrowsingContextStopScreencast | BrowsingContextTraverseHistory
@@ -1492,7 +1513,7 @@ export interface InputNoneSourceActions {
     actions: InputNoneSourceAction[];
 }
 
-export type InputNoneSourceAction = InputPauseAction
+export type InputNoneSourceAction = InputPauseAction | InputScrollIntoViewAction
 
 export interface InputKeySourceActions {
     type: 'key';
@@ -1531,6 +1552,25 @@ export type InputWheelSourceAction = InputPauseAction | InputWheelScrollAction
 export interface InputPauseAction {
     type: 'pause';
     duration?: JsUint;
+}
+
+export type InputScrollIntoViewAlignment = 'start' | 'center' | 'end' | 'nearest'
+
+export interface InputScrollIntoViewAction {
+    type: 'scrollIntoView';
+    element: InputElementOrigin;
+    /**
+   * @default true
+   */
+    onlyIfNecessary?: boolean;
+    /**
+   * @default 'end'
+   */
+    block?: InputScrollIntoViewAlignment;
+    /**
+   * @default 'nearest'
+   */
+    inline?: InputScrollIntoViewAlignment;
 }
 
 export interface InputKeyDownAction {

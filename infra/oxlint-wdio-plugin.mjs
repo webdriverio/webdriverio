@@ -53,17 +53,39 @@ const MATCHERS = [
 const selectorFunctions = ['$', '$$']
 const snapshotMatchers = ['toMatchSnapshot', 'toMatchInlineSnapshot']
 
-function isCommand (expression, command, instances = ['browser']) {
+const DEFAULT_INSTANCES = ['browser', 'driver']
+const TS_WRAPPERS = ['TSNonNullExpression', 'TSAsExpression', 'TSSatisfiesExpression']
+
+function getMethodName (callee) {
+    const { property } = callee
+    if (!callee.computed) {
+        return property.type === 'Identifier' ? property.name : undefined
+    }
+    if (property.type === 'TemplateLiteral' && property.expressions.length === 0) {
+        return property.quasis[0].value.cooked ?? undefined
+    }
+    return property.type === 'Literal' && typeof property.value === 'string'
+        ? property.value
+        : undefined
+}
+
+function getCommandInstance (expression, command, instances = DEFAULT_INSTANCES) {
     const callee = expression?.callee
-    return (
-        callee &&
-        'object' in callee &&
-        'name' in callee.object &&
-        instances.includes(callee.object?.name) &&
-        'property' in callee &&
-        'name' in callee.property &&
-        callee.property?.name === command
-    )
+    if (callee?.type !== 'MemberExpression') {
+        return undefined
+    }
+    let object = callee.object
+    while (TS_WRAPPERS.includes(object.type) && object.expression) {
+        object = object.expression
+    }
+    if (
+        object.type === 'Identifier' &&
+        instances.includes(object.name) &&
+        getMethodName(callee) === command
+    ) {
+        return object.name
+    }
+    return undefined
 }
 
 function commandRule (command, messageId, description) {
@@ -71,7 +93,7 @@ function commandRule (command, messageId, description) {
         meta: {
             type: 'problem',
             docs: { description },
-            messages: { [messageId]: `Unexpected browser.${command}() not allowed` },
+            messages: { [messageId]: `Unexpected {{ instance }}.${command}() not allowed` },
             schema: [{
                 type: 'object',
                 properties: {
@@ -84,11 +106,12 @@ function commandRule (command, messageId, description) {
             }],
         },
         create (context) {
-            const instances = context.options[0]?.instances || ['browser']
+            const instances = context.options[0]?.instances || DEFAULT_INSTANCES
             return {
                 CallExpression (node) {
-                    if (isCommand(node, command, instances)) {
-                        context.report({ node, messageId })
+                    const instance = getCommandInstance(node, command, instances)
+                    if (instance) {
+                        context.report({ node, messageId, data: { instance } })
                     }
                 }
             }
@@ -168,7 +191,7 @@ export default {
     },
     rules: {
         'await-expect': awaitExpect,
-        'no-debug': commandRule('debug', 'unexpectedDebug', 'Disallow browser.debug() in tests'),
-        'no-pause': commandRule('pause', 'unexpectedPause', 'Disallow browser.pause() in tests'),
+        'no-debug': commandRule('debug', 'unexpectedDebug', 'Disallow browser.debug() and driver.debug() in tests'),
+        'no-pause': commandRule('pause', 'unexpectedPause', 'Disallow browser.pause() and driver.pause() in tests'),
     }
 }
