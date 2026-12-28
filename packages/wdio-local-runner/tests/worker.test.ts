@@ -455,16 +455,19 @@ describe('groupLogsByTestSpec', () => {
         vi.stubEnv('WDIO_UNIT_TESTS', '')
         const stdout = new PassThrough()
         forkMock.mockReturnValueOnce({ on: vi.fn(), stdout, stderr: null } as any)
-        const worker = new Worker({ groupLogsByTestSpec: true } as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
-        await worker.startProcess()
+        try {
+            const worker = new Worker({ groupLogsByTestSpec: true } as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+            await worker.startProcess()
 
-        const line = 'x'.repeat(200)
-        for (let i = 0; i < 5000; i++) {
-            stdout.write(`${line}\n`)
+            const line = 'x'.repeat(200)
+            for (let i = 0; i < 5000; i++) {
+                stdout.write(`${line}\n`)
+            }
+            stdout.end()
+
+            await vi.waitFor(() => expect(worker.logsAggregator).toHaveLength(5000))
+        } finally {
+            vi.unstubAllEnvs()
         }
-        stdout.end()
-
-        await vi.waitFor(() => expect(worker.logsAggregator).toHaveLength(5000))
-        vi.unstubAllEnvs()
     })
 })
