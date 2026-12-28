@@ -85,16 +85,17 @@ describe('SIGINT handling', () => {
     })
 
     describe('missingConfigurationPrompt', () => {
-        it('leaves no listener after it resolves', async () => {
+        it('leaves no listener after the user declines', async () => {
             const { missingConfigurationPrompt } = await import('../src/cli/utils.js')
             const before = sigintListeners()
             let during = -1
             vi.mocked(inquirer.prompt).mockImplementation((async () => {
                 during = sigintListeners()
-                return { config: true }
+                return { config: false }
             }) as never)
             const runConfig = vi.fn()
-            await missingConfigurationPrompt('run', '/tmp/wdio.conf', runConfig).catch(() => {})
+            await expect(missingConfigurationPrompt('run', '/tmp/wdio.conf', runConfig)).resolves.toBe('/tmp/wdio.conf')
+            expect(runConfig).not.toHaveBeenCalled()
             expect(during).toBe(before + 1)
             expect(sigintListeners()).toBe(before)
         })
