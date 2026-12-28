@@ -40,6 +40,40 @@ describe('reporter option "useCucumberStepReporter" set to true', () => {
     let allureResult: Record<string, any>
     let allureContainer: Record<string, any>
 
+    it('keeps Cucumber steps as siblings when a command finishes in the next step', async () => {
+        const outputDir = temporaryDirectory()
+        try {
+            const reporter = new AllureReporter({ outputDir })
+            const runner = runnerStart()
+            runner.config.framework = 'cucumber'
+            reporter.onRunnerStart(runner)
+            reporter.onSuiteStart(cucumberHelper.featureStart())
+            reporter.onSuiteStart(cucumberHelper.scenarioStart())
+            reporter.onTestStart(cucumberHelper.testStart())
+            reporter.onBeforeCommand(commandStart())
+            reporter.onTestPass(cucumberHelper.testPass())
+
+            const second = cucumberHelper.test2start()
+            reporter.onTestStart(second)
+            reporter.onBeforeCommand(commandStart(true))
+            reporter.onAfterCommand(commandEnd())
+            reporter.onAfterCommand(commandEnd(true))
+            reporter.onTestPass(second)
+            reporter.onSuiteEnd(cucumberHelper.scenarioEnd({ tests: [], hooks: [] }))
+            reporter.onSuiteEnd(cucumberHelper.featureEnd())
+            await reporter.onRunnerEnd(runnerEnd())
+
+            const { results } = getResults(outputDir)
+            const steps: StepResult[] = results[0].steps
+            expect(steps.map(step => step.name)).toEqual(['I do something', 'I check something'])
+            expect(steps[0].steps.map(step => step.name)).toEqual(['GET /session/:sessionId/element'])
+            expect(steps[1].steps.map(step => step.name)).toEqual(['getTitle'])
+            expect(steps[1].steps[0].attachments).toHaveLength(1)
+        } finally {
+            clean(outputDir)
+        }
+    })
+
     describe('reporter option "disableWebdriverStepsReporting" set to true', () => {
         describe('Passing tests', () => {
             outputDir = temporaryDirectory()
