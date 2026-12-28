@@ -152,6 +152,7 @@ See the Python tabs on the [Selenium page](/docs/devtools/selenium) for plain sc
 
 ## Next steps
 
+- **Debug a failing test**: step-by-step guides for [WebdriverIO](/docs/devtools/debug-webdriverio-tests), [Selenium](/docs/devtools/debug-selenium-tests) and [Nightwatch](/docs/devtools/debug-nightwatch-tests), on your machine and in CI.
 - **[Trace Mode](/docs/devtools/wdio/trace-mode)** — set `mode: 'trace'` to skip the UI and produce a portable, offline trace artifact for CI.
 - **[Configuration Reference](/docs/devtools/reference)**: every option across the adapters.
 - **[Mobile Testing](/docs/devtools/mobile)**: capture Appium sessions.

@@ -1,6 +1,6 @@
 import path from 'node:path'
 import type { MockedFunction } from 'vitest'
-import { vi, describe, it, expect, afterEach } from 'vitest'
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import logger from '@wdio/logger'
 
 import * as shim from '../../src/shim.js'
@@ -343,6 +343,108 @@ describe('testFnWrapper', () => {
 
         // @ts-expect-error test args
         await expect(testFnWrapper(...args)).rejects.toThrow(DEBUG_AGENT_CLOSED)
+    })
+
+    describe('SevereServiceError in a test hook', () => {
+        const severeError = (message = 'ups') => Object.assign(new Error(message), { name: 'SevereServiceError' })
+        const hookResults = (results: Record<string, unknown[]>) => {
+            executeHooksWithArgs.mockImplementation(async (hookName: string) => results[hookName] || [])
+        }
+        const afterHookResult = (hookName = 'afterTest') => {
+            const call = executeHooksWithArgs.mock.calls.find(([name]: [string]) => name === hookName)
+            return call[2][call[2].length - 1]
+        }
+        const run = (specFn: Function, type = 'Test', frameworkResult?: Function) => testFnWrapper(
+            type,
+            // @ts-expect-error mock spec
+            { specFn, specFnArgs: [], frameworkResult },
+            { beforeFn: 'beforeFn', beforeFnArgs: () => [{ title: 'foo' }] },
+            { afterFn: 'afterFn', afterFnArgs: () => [{ title: 'foo' }] },
+            '0-9',
+            0
+        )
+
+        beforeEach(() => {
+            process.send = vi.fn()
+        })
+
+        it('fails the test without running it if thrown in beforeTest', async () => {
+            const error = severeError()
+            hookResults({ beforeTest: [undefined, error] })
+            const specFn = vi.fn()
+
+            await expect(run(specFn)).rejects.toBe(error)
+            expect(specFn).not.toBeCalled()
+            // afterTest runs nevertheless and gets the failure
+            expect(afterHookResult()).toMatchObject({ error, passed: false, skipped: false })
+        })
+
+        it('fails a passed test if thrown in afterTest', async () => {
+            const error = severeError()
+            hookResults({ afterTest: [error] })
+            const specFn = vi.fn()
+
+            await expect(run(specFn)).rejects.toBe(error)
+            expect(specFn).toBeCalledTimes(1)
+        })
+
+        it('reports it as test failure only, other hook errors are still logged', async () => {
+            hookResults({ afterTest: [severeError()] })
+            await expect(run(vi.fn())).rejects.toThrow('ups')
+            expect(process.send).not.toBeCalled()
+
+            hookResults({ beforeTest: [severeError(), new Error('foobar')] })
+            await expect(run(vi.fn())).rejects.toThrow('ups')
+            expect(process.send).toBeCalledTimes(1)
+            expect(vi.mocked(process.send!).mock.calls[0][0]).toMatchObject({
+                name: 'printFailureMessage',
+                content: { fullTitle: 'BeforeTest Hook', error: { message: 'foobar' } }
+            })
+        })
+
+        it('keeps the error of a failed test if thrown in afterTest', async () => {
+            const error = new Error('test failed')
+            hookResults({ afterTest: [severeError()] })
+
+            await expect(run(() => { throw error })).rejects.toBe(error)
+            // not the failure of the test, so it is logged like any other hook error
+            expect(vi.mocked(process.send!).mock.calls[0][0]).toMatchObject({
+                content: { fullTitle: 'AfterTest Hook', error: { message: 'ups' } }
+            })
+        })
+
+        it('keeps a failed Jasmine expectation if thrown in afterTest', async () => {
+            const spec = { failedExpectations: [{ matcherName: 'toBe', stack: '' }] }
+            hookResults({ afterTest: [severeError()] })
+
+            // Jasmine fails the spec itself, the wrapper has nothing to throw
+            await expect(run(vi.fn(), 'Test', () => ({ result: spec, errors: spec.failedExpectations }))).resolves.toBe(spec)
+        })
+
+        it('keeps a skipped test skipped if thrown in afterTest', async () => {
+            const skip = new Error('sync skip; aborting execution')
+            hookResults({ afterTest: [severeError()] })
+
+            await expect(run(() => { throw skip })).rejects.toBe(skip)
+        })
+
+        it('does not fail the test for any other hook error', async () => {
+            hookResults({ beforeTest: [new Error('foobar')], afterTest: [new Error('foobar')] })
+
+            await expect(run(() => 'done')).resolves.toBe('done')
+            expect(process.send).toBeCalledTimes(2)
+        })
+
+        it('only applies to tests', async () => {
+            for (const type of ['Step', 'Hook']) {
+                hookResults({ [`before${type}`]: [severeError()], [`after${type}`]: [severeError()] })
+                await expect(run(() => 'done', type)).resolves.toBe('done')
+            }
+        })
+
+        afterEach(() => {
+            executeHooksWithArgs.mockReset()
+        })
     })
 
     afterEach(() => {
