@@ -6,6 +6,7 @@ import { execSync } from 'node:child_process'
 
 import { $ } from 'execa'
 import { readPackageUp } from 'read-package-up'
+import { resolve as resolveModule } from 'import-meta-resolve'
 
 import { EjsHelpers } from './templates/EjsHelpers.js'
 
@@ -516,6 +517,34 @@ const APPIUM_DRIVERS = {
 } as const
 
 /**
+ * whether the `wdio` binary is available to the "wdio" npm script
+ */
+export async function isCLIInstalled(projectPath: string) {
+    try {
+        // resolve from a file inside the project: a bare directory URL has no trailing
+        // slash, so Node would look one level up and miss its node_modules
+        resolveModule('@wdio/cli', url.pathToFileURL(path.join(projectPath, 'package.json')).href)
+        return true
+    } catch {
+        // check of the cli is installed globally
+        // wrap in try/catch as it can fail on Windows
+        try {
+            const output = execSync('npm ls -g', {
+                encoding: 'utf-8',
+                stdio: ['ignore', 'pipe', 'ignore']
+            })
+            if (output.includes('@wdio/cli')) {
+                return true
+            }
+        } catch {
+            return false
+        }
+
+        return false
+    }
+}
+
+/**
  * run npm install only if required by the user
  */
 export async function npmInstall(parsedAnswers: ParsedAnswers, npmTag: string) {
@@ -617,11 +646,19 @@ export async function npmInstall(parsedAnswers: ParsedAnswers, npmTag: string) {
     addServiceDeps(servicePackages, parsedAnswers.packagesToInstall)
 
     /**
+     * add the CLI itself: `npx @wdio/cli config` leaves it in the npx cache, not in the
+     * project, so the generated "wdio" script would have no binary to run
+     */
+    const cwd = await getProjectRoot(parsedAnswers)
+    if (!(await isCLIInstalled(cwd))) {
+        parsedAnswers.packagesToInstall.push('@wdio/cli')
+    }
+
+    /**
       * update package version if CLI is a pre release
       */
     parsedAnswers.packagesToInstall = specifyVersionIfNeeded(parsedAnswers.packagesToInstall, pkg.version, npmTag)
 
-    const cwd = await getProjectRoot(parsedAnswers)
     const pm = detectPackageManager()
     if (parsedAnswers.npmInstall) {
         console.log(`Installing packages using ${pm}:${SEP}${parsedAnswers.packagesToInstall.join(SEP)}`)

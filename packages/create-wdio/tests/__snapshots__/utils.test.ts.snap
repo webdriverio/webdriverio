@@ -34,6 +34,7 @@ exports[`npmInstall 1`] = `
       "@types/node",
       "@wdio/globals@next",
       "expect-webdriverio",
+      "@wdio/cli@next",
     ],
     true,
   ],
