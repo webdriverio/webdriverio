@@ -160,7 +160,8 @@ export async function launch (plan: OpenPlan, opts: LaunchOptions = {}): Promise
             const caps = plan.capabilities as Record<string, { debuggerAddress?: string } | undefined>
             const debuggerAddress = caps['goog:chromeOptions']?.debuggerAddress ?? caps['ms:edgeOptions']?.debuggerAddress
             // a remote driver resolves the debugger address on its own host, not this one
-            const drivesRemoteHost = !!plan.remote.hostname && !LOOPBACK_HOSTS.has(plan.remote.hostname.toLowerCase())
+            const driverHost = opts.remoteOptions?.hostname ?? plan.remote.hostname
+            const drivesRemoteHost = !!driverHost && !LOOPBACK_HOSTS.has(driverHost.toLowerCase())
             if (debuggerAddress && !drivesRemoteHost) {
                 await waitForDebugger(debuggerAddress, DEBUGGER_WAIT_TIMEOUT_MS)
             }
