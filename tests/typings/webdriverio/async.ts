@@ -497,6 +497,7 @@ async function bar() {
     expectType<string>((browser.capabilities as WebdriverIO.Capabilities).browserName)
     expectType<string>((browser.requestedCapabilities as WebdriverIO.Capabilities).browserName)
     expectType<boolean>(browser.isMobile)
+    expectType<boolean>(browser.isAppium)
     expectType<boolean>(browser.isAndroid)
     expectType<boolean>(browser.isIOS)
     expectType<boolean>(browser.isMobile)
