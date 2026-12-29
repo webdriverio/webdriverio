@@ -9,10 +9,16 @@ import assert from 'node:assert'
 import { spawnSync } from 'node:child_process'
 
 const e2eDir = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..')
+/**
+ * Run the bin with Node.js, not through `npx wdio`: on Windows `npx` starts the
+ * `wdio.cmd` shim of pnpm in a way that makes its `%~dp0` the current directory,
+ * so the shim looks for `@wdio/cli` next to `e2e` instead of in `node_modules`.
+ */
+const wdioBin = path.resolve(e2eDir, '..', 'packages', 'wdio-cli', 'bin', 'wdio.js')
 const { status, stdout, stderr } = spawnSync(
-    'npx',
-    ['wdio', './browser-runner/wdio.conf.js', '--spec', 'uncaughtError.check.ts'],
-    { cwd: e2eDir, encoding: 'utf8', shell: process.platform === 'win32' }
+    process.execPath,
+    [wdioBin, './browser-runner/wdio.conf.js', '--spec', 'uncaughtError.check.ts'],
+    { cwd: e2eDir, encoding: 'utf8' }
 )
 const output = `${stdout}\n${stderr}`
 

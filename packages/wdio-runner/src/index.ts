@@ -204,8 +204,8 @@ export default class Runner extends EventEmitter {
         this._testsStarted = false
         this._runnerStarted = false
         this._watch = Boolean(args.watch)
-        // a watch rerun attaches to the session that the parent already saved
-        this._sessionReported = Boolean((args as { sessionId?: string }).sessionId)
+        // a watch rerun attaches to the session(s) that the parent already saved
+        this._sessionReported = Boolean((args as { sessionId?: string }).sessionId || (args as { instances?: object }).instances)
         this._closingSessions = undefined
         this._retries = retries
         clearTimeout(this._lateRejectionTimer)
@@ -400,23 +400,7 @@ export default class Runner extends EventEmitter {
         } as Options.RunnerStart)
         this._runnerStarted = true
 
-        /**
-         * report sessionId and target connection information to worker
-         */
-        const { protocol, hostname, port, path, queryParams, automationProtocol, headers } = browser.options
-        const { sessionId } = browser
-        const instances = getInstancesData(browser, isMultiRemote)
-        process.send!(<SessionStartedMessage>{
-            origin: 'worker',
-            name: 'sessionStarted',
-            specFileRetries: this._specFileRetryAttempts,
-            content: {
-                automationProtocol, sessionId, protocol, hostname, port, path, queryParams, isMultiRemote, instances,
-                capabilities: browser.capabilities,
-                injectGlobals: this._config.injectGlobals,
-                headers
-            }
-        })
+        this.#reportSession(browser, isMultiRemote)
         this._sessionReported = true
 
         /**
@@ -686,6 +670,11 @@ export default class Runner extends EventEmitter {
             })
         }
 
+        // a reloadSession during the run changed the session the parent saved at its start
+        if (this._watch && this._sessionReported && this.#hasSessions()) {
+            this.#reportSession(this._browser as WebdriverIO.Browser, this._isMultiRemote)
+        }
+
         this._reporter!.emit('runner:end', {
             failures,
             cid: this._cid,
@@ -743,6 +732,23 @@ export default class Runner extends EventEmitter {
 
         const afterSessionArgs: AfterSessionArgs = [this._config!, capabilities, this._specs as string[]]
         await executeHooksWithArgs('afterSession', this._config!.afterSession!, afterSessionArgs)
+    }
+
+    #reportSession (browser: WebdriverIO.Browser, isMultiRemote: boolean) {
+        const { protocol, hostname, port, path, queryParams, automationProtocol, headers } = browser.options
+        const { sessionId } = browser
+        const instances = getInstancesData(browser, isMultiRemote)
+        process.send!(<SessionStartedMessage>{
+            origin: 'worker',
+            name: 'sessionStarted',
+            specFileRetries: this._specFileRetryAttempts,
+            content: {
+                automationProtocol, sessionId, protocol, hostname, port, path, queryParams, isMultiRemote, instances,
+                capabilities: browser.capabilities,
+                injectGlobals: this._config?.injectGlobals,
+                headers
+            }
+        })
     }
 
     /**
