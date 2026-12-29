@@ -469,16 +469,23 @@ class Launcher {
             return
         }
 
-        this.#globalTimeoutTimer = setTimeout(
-            () => this.#onGlobalTimeout(globalTimeout).catch((err) => {
-                log.error(`Failed to stop the test run after the globalTimeout: ${(err as Error).message}`)
-                this._resolve?.(1)
-            }),
-            /**
-             * Node.js runs a timer with a longer delay after 1ms
-             */
-            Math.min(globalTimeout, MAX_TIMER_DELAY)
-        )
+        /**
+         * Node.js runs a timer with a delay above `MAX_TIMER_DELAY` after 1ms, so wait
+         * for a longer `globalTimeout` in several steps
+         */
+        const wait = (remaining: number) => {
+            this.#globalTimeoutTimer = setTimeout(() => {
+                if (remaining > MAX_TIMER_DELAY) {
+                    return wait(remaining - MAX_TIMER_DELAY)
+                }
+
+                this.#onGlobalTimeout(globalTimeout).catch((err) => {
+                    log.error(`Failed to stop the test run after the globalTimeout: ${(err as Error).message}`)
+                    this._resolve?.(1)
+                })
+            }, Math.min(remaining, MAX_TIMER_DELAY))
+        }
+        wait(globalTimeout)
     }
 
     async #onGlobalTimeout(globalTimeout: number) {

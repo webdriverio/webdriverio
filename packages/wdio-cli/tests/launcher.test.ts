@@ -488,13 +488,19 @@ describe('launcher', () => {
             expect(launcher.runner!.shutdown).not.toBeCalled()
         })
 
-        it('should not fire early for a globalTimeout longer than a timer supports', async () => {
-            launcher.runner = { shutdown: vi.fn() } as any
+        it('should wait the full time of a globalTimeout longer than a timer supports', async () => {
+            launcher.runner = { shutdown: vi.fn().mockResolvedValue(true) } as any
             launcher['_runSpecs'] = vi.fn().mockReturnValue(false)
-            launcher['_runMode']({ specs: ['./'], globalTimeout: 2 ** 31, shard } as any, [caps])
+            // 30 days, a single timer supports about 24.8 days
+            const globalTimeout = 30 * 24 * 60 * 60 * 1000
+            const run = launcher['_runMode']({ specs: ['./'], globalTimeout, shard } as any, [caps])
 
-            await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000)
+            await vi.advanceTimersByTimeAsync(globalTimeout - 1)
             expect(launcher.runner!.shutdown).not.toBeCalled()
+
+            await vi.advanceTimersByTimeAsync(1)
+            expect(await run).toBe(1)
+            expect(launcher.interface!.globalTimeoutTrigger).toBeCalledWith(globalTimeout, 3)
         })
 
         it('should not stop the run if no globalTimeout is set', async () => {
