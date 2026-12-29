@@ -110,6 +110,21 @@ describe('snapshot selector candidates', () => {
         expect(candidates('button', 'Search')).not.toContain('aria/Search')
     })
 
+    it('has no aria/ candidate for a clickable wrapper that borrows its name from an image inside', () => {
+        const candidates = candidatesOf('<div id="wrap" style="cursor:pointer"><img alt="Copilot" width="16" height="16"></div>')
+        expect(candidates('generic', 'Copilot')).toEqual(['#wrap', 'div'])
+    })
+
+    it('has no aria/ candidate for a clickable wrapper that borrows its name from a labelled svg inside', () => {
+        const candidates = candidatesOf('<div id="wrap" style="cursor:pointer"><svg width="16" height="16" aria-label="Copilot"></svg></div>')
+        expect(candidates('generic', 'Copilot')).toEqual(['#wrap', 'div'])
+    })
+
+    it('has no role/ or aria/ candidate for a borrowed name that another element carries', () => {
+        const candidates = candidatesOf('<ul><li id="own" style="cursor:pointer">Copilot</li><li aria-label="Copilot">x</li></ul>')
+        expect(candidates('listitem', 'Copilot')).toEqual(['#own', 'ul > li:nth-of-type(1)'])
+    })
+
     it('keeps every base kind but adds no extended kind once MAX_CANDIDATES unique ones exist', () => {
         const html = '<main><button id="add" name="go" type="submit" aria-label="Go" class="btn primary">Add</button></main>'
         const expected = ['role', 'aria', 'id', 'name', 'css-path']
