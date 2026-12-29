@@ -915,7 +915,7 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
         if (name && selectable && !/[\n]/.test(name) && drift === 'none' && ownName && roleNameCount(role, name) === 1) {
             out.push({ kind: 'role', selector: `role/${role}[name="${name.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]` })
         }
-        if (name && !/[\n]/.test(name) && drift === 'none' && ariaNameCount(name) === 1) {
+        if (name && !/[\n]/.test(name) && drift === 'none' && ownName && ariaNameCount(name) === 1) {
             out.push({ kind: 'aria', selector: `aria/${name}` })
         }
         if (el.id && !looksGenerated(el.id) && unique(`#${CSS.escape(el.id)}`)) {
