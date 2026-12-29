@@ -130,7 +130,7 @@ export default class Watcher {
     }
 
     /**
-     * chokidar 5 doesn't support glob patterns. Watch the directory a pattern starts in
+     * chokidar doesn't support glob patterns. Watch the directory a pattern starts in
      * instead and ignore every file that isn't matched by one of the patterns, so
      * files created after watch mode started are picked up too.
      * @param  {string[]} filesToWatch  `filesToWatch` config option
@@ -279,9 +279,10 @@ export default class Watcher {
          * trigger new run for non busy worker
          */
         for (const [, worker] of Object.entries(workers)) {
-            const { cid, capabilities, specs, sessionId } = worker
+            const { cid, capabilities, specs, sessionId, isMultiRemote, instances } = worker
             const { hostname, path, port, protocol, automationProtocol } = worker.config
-            const args = Object.assign({ sessionId, baseUrl: worker.config.baseUrl, hostname, path, port, protocol, automationProtocol }, params)
+            const session = isMultiRemote ? { instances } : { sessionId }
+            const args = Object.assign({ ...session, baseUrl: worker.config.baseUrl, hostname, path, port, protocol, automationProtocol }, params)
             worker.postMessage('run', args)
             this._launcher.interface.emit('job:start', { cid, caps: capabilities, specs })
         }

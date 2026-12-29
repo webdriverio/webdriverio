@@ -31,13 +31,22 @@ export function scopeOf (session: Session): WebdriverIO.Browser {
 }
 
 /**
+ * Variable name for the held browsing context when an earlier step declared
+ * one, or `browser` on the top-level page.
+ */
+export function scopeTarget (session: Session) {
+    const held = session.get?.<WebdriverIO.BrowsingContext>('activeContext')
+    const name = held && session.get<{ names: Record<string, string> }>('contextVars')?.names[held.contextId]
+    return name || 'browser'
+}
+
+/**
  * Code that queries the held frame through the variable an earlier step
  * declared for it, e.g. `frame.$('…')`.
  */
-function inScope (session: Session, code: string) {
-    const held = session.get?.<WebdriverIO.BrowsingContext>('activeContext')
-    const name = held && session.get<{ names: Record<string, string> }>('contextVars')?.names[held.contextId]
-    return name ? `${name}.${code}` : code
+export function inScope (session: Session, code: string) {
+    const target = scopeTarget(session)
+    return target === 'browser' ? code : `${target}.${code}`
 }
 
 /**
@@ -63,14 +72,25 @@ export async function resolveTarget (session: Session, target: unknown): Promise
     const id = refId(target)
     if (id) {
         const element = await session.refs.resolve(scopeOf(session), id)
-        const selector = await session.refs.stableSelector(scopeOf(session), id, element)
         const entry = session.refs.get(id)!
+        const label = `${id} (${entry.role}${entry.name ? ` ${JSON.stringify(entry.name)}` : ''})`
+        // a ref can have no selector at all, e.g. a nameless button repeated in shadow roots; the element
+        // resolved, so act on it: a new snapshot would give the same ref without selectors again
+        const selector = await session.refs.stableSelector(scopeOf(session), id, element).catch((err: unknown) => {
+            if (entry.candidates.length > 0) {
+                throw err
+            }
+        })
+        if (!selector) {
+            const ref = `ref(${quote(id)})`
+            return { element, selector: ref, code: `${ref} /* no selector matches this element, this step only replays in this session */`, label }
+        }
         return {
             element,
             selector,
             // a replay with a selector that misses the element would fail or act on another one
             code: inScope(session, `$(${quote(selector)})`) + (entry.unverified ? ' /* no selector matches only this element (closed shadow root?), this step may not replay */' : ''),
-            label: `${id} (${entry.role}${entry.name ? ` ${JSON.stringify(entry.name)}` : ''})`
+            label
         }
     }
     let element: WebdriverIO.Element

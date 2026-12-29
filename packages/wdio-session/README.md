@@ -27,9 +27,13 @@ Check a machine with `npx wdio session doctor`. Agents install the skill with
 
 ## Use the actions from code
 
+Install `webdriverio` next to this package: it is a required peer dependency.
+
 `@wdio/session/agent` runs the same actions, snapshots and refs on a browser
 your code already owns, for example in a test or a `remote()` script. There is
-no daemon. `dispose()` leaves the browser session open.
+no daemon. `dispose()` removes a temporary `artifactsDir` it created and leaves
+the browser session open, so paths returned by `snapshot()` or `screenshot()`
+are only valid until `dispose()` unless you pass your own `artifactsDir`.
 
 > **Experimental:** the `@wdio/session/agent` API, the snapshot text and the
 > `RefEntry` fields `ref()` returns may change in a minor release. The ref
@@ -59,8 +63,10 @@ from a recorded step. It takes untyped arguments.
 
 `snapshot(opts)` returns an `AgentSnapshot`: `text`, the `tree`, and the
 `lines`, `refs` and `chars` counts, plus `page` and `notes` when there are any.
-`maxChars` caps the size. Above it `tooBig` is `true` and `text` is a summary.
-It writes no file and works for app (Appium) sessions too.
+`maxChars` caps the inline size. Above it `tooBig` is `true`, the full snapshot
+is written to `file`, and `text` is a summary pointing to it. With
+`fileOnly: true`, the snapshot is always written to `file` and `text` is a
+summary with its path. Both work for app (Appium) sessions too.
 
 Action results carry structured fields next to `text` and `code`:
 
@@ -80,9 +86,61 @@ const agent = await createAgentSession(browser, {
 })
 ```
 
+`onAction` is called before and after every action the agent runs, failed ones
+included, with an `AgentActionEvent` (`phase`, `id`, `action`, `args`,
+`durationMs`, `code`, `error`). A throwing handler does not affect the action:
+
+```ts
+const agent = await createAgentSession(browser, {
+    onAction: (event) => {
+        if (event.phase === 'after') console.log(event.action, event.durationMs, event.error?.code)
+    }
+})
+```
+
 Failures throw `SessionError`, with a `code` of type `ErrorCode`. Both are
 exported from `@wdio/session/agent`.
 
 `tsx` and `expect-webdriverio` are optional peer dependencies. `expect` inside
 `exec` needs `expect-webdriverio` installed in your project. TypeScript configs
 load without `tsx` through Node type stripping or jiti.
+
+## In-process launch
+
+`@wdio/session/launch` starts the same browser the CLI would (display server,
+driver, capabilities) inside your process. It is experimental.
+
+```ts
+import { buildPlan, launch } from '@wdio/session/launch'
+import { createAgentSession } from '@wdio/session/agent'
+
+const plan = await buildPlan({ target: 'chrome' }, {
+  name: 'default',
+  cwd: process.cwd(),
+  runtimeDir: '/tmp/wdio-session',
+  artifactsDir: '/tmp/wdio-session/artifacts',
+  argv: process.argv.slice(2)
+})
+const launched = await launch(plan, { remoteOptions: { connectionRetryTimeout: 120_000 } })
+const agent = await createAgentSession(launched.browser)
+
+try {
+  await launched.browser.url('http://localhost:3000')
+  const { text } = await agent.snapshot({ interactive: true })
+  console.log(text)
+  await launched.markResult({ passed: true })
+} finally {
+  await agent.dispose()
+  await launched.cleanup()
+}
+```
+
+`markResult` reports pass/fail to BrowserStack, Sauce Labs, TestMu or TestingBot before `cleanup()`; it does nothing for other plans.
+
+`launch` does not navigate; the CLI's `--url` handling and other session setup
+(viewport, event capture) run in the daemon, not here.
+
+For an attach plan (`--attach`), `launch` waits up to 10 s for the debugger endpoint `/json/version` before it connects.
+
+`dispose()` on the agent leaves the browser open. `launched.cleanup()` ends it
+and stops whatever `launch` started.

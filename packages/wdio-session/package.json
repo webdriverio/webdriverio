@@ -1,6 +1,6 @@
 {
   "name": "@wdio/session",
-  "version": "10.1.0",
+  "version": "10.2.0",
   "description": "Drive browsers, mobile apps and desktop apps with WebdriverIO from the shell",
   "author": "Christian Bromann <mail@bromann.dev>",
   "homepage": "https://github.com/webdriverio/webdriverio/tree/main/packages/wdio-session",
@@ -25,6 +25,11 @@
       "types": "./build/agent.d.ts",
       "source": "./src/agent.ts",
       "import": "./build/agent.js"
+    },
+    "./launch": {
+      "types": "./build/launch.d.ts",
+      "source": "./src/launch.ts",
+      "import": "./build/launch.js"
     },
     "./package.json": "./package.json"
   },
@@ -64,23 +69,26 @@
     "image-size": "^2.0.4",
     "picomatch": "^4.0.7",
     "semver": "^7.7.4",
-    "webdriverio": "workspace:*",
     "yargs": "^18.2.0"
   },
   "devDependencies": {
     "@types/picomatch": "^4.0.2",
     "@types/semver": "^7.5.8",
     "@types/yargs": "^17.0.33",
+    "@wdio/electron-service": "^10.4.1",
     "@wdio/visual-service": "^11.0.0",
+    "appium": "^3.8.0",
     "expect-webdriverio": "^8.0.0",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "webdriverio": "workspace:*"
   },
   "peerDependencies": {
     "@wdio/electron-service": "*",
     "@wdio/visual-service": "^10.0.0 || ^11.0.0",
     "appium": "^3.0.0",
     "expect-webdriverio": "^8.0.0",
-    "tsx": "*"
+    "tsx": "*",
+    "webdriverio": "^10.0.0"
   },
   "peerDependenciesMeta": {
     "@wdio/electron-service": {
@@ -97,6 +105,9 @@
     },
     "tsx": {
       "optional": true
+    },
+    "webdriverio": {
+      "optional": false
     }
   },
   "publishConfig": {

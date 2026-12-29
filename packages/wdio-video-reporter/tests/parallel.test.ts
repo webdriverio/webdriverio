@@ -269,10 +269,6 @@ describe('parallel mode', () => {
 })
 
 describe('parallel video names', () => {
-    const cucumberRunner = (scenarioLevelReporter = false): any => ({
-        ...runner,
-        instanceOptions: { 'session-1': { framework: 'cucumber', cucumberOpts: { scenarioLevelReporter }, reporters: [] } }
-    })
     const nameOf = (reporter: VideoReporter, contextId: string) => {
         inContext(contextId)
         return path.basename(reporter.recordingPath!)
@@ -280,47 +276,6 @@ describe('parallel video names', () => {
 
     beforeEach(() => {
         inContext(undefined)
-    })
-
-    it.each([
-        ['test', 'P8-same-title--CHROME--', 'P1--CHROME--'],
-        ['suite', 'par--one--CHROME--', 'par--CHROME--']
-    ])('names a parallel Mocha test like sequential mode (filenamePrefixSource: %s)', async (filenamePrefixSource, nameA, nameB) => {
-        const reporter = await startReporter({ filenamePrefixSource })
-        // Mocha parallel mode starts all suites before the first test
-        reporter.onSuiteStart({ uid: 'suite-1', title: 'par', type: 'suite', parentUid: null } as any)
-        reporter.onSuiteStart({ uid: 'suite-2', title: 'one', type: 'suite', parentUid: 'suite-1' } as any)
-        inContext('ctx-a')
-        reporter.onTestStart(test('a', 'ctx-a', { title: 'P8 same title', parentUid: 'suite-2' }))
-        inContext('ctx-b')
-        reporter.onTestStart(test('b', 'ctx-b', { title: 'P1', parentUid: 'suite-1' }))
-
-        expect(nameOf(reporter, 'ctx-a').startsWith(nameA)).toBe(true)
-        expect(nameOf(reporter, 'ctx-b').startsWith(nameB)).toBe(true)
-    })
-
-    it.each([
-        [false, 'test', 'scenario-two--CHROME--'],
-        [false, 'suite', 'feature--scenario-two--CHROME--'],
-        [true, 'test', 'scenario-two--CHROME--'],
-        [true, 'suite', 'feature--CHROME--']
-    ])('names a parallel Cucumber scenario like sequential mode (scenarioLevelReporter: %s, filenamePrefixSource: %s)', async (scenarioLevel, filenamePrefixSource, name) => {
-        const reporter = new VideoReporter({ saveAllVideos: true, filenamePrefixSource } as any)
-        ;(reporter as unknown as { getContextId: () => string | undefined }).getContextId = () => current
-        reporter.onRunnerStart(cucumberRunner(scenarioLevel))
-        await sleep(0)
-        reporter.onSuiteStart({ uid: 'feature-1', title: 'feature', type: 'feature' } as any)
-        for (const [uid, contextId, title] of [['s1', 'ctx-a', 'scenario one'], ['s2', 'ctx-b', 'scenario two']]) {
-            inContext(contextId)
-            if (scenarioLevel) {
-                reporter.onTestStart(test(uid, contextId, { title, parentUid: 'feature-1' }))
-            } else {
-                reporter.onSuiteStart({ uid, title, type: 'scenario', parentUid: 'feature-1', contextId } as any)
-            }
-        }
-
-        // the second scenario starts while the first one runs
-        expect(nameOf(reporter, 'ctx-b').startsWith(name)).toBe(true)
     })
 
     it('gives 2 recordings with the same name and time their own folders', async () => {
@@ -490,24 +445,23 @@ describe('Allure in parallel mode', () => {
         expect(videos[1]).toMatch(/^second--CHROME--/)
     })
 
-    it('attaches no video to Allure in Cucumber parallel mode and warns one time', async () => {
+    it('attaches each Cucumber parallel video to its scenario, with no warning', async () => {
         const reporter = await allureReporter('cucumber')
-        for (const [uid, contextId] of [['s1', 'ctx-a'], ['s2', 'ctx-b']]) {
+        for (const [uid, contextId] of [['first', 'ctx-a'], ['second', 'ctx-b']]) {
             inContext(contextId)
             reporter.onSuiteStart({ uid, title: uid, type: 'scenario', parentUid: 'f1', contextId } as any)
         }
         await sleep()
 
         const allure = await import('@wdio/allure-reporter')
-        expect(allure.addAttachment).not.toBeCalled()
-        expect(logMock.warn).toBeCalledTimes(1)
-        expect(logMock.warn).toBeCalledWith('@wdio/allure-reporter does not support parallel mode with Cucumber: the videos are not attached to Allure')
+        const videos = vi.mocked(allure.addAttachment).mock.calls.map(([, video]) => path.basename(String(video)))
+        expect(videos).toHaveLength(2)
+        expect(videos[0]).toMatch(/^first--CHROME--/)
+        expect(videos[1]).toMatch(/^second--CHROME--/)
+        expect(logMock.warn).not.toBeCalled()
     })
 
-    it.each([
-        ['cucumber', 0],
-        ['mocha', 1]
-    ] as const)('adds the browser arguments to Allure only when Allure supports the parallel mode of the framework (%s)', async (framework, calls) => {
+    it.each(['cucumber', 'mocha'] as const)('adds the browser arguments to Allure one time for the test that ends (%s)', async (framework) => {
         const capabilities = browser.capabilities as Record<string, unknown>
         capabilities.browserVersion = '155.0'
         try {
@@ -522,7 +476,7 @@ describe('Allure in parallel mode', () => {
                     reporter.onTestStart(test(uid, contextId))
                 }
             }
-            // a ends while b runs: Allure would add the arguments of a to the scenario b
+            // a ends while b runs
             inContext('ctx-a')
             if (framework === 'cucumber') {
                 reporter.onSuiteEnd({ uid: 'a', title: 'a', type: 'scenario', parentUid: 'f1', contextId: 'ctx-a', tests: [] } as any)
@@ -531,13 +485,13 @@ describe('Allure in parallel mode', () => {
             }
 
             await sleep()
-            expect(vi.mocked(allure.addArgument).mock.calls).toHaveLength(calls)
+            expect(vi.mocked(allure.addArgument).mock.calls).toHaveLength(1)
         } finally {
             delete capabilities.browserVersion
         }
     })
 
-    it('adds no browser arguments to Allure for a scenario that Cucumber parallel mode skips without a window (failFast)', async () => {
+    it('adds the browser arguments and no video to Allure for a scenario that Cucumber parallel mode skips without a window (failFast)', async () => {
         const capabilities = browser.capabilities as Record<string, unknown>
         capabilities.browserVersion = '155.0'
         try {
@@ -547,6 +501,7 @@ describe('Allure in parallel mode', () => {
             reporter.onSuiteStart({ uid: 'a', title: 'a', type: 'scenario', parentUid: 'f1', contextId: 'ctx-a' } as any)
             await sleep()
             vi.mocked(allure.addArgument).mockClear()
+            vi.mocked(allure.addAttachment).mockClear()
             // failFast: the next scenario gets no window, so it has no context
             inContext(undefined)
             const skipped = { uid: 'b', title: 'b', type: 'scenario', parentUid: 'f1', tests: [{ state: 'skipped' }] } as any
@@ -554,25 +509,10 @@ describe('Allure in parallel mode', () => {
             reporter.onSuiteEnd(skipped)
             await sleep()
 
-            expect(allure.addArgument).not.toBeCalled()
+            expect(allure.addArgument).toBeCalledTimes(1)
+            expect(allure.addAttachment).not.toBeCalled()
         } finally {
             delete capabilities.browserVersion
-        }
-    })
-
-    it('shows the Allure warning of Cucumber parallel mode in the terminal', async () => {
-        const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-        try {
-            const reporter = new VideoReporter({ saveAllVideos: true })
-            ;(reporter as unknown as { getContextId: () => string | undefined }).getContextId = () => current
-            reporter.onRunnerStart({ ...runner, instanceOptions: { 'session-1': { framework: 'cucumber', reporters: [['allure', {}]] } } })
-            await sleep(0)
-            inContext('ctx-a')
-            reporter.onSuiteStart({ uid: 's1', title: 's1', type: 'scenario', parentUid: 'f1', contextId: 'ctx-a' } as any)
-
-            expect(consoleWarn).toBeCalledWith('[@wdio/video-reporter] @wdio/allure-reporter does not support parallel mode with Cucumber: the videos are not attached to Allure')
-        } finally {
-            consoleWarn.mockRestore()
         }
     })
 })

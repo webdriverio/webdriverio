@@ -14,6 +14,7 @@ export const config: WebdriverIO.Config = {
         path.join(__dirname, 'headless', 'reloadSession.e2e.ts'),
         path.join(__dirname, 'headless', 'test.e2e.ts'),
         path.join(__dirname, 'headless', 'mocking.e2e.ts'),
+        path.join(__dirname, 'headless', 'executeDuringNavigation.e2e.ts'),
         path.join(__dirname, 'headless', 'shadowRootScope-repro.e2e.ts'),
         path.join(__dirname, 'headless', 'declarativeShadowRoot.e2e.ts'),
         path.join(__dirname, 'headless', 'strictSelectors.e2e.ts'),
@@ -21,6 +22,7 @@ export const config: WebdriverIO.Config = {
         path.join(__dirname, 'headless', 'missingListItem.e2e.ts'),
         path.join(__dirname, 'headless', 'missingListItemPaths.e2e.ts'),
         path.join(__dirname, 'headless', 'missingListItemOverwrite.e2e.ts'),
+        path.join(__dirname, 'headless', 'parentGoneAfterWait.e2e.ts'),
         path.join(__dirname, 'headless', 'setFiles.e2e.ts'),
         path.join(__dirname, 'headless', 'browsingContexts.e2e.ts'),
     ],
@@ -41,7 +43,14 @@ export const config: WebdriverIO.Config = {
                  * events move the pointer away from where `moveTo()` put it.
                  */
                 'headless',
-                'disable-gpu'
+                'disable-gpu',
+                /**
+                 * The Chrome sandbox cannot start on the Ubuntu runner, where
+                 * AppArmor restricts unprivileged user namespaces. Chrome then
+                 * exits before the session is created. In CI only
+                 * `snapshotUpdates.test.ts` runs this config on Linux.
+                 */
+                ...(os.platform() === 'linux' ? ['no-sandbox'] : [])
             ]
         }
     }],
@@ -53,6 +62,7 @@ export const config: WebdriverIO.Config = {
     logLevel: 'info',
     //maskingPatterns: '/--port=([^ ]*)/', // Uncomment to test masking in logs
     framework: 'mocha',
+    updateSnapshots: 'none',
     outputDir: __dirname,
 
     reporters: ['spec'],

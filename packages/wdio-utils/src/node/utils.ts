@@ -13,6 +13,7 @@ import {
 import { download as downloadGeckodriver } from 'geckodriver'
 import { locateChrome, locateFirefox, locateApp } from 'locate-app'
 import type { EdgedriverParameters } from 'edgedriver'
+import type { GeckodriverParameters } from 'geckodriver'
 import type { Options } from '@wdio/types'
 
 import { ElectronChromedriverProvider, getElectronVersionForChromium } from './electronChromedriverProvider.js'
@@ -29,7 +30,7 @@ const MISSING_ZIP_TOOL = 'no zip archiver is available'
 const UNZIP_HINT = 'WebdriverIO extracts browsers and Chromedriver with the system `unzip` command ' +
     '(`tar.exe` or PowerShell on Windows). Install it, e.g. `apt-get install -y unzip` or `apk add unzip`. ' +
     'See https://webdriver.io/docs/docker#images-where-webdriverio-downloads-the-browser'
-const EXCLUDED_PARAMS = ['version', 'help']
+const EXCLUDED_PARAMS = ['version', 'help', 'spawnOpts']
 export const DEFAULT_EDGEDRIVER_CDN_URL = 'https://msedgedriver.microsoft.com'
 const LEGACY_EDGEDRIVER_CDN_URL = 'https://msedgedriver.azureedge.net'
 
@@ -71,7 +72,7 @@ export const canAccess = (file?: string) => {
     }
 }
 
-export function parseParams(params: EdgedriverParameters) {
+export function parseParams(params: EdgedriverParameters & Pick<GeckodriverParameters, 'spawnOpts'>) {
     return Object.entries(params)
         .filter(([key,]) => !EXCLUDED_PARAMS.includes(key))
         .map(([key, val]) => {
@@ -485,13 +486,19 @@ export async function setupPuppeteerBrowser(cacheDir: string, caps: WebdriverIO.
         browser: browserName,
         downloadProgressCallback: (downloadedBytes, totalBytes) => downloadProgressCallback(`${browserName} (${buildId})`, downloadedBytes, totalBytes)
     }
-    const isCombinationAvailable = await canDownload(installOptions)
-    if (!isCombinationAvailable) {
-        throw new Error(`Couldn't find a matching ${browserName} browser for tag "${buildId}" on platform "${platform}"`)
+    const cachedExecutablePath = computeExecutablePath(installOptions)
+    /**
+     * a cached build is installed without a request to the download server
+     */
+    const isCached = await fsp.access(cachedExecutablePath).then(() => true, () => false)
+    if (!isCached) {
+        const isCombinationAvailable = await canDownload(installOptions)
+        if (!isCombinationAvailable) {
+            throw new Error(`Couldn't find a matching ${browserName} browser for tag "${buildId}" on platform "${platform}"`)
+        }
     }
 
     log.info(`Setting up ${browserName} v${buildId}`)
-    const cachedExecutablePath = computeExecutablePath(installOptions)
     let executablePath = await installBuild(installOptions, platform, cachedExecutablePath)
     if (executablePath === cachedExecutablePath && !await fsp.access(executablePath).then(() => true, () => false)) {
         /**
