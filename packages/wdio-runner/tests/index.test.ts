@@ -39,7 +39,11 @@ describe('wdio-runner', () => {
     beforeEach(() => {
         vi.mocked(_setGlobal).mockClear()
         vi.mocked(setDefaultOptions).mockClear()
-        process.send = vi.fn()
+        // as Node, which calls the callback when it wrote the message to the IPC channel
+        process.send = vi.fn((_message: unknown, _handle?: unknown, _options?: unknown, callback?: (err: Error | null) => void) => {
+            callback?.(null)
+            return true
+        }) as unknown as typeof process.send
     })
 
     describe('endSession', () => {
@@ -437,11 +441,12 @@ describe('wdio-runner', () => {
                 updateState: 'do it',
                 resolveSnapshotPath: 'resolve me'
             })
+            // sent with a callback, for the runner to wait until the launcher got it
             expect(process.send).toBeCalledWith({
                 origin: 'worker',
                 name: 'snapshot',
                 content: ['foobar']
-            })
+            }, undefined, undefined, expect.any(Function))
         })
 
         it('should set failures to 1 in case of error', async () => {

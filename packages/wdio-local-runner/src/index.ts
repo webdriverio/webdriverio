@@ -10,6 +10,21 @@ const log = logger('@wdio/local-runner')
 
 export type { WorkerInstance }
 
+/**
+ * resolves when everything written to the stream so far left the process, or when
+ * the stream fails
+ */
+async function flushStream (stream: NodeJS.WriteStream) {
+    let failed = false
+    while (!failed && stream.writable && stream.writableLength > 0) {
+        // a stream runs its write callbacks in order, so this one runs after all earlier output
+        await new Promise<void>((resolve) => stream.write('', (err) => {
+            failed = Boolean(err)
+            resolve()
+        }))
+    }
+}
+
 export interface RunArgs extends Workers.WorkerRunPayload {
     command: string
     args: Workers.WorkerMessageArgs
@@ -118,6 +133,15 @@ export default class LocalRunner {
             await worker.postMessage('endSession', payload)
         }
 
+        /**
+         * no worker to wait for, e.g. at the end of a run where every worker has exited
+         */
+        if (!this.#hasBusyWorker()) {
+            await this.#flushOutput()
+            log.info('shutting down')
+            return true
+        }
+
         const shutdownResult = await new Promise<boolean>((resolve) => {
             const timeout = setTimeout(() => {
                 /**
@@ -149,7 +173,33 @@ export default class LocalRunner {
             }, 250)
         })
 
+        if (shutdownResult) {
+            await this.#flushOutput()
+        }
         return shutdownResult
+    }
+
+    #hasBusyWorker () {
+        return Object.values(this.workerPool).some((worker) => worker.isBusy)
+    }
+
+    /**
+     * The output of the workers is piped to `process.stdout` and `process.stderr`, which can
+     * buffer it (pipes, and terminals on Windows), and a `process.exit()` of the launcher drops
+     * what they still hold. Wait until it is written, but no longer than a worker gets to shut down.
+     */
+    async #flushOutput () {
+        const streams = [process.stdout, process.stderr].filter((stream) => stream.writable && stream.writableLength > 0)
+        if (streams.length === 0) {
+            return
+        }
+
+        let timer: NodeJS.Timeout | undefined
+        await Promise.race([
+            Promise.all(streams.map(flushStream)),
+            new Promise((resolve) => { timer = setTimeout(resolve, SHUTDOWN_TIMEOUT) })
+        ])
+        clearTimeout(timer)
     }
 
     /**

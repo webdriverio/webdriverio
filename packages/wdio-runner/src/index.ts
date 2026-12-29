@@ -13,6 +13,7 @@ import type { Options, Capabilities, CustomCommands } from '@wdio/types'
 
 import BrowserFramework from './browser.js'
 import BaseReporter from './reporter.js'
+import { sendToParent } from './ipc.js'
 import { initializeInstance, getInstancesData } from './utils.js'
 import type {
     BeforeArgs, AfterArgs, BeforeSessionArgs, AfterSessionArgs, RunParams,
@@ -443,9 +444,9 @@ export default class Runner extends EventEmitter {
         }
 
         /**
-         * send snapshot result upstream
+         * send snapshot result upstream; `waitForSync` in `_shutdown` waits until the launcher got it
          */
-        process.send!(<SnapshotResultMessage>{
+        sendToParent(<SnapshotResultMessage>{
             origin: 'worker',
             name: 'snapshot',
             content: snapshotService.results
@@ -639,7 +640,8 @@ export default class Runner extends EventEmitter {
 
         if (this._timingTracker) {
             const timings = this._timingTracker.getTimings()
-            process.send!(<WorkerTimingsMessage>{
+            // `waitForSync` below waits until the launcher got it
+            sendToParent(<WorkerTimingsMessage>{
                 origin: 'worker',
                 name: 'workerTimings',
                 cid: this._cid,
