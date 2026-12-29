@@ -58,7 +58,7 @@ The **device itself** needs no adapter support: it is derived from the session's
 
 ## In the dashboard
 
-A phone capture is framed as the device: a full-height device column with the action list and dock beside it, in **both** live mode and the [trace player](/docs/devtools/trace-player). The trace's `context-options` records the platform, model and OS version, read back on open so the player labels frames without guessing.
+A phone capture is shown on the phone it came from, in **both** live mode and the [trace player](/docs/devtools/trace-player), with the tests and the panels taking the room beside it. A page in the phone's browser stands between the phone's status bar and its browser's address. A phone lying on its side keeps the browser window. The trace's `context-options` records the platform, model and OS version, read back on open so the player labels frames without guessing.
 
 On a native session the A11y tab and element data come from the platform's XML tree (its page source, read once per action in trace mode by every adapter) rather than the DOM, so locators read as `android=new UiSelector()…` or `-ios predicate string:…` rather than CSS or XPath over HTML. Reading the page source is the costly part of a native capture (most of it on iOS); `DEVTOOLS_CAPTURE_TIMING=1` reports it as the `pageSource` probe (see [Measuring capture cost](/docs/devtools/wdio/trace-mode#measuring-capture-cost)).
 
