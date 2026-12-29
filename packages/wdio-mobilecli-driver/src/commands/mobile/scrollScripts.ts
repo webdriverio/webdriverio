@@ -5,7 +5,7 @@ import { act, dumpUI, getScreenSize, waitForStillScreen, waitForVisible } from '
 import { findNodes, toTreeSelector, type TreeNode } from '../../tree.js'
 import type { Session } from '../../types.js'
 import { isElementDisplayed } from '../element/isElementDisplayed.js'
-import { scrollIntoView, type ScrollElement, type ScrollIntoViewOptions } from './scrollIntoView.js'
+import { getDeadline, isScrollLimitError, scrollIntoView, type ScrollElement, type ScrollIntoViewOptions, type ScrollProgress } from './scrollIntoView.js'
 import {
     DEFAULT_PERCENT, getMoveDuration, getScriptArea, getScriptDirection, getScriptSpeed, getSwipeLine, getSwipeRectLine,
     swipe, withGestureMargins, type Direction, type GestureArea, type SwipeOptions
@@ -60,7 +60,8 @@ const toScrollableElement = (elementId: string) => ({ elementId, waitForExist: a
  *                   the tree
  * @param options    `stopAtEnd`, `deadline` and `progress` of the driver's
  *                   own `scrollIntoView()`
- * @return whether the element came onto the screen
+ * @return whether the element came onto the screen, the swipes, and
+ *         whether the test timeout stopped them
  */
 async function scrollTo (
     session: Session,
@@ -69,21 +70,41 @@ async function scrollTo (
     direction: Direction,
     scrollableElementId?: string,
     options: Pick<ScrollIntoViewOptions, 'stopAtEnd' | 'deadline' | 'progress'> = {}
-) {
+): Promise<ScrollResult> {
+    const progress = options.progress ?? { swipes: 0, outOfTime: false }
     try {
         await scrollIntoView(session, toScrollElement(session, elementId), {
             maxScrolls,
             direction,
             ...(scrollableElementId ? { scrollableElement: toScrollableElement(scrollableElementId) } : {}),
-            ...options
+            ...options,
+            progress
         })
-        return true
+        return { found: true, ...progress }
     } catch (error) {
-        if ((error as Error).message.startsWith('Element not found within scroll limit')) {
-            return false
+        if (isScrollLimitError(error)) {
+            return { found: false, ...progress }
         }
         throw error
     }
+}
+
+/**
+ * what `scrollTo` did
+ */
+export interface ScrollResult extends ScrollProgress {
+    found: boolean
+}
+
+/**
+ * the end of the error of a script whose swipes did not bring the element
+ * onto the screen: the swipes it may make, or that it stopped before the
+ * test timeout, see `getDeadline`
+ */
+export function getSwipesMessage (session: Session, { swipes, outOfTime }: ScrollProgress, maxSwipes: number) {
+    return outOfTime
+        ? `before the test timeout of ${session.testTimeout}ms, in ${swipes} swipes`
+        : `in ${maxSwipes} swipes`
 }
 
 /**
@@ -176,8 +197,9 @@ export async function mobileScrollToElement (session: Session, params: ScriptPar
     if (!elementId) {
         throw new Error(`"mobile: ${name}" needs an elementId`)
     }
-    if (!await scrollToVisible(session, elementId)) {
-        throw new Error(`"mobile: ${name}" did not bring the element onto the screen in ${MAX_SCROLLS_TO_ELEMENT} swipes`)
+    const result = await scrollToVisible(session, elementId)
+    if (!result.found) {
+        throw new Error(`"mobile: ${name}" did not bring the element onto the screen ${getSwipesMessage(session, result, MAX_SCROLLS_TO_ELEMENT)}`)
     }
     return null
 }
@@ -187,7 +209,7 @@ export async function mobileScrollToElement (session: Session, params: ScriptPar
  * into view: toward it, in its nearest parent that scrolls, at most
  * `MAX_SCROLLS_TO_ELEMENT` times. For `mobile: scrollToElement` and for
  * `click()` of an element that is scrolled away on iOS.
- * @return whether the element is on the screen
+ * @return whether the element is on the screen, see `scrollTo`
  */
 export async function scrollToVisible (session: Session, elementId: string) {
     return scrollTo(session, elementId, MAX_SCROLLS_TO_ELEMENT, 'up', await findScrollParent(session, elementId))
@@ -295,8 +317,9 @@ export async function mobileScroll (session: Session, params: ScriptParams = {})
             throw new Error(`The 'name' of "mobile: ${name}" must be an accessibility id, got ${JSON.stringify(childName)}`)
         }
         const childId = session.elements.register({ using: 'accessibility id', value: childName, index: 0 })
-        if (!await scrollTo(session, childId, MAX_SCROLLS_TO_ELEMENT, 'up', elementId)) {
-            throw new Error(`"mobile: ${name}" did not bring the element "${childName}" onto the screen in ${MAX_SCROLLS_TO_ELEMENT} swipes`)
+        const result = await scrollTo(session, childId, MAX_SCROLLS_TO_ELEMENT, 'up', elementId)
+        if (!result.found) {
+            throw new Error(`"mobile: ${name}" did not bring the element "${childName}" onto the screen ${getSwipesMessage(session, result, MAX_SCROLLS_TO_ELEMENT)}`)
         }
         return null
     }
@@ -321,8 +344,9 @@ export async function mobileScroll (session: Session, params: ScriptParams = {})
         if (!elementId) {
             throw new Error(`"mobile: ${name}" with 'toVisible' needs an elementId`)
         }
-        if (!await scrollToVisible(session, elementId)) {
-            throw new Error(`"mobile: ${name}" did not bring the element onto the screen in ${MAX_SCROLLS_TO_ELEMENT} swipes`)
+        const result = await scrollToVisible(session, elementId)
+        if (!result.found) {
+            throw new Error(`"mobile: ${name}" did not bring the element onto the screen ${getSwipesMessage(session, result, MAX_SCROLLS_TO_ELEMENT)}`)
         }
         return null
     }
@@ -516,8 +540,9 @@ export async function mobileScrollToSelector (session: Session, params: ScriptPa
     const direction = params.direction === undefined ? scrollable.direction : getScriptDirection(`mobile: ${name}`, params.direction)
     const targetId = session.elements.register({ ...query, index: 0 })
 
-    if (!await scrollTo(session, targetId, maxSwipes as number, REVERSE[direction], scrollable.id)) {
-        throw new ElementError('no such element', `"mobile: ${name}" did not find the element with the selector "${selector}" (${strategy}) in ${maxSwipes} swipes`)
+    const result = await scrollTo(session, targetId, maxSwipes as number, REVERSE[direction], scrollable.id)
+    if (!result.found) {
+        throw new ElementError('no such element', `"mobile: ${name}" did not find the element with the selector "${selector}" (${strategy}) ${getSwipesMessage(session, result, maxSwipes as number)}`)
     }
     return null
 }
@@ -538,7 +563,7 @@ export async function mobileScrollToSelector (session: Session, params: ScriptPa
  * go back to where it started. An Android swipe takes about 2.6 s with the
  * looks, so the 90 swipes at most could take longer than a test may: no
  * swipe starts later than `TEST_TIMEOUT_MARGIN` before the test timeout,
- * counted from the start of the command, see `getTestTimeout`.
+ * counted from the start of the command, see `getDeadline`.
  * Mobilewright: `locator.scrollIntoViewIfNeeded()`. mobilecli:
  * `device.dump.ui`, `device.io.swipe`, `device.io.scrollUntil`
  */
@@ -553,11 +578,11 @@ export async function mobileScrollBackTo (session: Session, params: ScriptParams
     const scrollable = await getScrollable(session, name, elementId)
     // the finger goes the way the content scrolls: back to the start
     const back = { swipes: 0, outOfTime: false }
-    if (await scrollTo(session, elementToId, DEFAULT_MAX_SWIPES, scrollable.direction, scrollable.id, { stopAtEnd: true, deadline, progress: back })) {
+    if ((await scrollTo(session, elementToId, DEFAULT_MAX_SWIPES, scrollable.direction, scrollable.id, { stopAtEnd: true, deadline, progress: back })).found) {
         return null
     }
     const forward = { swipes: 0, outOfTime: back.outOfTime }
-    if (!back.outOfTime && await scrollTo(session, elementToId, back.swipes + DEFAULT_MAX_SWIPES, REVERSE[scrollable.direction], scrollable.id, { deadline, progress: forward })) {
+    if (!back.outOfTime && (await scrollTo(session, elementToId, back.swipes + DEFAULT_MAX_SWIPES, REVERSE[scrollable.direction], scrollable.id, { deadline, progress: forward })).found) {
         return null
     }
     const swipes = `${back.swipes} swipes back and ${forward.swipes} forward`
@@ -566,21 +591,3 @@ export async function mobileScrollBackTo (session: Session, params: ScriptParams
         : `"mobile: ${name}" did not bring the element onto the screen in ${swipes}`)
 }
 
-/**
- * How long before the test timeout the last swipe of a long command may
- * start, in ms: about two swipes on Android, with the looks.
- */
-export const TEST_TIMEOUT_MARGIN = 5000
-
-/**
- * The time, of `Date.now()`, after which a long command starts no swipe
- * anymore: the test timeout from now, without `TEST_TIMEOUT_MARGIN`, but
- * at least half of it. The driver does not know when the test started, so
- * a test that spent time before still runs into its timeout.
- * @return `undefined` without a test timeout
- */
-function getDeadline ({ testTimeout }: Session) {
-    return testTimeout === undefined
-        ? undefined
-        : Date.now() + Math.max(testTimeout - TEST_TIMEOUT_MARGIN, testTimeout / 2)
-}

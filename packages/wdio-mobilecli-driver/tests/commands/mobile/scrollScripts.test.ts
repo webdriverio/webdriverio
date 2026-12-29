@@ -464,6 +464,22 @@ describe('mobile: scrollBackTo of UiAutomator2', () => {
             expect(error.message).toContain('before the test timeout of 20000ms, in 2 swipes back and 5 forward')
         })
 
+        it('says in the error of mobile: scroll that the swipes stopped before the test timeout', async () => {
+            let now = 1_000_000
+            vi.spyOn(Date, 'now').mockImplementation(() => now)
+            const scrollUntil = vi.fn(() => {
+                now += 15_000
+                return { found: false, scrolls: 7, timedOut: true }
+            })
+            const { session, elementId } = await setUp(scrollUntil)
+            session.testTimeout = 20000
+
+            const error = await mobileScrollToSelector(session, { strategy: 'accessibility id', selector: 'logo', elementId }).catch((error) => error)
+
+            expect(error.name).toBe('no such element')
+            expect(error.message).toBe('"mobile: scroll" did not find the element with the selector "logo" (accessibility id) before the test timeout of 20000ms, in 7 swipes')
+        })
+
         it('takes at least half of a short test timeout', async () => {
             const now = 1_000_000
             vi.spyOn(Date, 'now').mockImplementation(() => now)

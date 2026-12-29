@@ -10,9 +10,12 @@ import type { Session } from '../../types.js'
  * see `scrollToVisible`. Fails when the swipes do not bring it there.
  */
 async function swipeOntoScreen (session: Session, elementId: string) {
-    if (!await scrollToVisible(session, elementId)) {
+    const result = await scrollToVisible(session, elementId)
+    if (!result.found) {
         const { using, value } = session.elements.getQuery(elementId)
-        throw new Error(`Element with the selector "${value}" (${using}): element found but not on the screen, and ${MAX_SCROLLS_TO_ELEMENT} swipes did not bring it there`)
+        throw new Error(`Element with the selector "${value}" (${using}): element found but not on the screen, and ` + (result.outOfTime
+            ? `${result.swipes} swipes did not bring it there before the test timeout of ${session.testTimeout}ms`
+            : `${MAX_SCROLLS_TO_ELEMENT} swipes did not bring it there`))
     }
 }
 

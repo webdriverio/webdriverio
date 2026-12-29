@@ -62,6 +62,20 @@ describe('scrollIntoView', () => {
         expect(element.isDisplayed).toHaveBeenCalledTimes(10)
     })
 
+    it('starts no swipe later than 5 s before the test timeout, and fails with an error that says so', async () => {
+        const { browser, element } = createElement(Infinity)
+        const session = createSession(ANDROID_DEVICE)
+        session.testTimeout = 20000
+        // every swipe takes 1 s
+        const start = Date.now()
+        const now = vi.spyOn(Date, 'now').mockImplementation(() => start + browser.swipe.mock.calls.length * 1000)
+
+        await expect(scrollIntoView(session, element, { maxScrolls: 30 })).rejects.toThrow(
+            'Element not found before the test timeout of 20000ms: stopped after 15 of 30 scrolls by scrolling "up", 5000ms before the timeout')
+        expect(browser.swipe).toHaveBeenCalledTimes(15)
+        now.mockRestore()
+    })
+
     it('swipes at most maxScrolls times', async () => {
         const { browser, element } = createElement(5)
 
@@ -191,6 +205,21 @@ describe('scrollIntoView', () => {
             await scrollIntoView(session, element, { maxScrolls: 100 })
 
             expect(scrollUntilCalls()[0]).toMatchObject({ maxScrolls: 100, timeout: 300_000 })
+        })
+
+        it('gives a call the time that is left before the test timeout', async () => {
+            let now = 1_000_000
+            const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+            const { session, element, scrollUntilCalls } = setup(() => {
+                now += 15_000
+                return { found: false, scrolls: 4, timedOut: true, matches: 0 }
+            })
+            session.testTimeout = 20000
+
+            await expect(scrollIntoView(session, element, { maxScrolls: 30 })).rejects.toThrow(
+                'Element not found before the test timeout of 20000ms: stopped after 4 of 30 scrolls by scrolling "up"')
+            expect(scrollUntilCalls().map(({ timeout }) => timeout)).toEqual([15000])
+            clock.mockRestore()
         })
 
         it('sends the swipes above the 100 of one call in the next call', async () => {
