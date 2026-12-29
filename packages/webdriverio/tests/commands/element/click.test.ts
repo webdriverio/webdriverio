@@ -1,9 +1,14 @@
+import { EventEmitter } from 'node:events'
 import path from 'node:path'
 import { expect, describe, it, afterEach, vi } from 'vitest'
 
 import { getBrowserObject } from '@wdio/utils'
 
 import { remote } from '../../../src/index.js'
+import type WebDriverInterception from '../../../src/utils/interception/index.js'
+import * as contexts from '../../../src/browsingContext.js'
+import { getContextManager } from '../../../src/session/context.js'
+import { SESSION_MOCKS } from '../../../src/commands/browser/mock.js'
 import { click } from '../../../src/commands/element/click.js'
 import { bidiAssertClickable, bidiGetRect, isBidiCommandsEnabled } from '../../../src/utils/bidi/elementCommands.js'
 
@@ -238,6 +243,61 @@ describe('click test', () => {
         vi.mocked(fetch).mockClear()
         await elem.click({ button: 'right', skipRelease: true })
         expect(vi.mocked(fetch).mock.calls.length).toBe(1) // only action call
+    })
+
+    it.each([
+        ['normal', 'browsingContext.load'],
+        ['eager', 'browsingContext.domContentLoaded']
+    ])('waits for %s navigation on a Chrome click with a session mock', async (pageLoadStrategy, ready) => {
+        const browser = await remote({ capabilities: { browserName: 'chrome' } })
+        const element = await browser.$('#go')
+        const classic = vi.spyOn(element, 'elementClick').mockResolvedValue(undefined)
+        const events = new EventEmitter()
+        const navigation = { context: 'tab', navigation: 'next', url: 'https://example.org/next' }
+        const inputPerformActions = vi.fn(() => events.emit('browsingContext.navigationStarted', navigation))
+        const unsubscribe = vi.fn().mockResolvedValue({})
+        const inputReleaseActions = vi.fn().mockResolvedValue(undefined)
+        const client = Object.create(browser, {
+            isBidi: { value: true },
+            capabilities: { value: { browserName: 'chrome', pageLoadStrategy } },
+            on: { value: events.on.bind(events) },
+            off: { value: events.off.bind(events) },
+            getTimeouts: { value: vi.fn().mockResolvedValue({ pageLoad: 2000 }) },
+            sessionSubscribe: { value: vi.fn().mockResolvedValue({ subscription: 'click' }) },
+            sessionUnsubscribe: { value: unsubscribe },
+            inputPerformActions: { value: inputPerformActions },
+            inputReleaseActions: { value: inputReleaseActions }
+        }) as WebdriverIO.Browser
+        vi.mocked(getBrowserObject).mockReturnValue(client)
+        getContextManager(client).setCurrentContext('tab')
+        const context = vi.spyOn(contexts, 'getBrowsingContext').mockReturnValue({
+            browser: client, contextId: 'tab', execute: vi.fn().mockResolvedValue(false)
+        } as unknown as WebdriverIO.BrowsingContext)
+        const key = `session:${client.sessionId}`
+        SESSION_MOCKS[key] = new Set([{} as WebDriverInterception])
+        try {
+            const clicked = click.call(element)
+            await vi.waitFor(() => expect(inputReleaseActions).toHaveBeenCalled())
+            events.emit(ready, { ...navigation, context: 'other' })
+            events.emit(ready, { ...navigation, navigation: 'previous' })
+            await Promise.resolve()
+            expect(unsubscribe).not.toHaveBeenCalled()
+            events.emit(ready, navigation)
+            await clicked
+            expect(unsubscribe).toHaveBeenCalledWith({ subscriptions: ['click'] })
+            expect(events.listenerCount(ready)).toBe(0)
+            expect(classic).not.toHaveBeenCalled()
+            expect(inputPerformActions).toHaveBeenCalledWith(expect.objectContaining({ context: 'tab' }))
+            expect(inputReleaseActions).toHaveBeenCalledWith({ context: 'tab' })
+
+            SESSION_MOCKS[key].clear()
+            await click.call(element)
+            expect(classic).toHaveBeenCalledWith(element.elementId)
+        } finally {
+            delete SESSION_MOCKS[key]
+            context.mockRestore()
+            vi.mocked(getBrowserObject).mockReset()
+        }
     })
 
     it('resolves the browser once on the BiDi path', async () => {

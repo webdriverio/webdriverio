@@ -141,7 +141,7 @@ async function topLevelBrowsingContext (browser: WebdriverIO.Browser): Promise<s
     return browser.getWindowHandle()
 }
 
-async function pageLoadTimeout (browser: WebdriverIO.Browser): Promise<number> {
+export async function pageLoadTimeout (browser: WebdriverIO.Browser): Promise<number> {
     const fromSession = await browser.getTimeouts().then(
         (timeouts) => timeouts?.pageLoad,
         () => undefined

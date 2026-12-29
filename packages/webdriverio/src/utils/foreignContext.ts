@@ -420,7 +420,7 @@ async function captureInContext (held: WebdriverIO.BrowsingContext, elementId: s
  *
  * @see https://w3c.github.io/webdriver/#element-click
  */
-async function clickInContext (held: WebdriverIO.BrowsingContext, elementId: string) {
+export async function clickInContext (held: WebdriverIO.BrowsingContext, elementId: string) {
     throwOnFailure(await inElement(held, elementId, prepareInteraction, 'click', held.isFrame))
 
     const isOption = await inElement(held, elementId, (el: HTMLElement) => {
