@@ -39,7 +39,7 @@ export default class LocalRunner {
     stderr = new WritableStreamBuffer(BUFFER_OPTIONS)
 
     constructor(
-        private _options: never,
+        _options: never,
         protected config: WebdriverIO.Config
     ) {}
 

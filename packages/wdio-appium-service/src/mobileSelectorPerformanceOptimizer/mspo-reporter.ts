@@ -13,12 +13,10 @@ interface MobileSelectorPerformanceReporterOptions extends Record<string, unknow
 }
 
 export default class MobileSelectorPerformanceReporter extends WDIOReporter {
-    private _reportDirectory?: string
     readonly #resolver = () => this.getContextNames()
 
     constructor(options: MobileSelectorPerformanceReporterOptions) {
         super({ ...options, stdout: true })
-        this._reportDirectory = options.reportDirectory
         setContextNamesResolver(this.#resolver)
     }
 
