@@ -10,7 +10,7 @@ import type { Capabilities, Frameworks, Services } from '@wdio/types'
 
 import CLInterface from './interface.js'
 import { runLauncherHook, runOnCompleteHook, runServiceHook, type HookError, shouldEnableTsx, enableTsx } from './utils.js'
-import { TESTRUNNER_DEFAULTS, TS_FILE_EXTENSIONS, WORKER_GROUPLOGS_MESSAGES } from './constants.js'
+import { TESTRUNNER_DEFAULTS, TS_FILE_EXTENSIONS, WORKER_GROUPLOGS_MESSAGES, MAX_TIMER_DELAY, WORKER_TERMINATION_TIMEOUT } from './constants.js'
 import type { RunCommandArguments } from './types.js'
 const log = logger('@wdio/cli:launcher')
 
@@ -56,6 +56,10 @@ export interface EndMessage {
 
 class Launcher {
     #isInitialized: boolean = false
+    #globalTimeoutTimer?: ReturnType<typeof setTimeout>
+    #hasExceededGlobalTimeout = false
+    #resolveWorkersEnded?: () => void
+    #pendingWorkerEnds = 0
 
     public configParser: ConfigParser
     public isMultiRemote = false
@@ -75,6 +79,12 @@ class Launcher {
     private _resolve?: Function
     #frameworkAbort = new AbortController()
     #frameworkLaunch?: Promise<number>
+    /**
+     * resolves with a failing exit code if the framework does not return after
+     * `globalTimeout` cancelled its run
+     */
+    #resolveFrameworkNotStopped: (exitCode: number) => void = () => {}
+    #frameworkNotStopped = new Promise<number>((resolve) => { this.#resolveFrameworkNotStopped = resolve })
 
     constructor(
         private _configFilePath: string,
@@ -93,10 +103,7 @@ class Launcher {
         const config = this.configParser.getConfig()
 
         const capabilities = this.configParser.getCapabilities()
-        this.isParallelMultiRemote = Array.isArray(capabilities) &&
-            capabilities.length > 0 &&
-            capabilities.every(cap => Object.values(cap).length > 0 && Object.values(cap).every(c => typeof c === 'object' && (c as { capabilities: WebdriverIO.Capabilities }).capabilities))
-        this.isMultiRemote = this.isParallelMultiRemote || !Array.isArray(capabilities)
+        this._setMultiRemoteMode(capabilities)
         validateConfig(TESTRUNNER_DEFAULTS, { ...config, capabilities })
 
         await enableFileLogging(config.outputDir)
@@ -192,19 +199,31 @@ class Launcher {
                         }
                     }
                 })
+                /**
+                 * the framework schedules the spec files itself, so the launcher can only
+                 * cancel its run once `globalTimeout` elapsed
+                 */
+                this.#startGlobalTimeout(config, (globalTimeout) => this.#onFrameworkGlobalTimeout(globalTimeout))
             }
             exitCode = this.#frameworkLaunch
-                ? Number(await this.#frameworkLaunch.catch((err) => {
+                ? Number(await Promise.race([this.#frameworkLaunch, this.#frameworkNotStopped]).finally(() => {
+                    // the run has ended, so `globalTimeout` must not stop it while its logs are written
+                    clearTimeout(this.#globalTimeoutTimer)
+                }).catch((err) => {
                     // onComplete hooks must not see a green exit code for a crashed run
                     exitCode = 1
                     throw err
                 }) > 0)
                 : await this._runMode(config, caps)
+            if (this.#hasExceededGlobalTimeout) {
+                exitCode = 1
+            }
             await logger.waitForBuffer()
             this.interface.finalise()
         } catch (err) {
             error = err as HookError
         } finally {
+            clearTimeout(this.#globalTimeoutTimer)
             try {
                 if (!this._hasTriggeredExitRoutine) {
                     this._hasTriggeredExitRoutine = true
@@ -325,6 +344,15 @@ class Launcher {
         )) {
             await enableTsx()
         }
+
+        this._setMultiRemoteMode(this.configParser.getCapabilities())
+    }
+
+    private _setMultiRemoteMode(capabilities: ReturnType<ConfigParser['getCapabilities']>) {
+        this.isParallelMultiRemote = Array.isArray(capabilities) &&
+            capabilities.length > 0 &&
+            capabilities.every(cap => Object.values(cap).length > 0 && Object.values(cap).every(c => typeof c === 'object' && (c as { capabilities: WebdriverIO.Capabilities }).capabilities))
+        this.isMultiRemote = this.isParallelMultiRemote || !Array.isArray(capabilities)
     }
 
     /**
@@ -420,7 +448,13 @@ class Launcher {
         }
 
         return new Promise<number>((resolve) => {
-            this._resolve = resolve
+            /**
+             * the run has ended, so `globalTimeout` must not stop it anymore
+             */
+            this._resolve = (exitCode: number) => {
+                clearTimeout(this.#globalTimeoutTimer)
+                resolve(exitCode)
+            }
 
             /**
              * fail if no specs were found or specified
@@ -436,6 +470,8 @@ class Launcher {
                 return resolve(1)
             }
 
+            this.#startGlobalTimeout(config, (globalTimeout) => this.#onGlobalTimeout(globalTimeout))
+
             /**
              * return immediately if no spec was run
              */
@@ -443,6 +479,137 @@ class Launcher {
                 resolve(0)
             }
         })
+    }
+
+    /**
+     * Stop the run once it took longer than `globalTimeout`. The timer starts with the first
+     * spec file, so `onPrepare` and driver setup do not count against it, and `onComplete`
+     * still runs afterwards, e.g. for reporters that generate their report there.
+     */
+    #startGlobalTimeout(config: Required<WebdriverIO.Config>, onTimeout: (globalTimeout: number) => Promise<void>) {
+        const { globalTimeout } = config
+        if (this._isWatchMode || typeof globalTimeout !== 'number' || !Number.isFinite(globalTimeout) || globalTimeout <= 0) {
+            return
+        }
+
+        /**
+         * Node.js runs a timer with a delay above `MAX_TIMER_DELAY` after 1ms, so wait
+         * for a longer `globalTimeout` in several steps
+         */
+        const wait = (remaining: number) => {
+            this.#globalTimeoutTimer = setTimeout(() => {
+                if (remaining > MAX_TIMER_DELAY) {
+                    return wait(remaining - MAX_TIMER_DELAY)
+                }
+
+                onTimeout(globalTimeout).catch((err) => {
+                    log.error(`Failed to stop the test run after the globalTimeout: ${(err as Error).message}`)
+                    this._resolve?.(1)
+                    this.#resolveFrameworkNotStopped(1)
+                })
+            }, Math.min(remaining, MAX_TIMER_DELAY))
+        }
+        wait(globalTimeout)
+    }
+
+    /**
+     * A framework with a `launch` export runs the spec files itself: cancel its run and let
+     * `run` continue with `onComplete` once the framework returns. A framework that does not
+     * return in time must not keep the run from ending either.
+     */
+    async #onFrameworkGlobalTimeout(globalTimeout: number) {
+        /**
+         * the run is already ending, e.g. after a SIGINT
+         */
+        if (this._hasTriggeredExitRoutine) {
+            return
+        }
+
+        log.info(`The test run exceeded the globalTimeout of ${globalTimeout}ms, cancelling the ${this.configParser.getConfig().framework} run`)
+        this.#hasExceededGlobalTimeout = true
+        this.interface?.globalTimeoutTrigger(globalTimeout, 0)
+        this.#frameworkAbort.abort()
+
+        const deadline = setTimeout(() => {
+            log.warn(
+                `The framework did not stop within ${WORKER_TERMINATION_TIMEOUT}ms after the globalTimeout, ` +
+                'ending the test run without waiting for it'
+            )
+            this.#resolveFrameworkNotStopped(1)
+        }, WORKER_TERMINATION_TIMEOUT)
+        await this.#frameworkLaunch?.then(() => undefined, () => undefined)
+        clearTimeout(deadline)
+    }
+
+    async #onGlobalTimeout(globalTimeout: number) {
+        /**
+         * the run is already ending, e.g. after a SIGINT
+         */
+        if (this._hasTriggeredExitRoutine) {
+            return
+        }
+
+        const specsNotStarted = this._schedule.flatMap((schedule) => schedule.specs.map((spec) => spec.files.join(', ')))
+        const specsLeft = specsNotStarted.length
+        log.info(
+            `The test run exceeded the globalTimeout of ${globalTimeout}ms, ${specsLeft} spec file(s) will not be started` +
+            (specsLeft > 0 ? `:\n${specsNotStarted.join('\n')}` : '')
+        )
+        this.#hasExceededGlobalTimeout = true
+        this._hasTriggeredExitRoutine = true
+        this._schedule.forEach((schedule) => { schedule.specs = [] })
+        this.interface?.globalTimeoutTrigger(globalTimeout, specsLeft)
+
+        /**
+         * spec files that end from now on report through `_endHandler`, which leaves
+         * resolving the run to this method
+         */
+        const workersEnded = this.#isIdle()
+            ? Promise.resolve()
+            : new Promise<void>((resolve) => { this.#resolveWorkersEnded = resolve })
+
+        await this.runner?.shutdown()
+
+        /**
+         * `shutdown` ends the WebDriver sessions, but a test that does not wait on the
+         * browser keeps its worker running. Have the runner interrupt these workers the way
+         * ctrl+c does and wait for them to exit before `onComplete` runs. As with ctrl+c, a
+         * worker that is not waiting on the browser may exit before its reporters have
+         * written a report.
+         *
+         * A worker that can't be stopped, or an `onWorkerEnd` hook that doesn't return, must
+         * not keep the run from ending, as `globalTimeout` exists to reach `onComplete` in time.
+         */
+        let deadline: ReturnType<typeof setTimeout> | undefined
+        const hasStopped = await Promise.race([
+            Promise.all([this.runner?.terminateWorkers?.(), workersEnded]).then(() => true),
+            new Promise<boolean>((resolve) => { deadline = setTimeout(() => resolve(false), WORKER_TERMINATION_TIMEOUT) })
+        ])
+        clearTimeout(deadline)
+        if (!hasStopped) {
+            log.warn(
+                `${this._getNumberOfRunningInstances()} worker(s) did not stop within ${WORKER_TERMINATION_TIMEOUT}ms ` +
+                'after the globalTimeout, ending the test run without waiting for them'
+            )
+        }
+        this._resolve?.(1)
+    }
+
+    /**
+     * no worker runs anymore and every `_endHandler` finished its `onWorkerEnd` hooks
+     */
+    #isIdle() {
+        return this._getNumberOfRunningInstances() === 0 && this.#pendingWorkerEnds === 0
+    }
+
+    /**
+     * after `globalTimeout` elapsed: let the run end once no worker runs anymore and
+     * every `_endHandler` finished its `onWorkerEnd` hooks
+     */
+    #resolveWorkersEndedIfIdle() {
+        if (this.#isIdle()) {
+            this.#resolveWorkersEnded?.()
+        }
     }
 
     /**
@@ -680,6 +847,18 @@ class Launcher {
         await runServiceHook(this._launcher!, 'onWorkerStart', runnerId, workerCaps, specs, this._args, execArgv)
             .catch((error) => this._workerHookError(error))
 
+        /**
+         * `globalTimeout` elapsed while this start waited for the retry delay or the
+         * `onWorkerStart` hooks; the worker is not running yet, so give its slot back
+         */
+        if (this.#hasExceededGlobalTimeout) {
+            log.info(`Not starting worker ${runnerId}, the test run exceeded its globalTimeout`)
+            this._schedule[cid].availableInstances++
+            this._schedule[cid].runningInstances--
+            this.#resolveWorkersEndedIfIdle()
+            return
+        }
+
         // prefer launcher settings in capabilities over general launcher
         const worker = await this.runner.run({
             cid: runnerId,
@@ -751,7 +930,12 @@ class Launcher {
     private async _endHandler({ cid: rid, exitCode, specs, retries, signal }: EndMessage): Promise<void> {
         const passed = this._isWatchModeHalted() || exitCode === 0
 
-        if (!passed && retries > 0) {
+        /**
+         * a spec file that was stopped by `globalTimeout` is not run again, so it has failed
+         */
+        const isStopped = this.#hasExceededGlobalTimeout
+
+        if (!passed && retries > 0 && !isStopped) {
             // Default is true, so test for false explicitly
             const requeue = this.configParser.getConfig().specFileRetriesDeferred ? 'push' : 'unshift'
             this._schedule[parseInt(rid, 10)].specs[requeue]({ files: specs, retries: retries - 1, rid })
@@ -764,7 +948,7 @@ class Launcher {
          * avoid emitting job:end if watch mode has been stopped by user
          */
         if (!this._isWatchModeHalted() && this.interface) {
-            this.interface.emit('job:end', { cid: rid, passed, retries })
+            this.interface.emit('job:end', { cid: rid, passed, retries, ...(isStopped ? { willRetry: false } : {}) })
         }
 
         /**
@@ -778,10 +962,19 @@ class Launcher {
 
         log.info('Run onWorkerEnd hook')
         const config = this.configParser.getConfig()
-        await runLauncherHook(config.onWorkerEnd, rid, exitCode, specs, retries, signal)
-            .catch((error) => this._workerHookError(error))
-        await runServiceHook(this._launcher!, 'onWorkerEnd', rid, exitCode, specs, retries, signal)
-            .catch((error) => this._workerHookError(error))
+        /**
+         * the instance no longer counts as running, but a run stopped by `globalTimeout`
+         * must still wait for its `onWorkerEnd` hooks before `onComplete`
+         */
+        this.#pendingWorkerEnds++
+        try {
+            await runLauncherHook(config.onWorkerEnd, rid, exitCode, specs, retries, signal)
+                .catch((error) => this._workerHookError(error))
+            await runServiceHook(this._launcher!, 'onWorkerEnd', rid, exitCode, specs, retries, signal)
+                .catch((error) => this._workerHookError(error))
+        } finally {
+            this.#pendingWorkerEnds--
+        }
 
         /**
          * do nothing if
@@ -798,6 +991,14 @@ class Launcher {
                 this.interface?.finalise()
             }
 
+            return
+        }
+
+        /**
+         * a run stopped by `globalTimeout` resolves once all workers have ended
+         */
+        if (this.#hasExceededGlobalTimeout) {
+            this.#resolveWorkersEndedIfIdle()
             return
         }
 
