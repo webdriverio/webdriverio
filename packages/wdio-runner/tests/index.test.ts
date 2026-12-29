@@ -1389,6 +1389,84 @@ describe('wdio-runner', () => {
             expect(runner.emit).toBeCalledWith('exit', 1)
         })
 
+        describe('worker log file', () => {
+            const reporterStub = (waitForSync = vi.fn().mockResolvedValue(true)) => ({ waitForSync, emit: vi.fn() }) as any
+            const tick = () => new Promise((resolve) => setImmediate(resolve))
+
+            afterEach(() => {
+                vi.mocked(logger.waitForBuffer).mockReset()
+                vi.useRealTimers()
+            })
+
+            it('emits exit only after the log file of the worker is written', async () => {
+                let written!: () => void
+                vi.mocked(logger.waitForBuffer).mockReturnValue(new Promise<void>((resolve) => { written = resolve }))
+                const runner = new WDIORunner()
+                runner['_reporter'] = reporterStub()
+                runner.emit = vi.fn()
+
+                const shutdown = runner['_shutdown'](0, 0)
+                for (let i = 0; i < 5; i++) {
+                    await tick()
+                }
+                expect(runner.emit).not.toBeCalled()
+
+                written()
+                await shutdown
+                expect(runner.emit).toBeCalledWith('exit', 0)
+            })
+
+            it('writes the log file also when the reporters are not in sync', async () => {
+                vi.spyOn(logger('wdio-runner'), 'error').mockImplementation(() => {})
+                const order: string[] = []
+                vi.mocked(logger.waitForBuffer).mockImplementation(async () => { order.push('log written') })
+                const runner = new WDIORunner()
+                runner['_reporter'] = reporterStub(vi.fn().mockRejectedValue(new Error('unsynced')))
+                runner.emit = vi.fn(() => { order.push('exit'); return true })
+
+                await runner['_shutdown'](0, 0)
+                expect(order).toEqual(['log written', 'exit'])
+            })
+
+            it('writes the log file when the worker ends without a reporter', async () => {
+                const order: string[] = []
+                vi.mocked(logger.waitForBuffer).mockImplementation(async () => { order.push('log written') })
+                const runner = new WDIORunner()
+                runner.emit = vi.fn((event: string) => {
+                    if (event === 'exit') {
+                        order.push('exit')
+                    }
+                    return true
+                }) as any
+                vi.spyOn(logger('wdio-runner'), 'error').mockImplementation(() => {})
+
+                // an uncaught exception during the tests ends the worker, here before a reporter exists
+                runner['_testsStarted'] = true
+                runner['_onLateError'](new Error('late'), 'uncaughtException')
+                expect(await runner['_endWorkerRun']).toBe(1)
+                expect(order).toEqual(['log written', 'exit'])
+            })
+
+            it('does not wait longer than 5s for a log file that is never written', async () => {
+                vi.mocked(logger.waitForBuffer).mockReturnValue(new Promise<void>(() => {}))
+                const runner = new WDIORunner()
+                runner['_reporter'] = reporterStub()
+                runner.emit = vi.fn()
+
+                vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+                const shutdown = runner['_shutdown'](0, 0)
+                // the shutdown reaches the log file after two turns of the event loop
+                for (let i = 0; i < 5; i++) {
+                    await tick()
+                }
+                await vi.advanceTimersByTimeAsync(4_999)
+                expect(runner.emit).not.toBeCalled()
+                await vi.advanceTimersByTimeAsync(1)
+                await shutdown
+                expect(runner.emit).toBeCalledWith('exit', 0)
+            })
+        })
+
         it('should emit exit when reporter unsync', async () => {
             const log = logger('wdio-runner')
             vi.spyOn(log, 'error').mockImplementation((string) => string)
