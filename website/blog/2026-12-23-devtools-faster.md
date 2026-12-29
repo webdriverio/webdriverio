@@ -3,6 +3,27 @@ title: "WebdriverIO DevTools Got Faster"
 authors: vishnuv688
 ---
 
+import { useEffect, useRef } from 'react'
+
+export const Clip = ({ src, poster, label, width = '100%' }) => {
+  const video = useRef(null)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return
+    }
+    const seen = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        video.current.play().catch(() => {})
+      } else {
+        video.current.pause()
+      }
+    }, { threshold: 0.4 })
+    seen.observe(video.current)
+    return () => seen.disconnect()
+  }, [])
+  return <video ref={video} src={`/img/devtools/${src}.mp4`} poster={`/img/devtools/${poster}`} aria-label={label} controls loop muted playsInline preload="none" style={{ display: 'block', width: '100%', maxWidth: width, margin: '0 auto 1.5rem', borderRadius: 8 }} />
+}
+
 export const Bars = ({ before, after }) => (
   <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 140 }}>
     <span title="Before" style={{ display: 'block', height: 8, width: '100%', borderRadius: 4, background: 'var(--ifm-color-emphasis-300)' }} />
@@ -13,6 +34,8 @@ export const Bars = ({ before, after }) => (
 Waiting on a debugging tool is the worst kind of waiting: the test already failed, and you just want to see why. We made WebdriverIO DevTools quicker to show a run, to rerun a test and to get out of the way of your commands.
 
 <!-- truncate -->
+
+<Clip src="faster" poster="faster-poster.jpg" width="640px" label="Old and new DevTools side by side: the first command, a rerun, a test in trace mode, and memory over ten minutes" />
 
 ## At a glance
 
