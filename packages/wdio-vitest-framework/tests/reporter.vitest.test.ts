@@ -24,13 +24,17 @@ describe('parallel', () => {
 })
 `
 
-const recorded: [string, Record<string, any>][] = []
+const recorded: [string, Record<string, any>, string | undefined][] = []
 
 class RecorderReporter {
     isSynchronised = true
+    resolver?: () => string | undefined
     constructor(public options: Record<string, unknown>) {}
+    setContextIdResolver(resolver: () => string | undefined) {
+        this.resolver = resolver
+    }
     emit(event: string, payload: Record<string, any>) {
-        recorded.push([event, { ...payload }])
+        recorded.push([event, { ...payload }, this.resolver?.()])
     }
 }
 
@@ -80,19 +84,25 @@ describe('WdioBridgeReporter with a real Vitest run', () => {
         const seenSuites = new Set<string>()
         const seenTests = new Set<string>()
         const ended: string[] = []
-        for (const [name, payload] of recorded) {
-            if (name === 'suite:start') {
+        for (const [name, payload, contextId] of recorded) {
+            if (name === 'runner:start' || name === 'runner:end') {
+                expect(contextId).toBeUndefined()
+            } else if (name === 'suite:start') {
+                expect(contextId).toBeUndefined()
                 expect(payload.parentUid).toBe(stack.at(-1) ?? null)
                 expect(seenSuites.has(payload.uid)).toBe(false)
                 seenSuites.add(payload.uid)
                 stack.push(payload.uid)
             } else if (name === 'suite:end') {
+                expect(contextId).toBeUndefined()
                 expect(stack.pop()).toBe(payload.uid)
             } else if (name === 'test:start') {
+                expect(contextId).toBe(payload.contextId)
                 expect(seenTests.has(payload.uid)).toBe(false)
                 seenTests.add(payload.uid)
                 open.add(payload.uid)
             } else if (name === 'test:end') {
+                expect(contextId).toBe(payload.contextId)
                 expect(open.delete(payload.uid)).toBe(true)
                 ended.push(payload.fullTitle)
             }
@@ -128,8 +138,8 @@ describe('fine', () => { beforeAll(() => {}); afterAll(() => {}); test('t3', () 
 
         const hookEnds = recorded.filter(([name]) => name === 'hook:end').map(([, payload]) => payload)
         expect(hookEnds.map(({ title, state, parent, error }) => ({ title, state, parent, message: error.message }))).toEqual([
-            { title: '"after all" hook in "after"', state: 'fail', parent: 'after', message: 'after boom' },
-            { title: '"before all" hook in "before"', state: 'fail', parent: 'before', message: 'before boom' }
+            { title: '"after all" hook for after', state: 'fail', parent: 'after', message: 'after boom' },
+            { title: '"before all" hook for before', state: 'fail', parent: 'before', message: 'before boom' }
         ])
         expect(recorded.filter(([name]) => name === 'hook:start').map(([, payload]) => payload.uid)).toEqual(hookEnds.map(({ uid }) => uid))
     })
@@ -159,9 +169,9 @@ describe('fine', () => { beforeAll(() => {}); afterAll(() => {}); test('t3', () 
 describe('passing after', () => { beforeAll(() => { throw new Error('b1') }); afterAll(() => {}); test('t1', () => {}) })
 describe('failing both', () => { beforeAll(() => { throw new Error('b2') }); afterAll(() => { throw new Error('a2') }); test('t2', () => {}) })
 `)).toEqual([
-            ['"before all" hook in "passing after"', 'b1'],
-            ['"before all" hook in "failing both"', 'b2'],
-            ['"after all" hook in "failing both"', 'a2']
+            ['"before all" hook for passing after', 'b1'],
+            ['"before all" hook for failing both', 'b2'],
+            ['"after all" hook for failing both', 'a2']
         ])
     })
 
@@ -171,5 +181,25 @@ import { afterAll, beforeAll } from 'vitest'
 beforeAll(() => { throw new Error('session boom') })
 afterAll(() => {})
 `)).toEqual([['"before all" hook in "{root}"', 'session boom']])
+    })
+
+    it('emits runner:start and suite:start outside any test context when a root beforeAll fails with test.concurrent', async () => {
+        expect(await runHookSpec(`
+beforeAll(() => { throw new Error('root boom') })
+describe('s', () => {
+    test.concurrent('c1', () => {})
+})
+`)).toEqual([['"before all" hook in "{root}"', 'root boom']])
+
+        const lifecycle = recorded.filter(([name]) => (
+            name === 'runner:start' || name === 'runner:end' || name === 'suite:start' || name === 'suite:end'
+        ))
+        expect(lifecycle.length).toBeGreaterThanOrEqual(4)
+        for (const [, , contextId] of lifecycle) {
+            expect(contextId).toBeUndefined()
+        }
+        const testStarts = recorded.filter(([name]) => name === 'test:start')
+        expect(testStarts).toHaveLength(1)
+        expect(testStarts[0][2]).toBe(testStarts[0][1].contextId)
     })
 })
