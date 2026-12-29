@@ -37,7 +37,12 @@ export default class ProtocolStub {
                     resolveCustomCommandOptions('overwriteCommand', commandOptions)
                 ])
             },
-            ...capabilitiesEnvironmentDetector(capabilities)
+            /**
+             * the emulated capabilities have no `appium:` prefix anymore, which turns
+             * `appium:options` into `options`: detect an Appium session, with the
+             * automation name set in there, from what the user wrote
+             */
+            ...capabilitiesEnvironmentDetector(capabilities, options.capabilities)
         }
 
         return browser as unknown as WebdriverIO.Browser
