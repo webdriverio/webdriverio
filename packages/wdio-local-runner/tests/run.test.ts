@@ -22,7 +22,8 @@ vi.mock('exit-hook', () => ({
 }))
 
 vi.mock('../src/constants', () => ({
-    SHUTDOWN_TIMEOUT: 10
+    SHUTDOWN_TIMEOUT: 10,
+    INTERRUPT_COMMAND: 'interrupt'
 }))
 
 const sleep = (ms = 100) => new Promise(
@@ -105,11 +106,6 @@ test('should exit process if failing to execute', async () => {
 
 })
 
-test('should call gracefulExit with exit code on exit', () => {
-    onRunnerExit(5)
-    expect(gracefulExitMock).toHaveBeenCalledWith(5)
-})
-
 test('should call gracefulExit(130) and set sigintWasCalled on SIGINT', () => {
     onSigint()
     expect(runner.sigintWasCalled).toBe(true)
@@ -135,6 +131,31 @@ test('should not delay in exitHook if SIGINT was not received', async () => {
     // Should not wait (almost immediate) when sigintWasCalled = false
     // Allow up to 5ms for normal async overhead
     const elapsedMs = Number(endTime - startTime) / 1_000_000
+    expect(elapsedMs).toBeLessThan(5)
+})
+
+test('should call gracefulExit(130) and set sigintWasCalled when the launcher interrupts the worker', () => {
+    runner.sigintWasCalled = false
+    gracefulExitMock.mockClear()
+    onMessage({ command: 'interrupt' })
+    expect(runner.sigintWasCalled).toBe(true)
+    expect(gracefulExitMock).toHaveBeenCalledWith(130)
+    expect(instances[0].run).not.toHaveBeenCalled()
+})
+
+/**
+ * keep the tests that end the runner last: the exit hook stops waiting from then on
+ */
+test('should call gracefulExit with exit code on exit', () => {
+    onRunnerExit(5)
+    expect(gracefulExitMock).toHaveBeenCalledWith(5)
+})
+
+test('should not delay in exitHook after SIGINT once the runner is done', async () => {
+    runner.sigintWasCalled = true
+    const startTime = process.hrtime.bigint()
+    await exitHookCallback?.()
+    const elapsedMs = Number(process.hrtime.bigint() - startTime) / 1_000_000
     expect(elapsedMs).toBeLessThan(5)
 })
 

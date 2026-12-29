@@ -13,6 +13,7 @@ import type { Options, Capabilities, CustomCommands } from '@wdio/types'
 
 import BrowserFramework from './browser.js'
 import BaseReporter from './reporter.js'
+import { sendToParent } from './ipc.js'
 import { initializeInstance, getInstancesData } from './utils.js'
 import type {
     BeforeArgs, AfterArgs, BeforeSessionArgs, AfterSessionArgs, RunParams,
@@ -68,6 +69,8 @@ const LATE_REJECTION_TIMEOUT = 60_000
 // more messages add no information, and a report that fails again would feed a loop
 const LATE_ERROR_REPORT_LIMIT = 10
 const CLOSE_SESSION_TIMEOUT = 5_000
+/** how long the worker waits for its log file to be written before it exits */
+const LOG_FLUSH_TIMEOUT = 5_000
 
 export default class Runner extends EventEmitter {
     private _browser?: WebdriverIO.Browser | WebdriverIO.MultiRemoteBrowser
@@ -179,6 +182,7 @@ export default class Runner extends EventEmitter {
         // no reporter yet (e.g. a service fails before the session): there is no report to write
         if (!this._reporter) {
             this._shutdownStarted = true
+            await this.#flushLog()
             this.emit('exit', 1)
             return 1
         }
@@ -400,23 +404,7 @@ export default class Runner extends EventEmitter {
         } as Options.RunnerStart)
         this._runnerStarted = true
 
-        /**
-         * report sessionId and target connection information to worker
-         */
-        const { protocol, hostname, port, path, queryParams, automationProtocol, headers } = browser.options
-        const { sessionId } = browser
-        const instances = getInstancesData(browser, isMultiRemote)
-        process.send!(<SessionStartedMessage>{
-            origin: 'worker',
-            name: 'sessionStarted',
-            specFileRetries: this._specFileRetryAttempts,
-            content: {
-                automationProtocol, sessionId, protocol, hostname, port, path, queryParams, isMultiRemote, instances,
-                capabilities: browser.capabilities,
-                injectGlobals: this._config.injectGlobals,
-                headers
-            }
-        })
+        this.#reportSession(browser, isMultiRemote)
         this._sessionReported = true
 
         /**
@@ -459,9 +447,9 @@ export default class Runner extends EventEmitter {
         }
 
         /**
-         * send snapshot result upstream
+         * send snapshot result upstream; `waitForSync` in `_shutdown` waits until the launcher got it
          */
-        process.send!(<SnapshotResultMessage>{
+        sendToParent(<SnapshotResultMessage>{
             origin: 'worker',
             name: 'snapshot',
             content: snapshotService.results
@@ -655,7 +643,8 @@ export default class Runner extends EventEmitter {
 
         if (this._timingTracker) {
             const timings = this._timingTracker.getTimings()
-            process.send!(<WorkerTimingsMessage>{
+            // `waitForSync` below waits until the launcher got it
+            sendToParent(<WorkerTimingsMessage>{
                 origin: 'worker',
                 name: 'workerTimings',
                 cid: this._cid,
@@ -686,6 +675,11 @@ export default class Runner extends EventEmitter {
             })
         }
 
+        // a reloadSession during the run changed the session the parent saved at its start
+        if (this._watch && this._sessionReported && this.#hasSessions()) {
+            this.#reportSession(this._browser as WebdriverIO.Browser, this._isMultiRemote)
+        }
+
         this._reporter!.emit('runner:end', {
             failures,
             cid: this._cid,
@@ -697,10 +691,27 @@ export default class Runner extends EventEmitter {
         } catch (err: any) {
             log.error(err)
         }
+        // Node reports an unhandled rejection after the current task: let the one of a reporter arrive, e.g. of an `onRunnerEnd` that rejects
+        await new Promise((resolve) => setImmediate(resolve))
         // a late error can also come while the reporters write
         failures += this._lateErrors - lateErrors
+        await this.#flushLog()
         this.emit('exit', failures === 0 ? 0 : 1)
         return failures
+    }
+
+    /**
+     * With `outputDir` the logger writes to a file stream, and `process.exit()` drops what the
+     * stream still holds, e.g. the log lines of the last hook, the last command or the reporter
+     * sync. Wait until they are written, but not for a stream that does not answer.
+     */
+    async #flushLog () {
+        let timer: NodeJS.Timeout | undefined
+        await Promise.race([
+            Promise.resolve(logger.waitForBuffer()).catch(() => {}),
+            new Promise((resolve) => { timer = setTimeout(resolve, LOG_FLUSH_TIMEOUT) })
+        ])
+        clearTimeout(timer)
     }
 
     /**
@@ -743,6 +754,23 @@ export default class Runner extends EventEmitter {
 
         const afterSessionArgs: AfterSessionArgs = [this._config!, capabilities, this._specs as string[]]
         await executeHooksWithArgs('afterSession', this._config!.afterSession!, afterSessionArgs)
+    }
+
+    #reportSession (browser: WebdriverIO.Browser, isMultiRemote: boolean) {
+        const { protocol, hostname, port, path, queryParams, automationProtocol, headers } = browser.options
+        const { sessionId } = browser
+        const instances = getInstancesData(browser, isMultiRemote)
+        process.send!(<SessionStartedMessage>{
+            origin: 'worker',
+            name: 'sessionStarted',
+            specFileRetries: this._specFileRetryAttempts,
+            content: {
+                automationProtocol, sessionId, protocol, hostname, port, path, queryParams, isMultiRemote, instances,
+                capabilities: browser.capabilities,
+                injectGlobals: this._config?.injectGlobals,
+                headers
+            }
+        })
     }
 
     /**

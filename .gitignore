@@ -85,6 +85,7 @@ e2e/screenshot.pdf
 
 website/translated_docs
 website/build/
+website/api/mcp.mjs
 website/sidebars.json
 website/yarn.lock
 website/sidebars.json
