@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { usage } from '../errors.js'
+import { DISPLAY_ENV_KEYS, ownedDisplay } from './display-owner.js'
 
 export type OpenArgs = Record<string, unknown> & {
     target: string
@@ -68,7 +69,8 @@ export function toArray (value: unknown): string[] {
 }
 
 export function hasDisplay (env = process.env) {
-    return Boolean(env.DISPLAY || env.WAYLAND_DISPLAY)
+    const owned = ownedDisplay()
+    return DISPLAY_ENV_KEYS.some((key) => Boolean(env[key]) && env[key] !== owned[key])
 }
 
 export function parseRemoteUrl (value: string) {
