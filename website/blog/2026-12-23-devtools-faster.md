@@ -20,12 +20,12 @@ The grey bar is before, the orange bar is after.
 
 | | Before | After | Change | |
 |---|---:|---:|---|---|
-| First command shown in the dashboard | 6.5&nbsp;s | 3.5&nbsp;s | **almost 2x&nbsp;faster** | <Bars before={6.5} after={3.5} /> |
-| Dashboard rerun, click to result | 6.3&nbsp;s | 2.1&nbsp;s | **3x&nbsp;faster** | <Bars before={6.3} after={2.1} /> |
+| First command shown in the dashboard | 12.6&nbsp;s | 3.5&nbsp;s | **over 3x&nbsp;faster** | <Bars before={12.6} after={3.5} /> |
+| Dashboard rerun, click to result | 16.6&nbsp;s | 2.1&nbsp;s | **almost 8x&nbsp;faster** | <Bars before={16.6} after={2.1} /> |
 | A test of 54 actions, in trace mode | 22.5&nbsp;s | 7.2&nbsp;s | **3x&nbsp;faster** | <Bars before={22.5} after={7.2} /> |
 | Memory after a 10-minute trace-mode run | 269&nbsp;MB | 82&nbsp;MB | **3x&nbsp;less** | <Bars before={269} after={82} /> |
 
-The three times are averages of several WebdriverIO runs on one Apple M2 laptop, version 11.3.0 and the new one taking turns on the same day, against [the-internet.herokuapp.com](https://the-internet.herokuapp.com). The same 54 actions take 4.1&nbsp;s with DevTools switched off. The first rerun of a spec opens the browser that later ones reuse, so it takes longer: 4.5&nbsp;s. Memory was measured with the Selenium adapter and per-test traces.
+All times are from WebdriverIO runs on one Apple M2 laptop, against [the-internet.herokuapp.com](https://the-internet.herokuapp.com). For the first two rows, before was measured on 7 December, a day when that site was slow to load, and after on 29 December, so part of the difference is the site. Your own gain depends on how fast your pages load. For the 54 actions, version 11.3.0 and the new one took turns on the same day. The same 54 actions take 4.1&nbsp;s with DevTools switched off. The first rerun of a spec opens the browser that later ones reuse, so it takes longer: 4.5&nbsp;s. Memory was measured with the Selenium adapter and per-test traces.
 
 ## What changed
 
