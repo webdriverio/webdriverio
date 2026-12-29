@@ -37,7 +37,10 @@ export function parseXml (source: string): XmlNode {
     // with the quoted-string branches: an unterminated tag full of quote pairs
     // would otherwise trigger exponential backtracking and freeze the
     // synchronous parse
-    const tag = /<(\/)?([^\s!/>]+)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g
+    // `<` is excluded from the name and from the unquoted alternative for the
+    // same reason: a run of `<` would otherwise be retried as a name of every
+    // length from every position, which takes cubic time
+    const tag = /<(\/)?([^\s!/<>]+)((?:"[^"]*"|'[^']*'|[^<>"'])*)>/g
     // whitespace around the = of an attribute is valid XML
     const attr = /([^\s=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/g
     let match: RegExpExecArray | null

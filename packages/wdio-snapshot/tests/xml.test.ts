@@ -86,6 +86,23 @@ describe('page source reader', () => {
         expect(xml.children).toEqual([])
     })
 
+    it('does not slow down on long runs of < that never become a tag', () => {
+        // `<` used to be a valid name character, so every position retried
+        // every name length against the rest of the input (cubic time)
+        for (const source of ['<'.repeat(5000), '<a '.repeat(5000), '<a x="' + '<b '.repeat(5000)]) {
+            const start = performance.now()
+            const xml = parseXml(source)
+            expect(performance.now() - start).toBeLessThan(1000)
+            expect(xml.children).toEqual([])
+        }
+    })
+
+    it('reads the tag that follows a stray <', () => {
+        const xml = parseXml('<root>< <node text="a < b"/></root>')
+        expect(xml.children).toHaveLength(1)
+        expect(xml.children[0].attrs.text).toBe('a < b')
+    })
+
     it('skips comments and processing instructions', () => {
         const xml = parseXml('<?xml version="1.0" encoding="UTF-8"?><!-- a comment --><hierarchy><node text="a" /><!-- another --></hierarchy>')
         expect(xml.name).toBe('hierarchy')
