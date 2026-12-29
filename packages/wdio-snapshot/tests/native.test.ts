@@ -348,6 +348,17 @@ describe('native snapshots of awkward page sources', () => {
         ])
     })
 
+    it('never gives a Windows control a Name selector when it only has an AutomationId', () => {
+        const parsed = parseNativeSource('<Window><Button AutomationId="save"/><Button Name="save"/></Window>', 'windows')
+        expect(parsed.refs.map((ref) => ref.candidates)).toEqual([
+            [{ kind: 'accessibility-id', selector: '~save' }],
+            [{ kind: 'xpath', selector: '//Button[@Name="save"]' }]
+        ])
+        const alone = parseNativeSource('<Window><Button AutomationId="save"/></Window>', 'windows')
+        expect(alone.refs[0].name).toBe('save')
+        expect(alone.refs[0].candidates).toEqual([{ kind: 'accessibility-id', selector: '~save' }])
+    })
+
     it('does not count a hidden twin of a text selector either', () => {
         const xml = `<hierarchy>
   <android.widget.Button text="Go" clickable="true" displayed="true" bounds="[0,0][100,40]" />

@@ -248,7 +248,9 @@ function selectorInfo (platform: NativePlatform, tag: string, attrs: Record<stri
     return {
         platform,
         tag: platform === 'windows' ? (attrs.ControlType || localName(tag)) : macTag,
-        name: name || undefined,
+        // the Windows name candidate filters on `@Name`, so a name that fell
+        // back to the AutomationId would give a selector that matches nothing
+        name: (platform === 'windows' ? attrs.Name : name) || undefined,
         text: attrs.text || undefined,
         resourceId: attrs['resource-id'] || undefined,
         accessibilityId: platform === 'android'
