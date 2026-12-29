@@ -79,6 +79,12 @@ class Launcher {
     private _resolve?: Function
     #frameworkAbort = new AbortController()
     #frameworkLaunch?: Promise<number>
+    /**
+     * resolves with a failing exit code if the framework does not return after
+     * `globalTimeout` cancelled its run
+     */
+    #resolveFrameworkNotStopped: (exitCode: number) => void = () => {}
+    #frameworkNotStopped = new Promise<number>((resolve) => { this.#resolveFrameworkNotStopped = resolve })
 
     constructor(
         private _configFilePath: string,
@@ -196,14 +202,22 @@ class Launcher {
                         }
                     }
                 })
+                /**
+                 * the framework schedules the spec files itself, so the launcher can only
+                 * cancel its run once `globalTimeout` elapsed
+                 */
+                this.#startGlobalTimeout(config, (globalTimeout) => this.#onFrameworkGlobalTimeout(globalTimeout))
             }
             exitCode = this.#frameworkLaunch
-                ? Number(await this.#frameworkLaunch.catch((err) => {
+                ? Number(await Promise.race([this.#frameworkLaunch, this.#frameworkNotStopped]).catch((err) => {
                     // onComplete hooks must not see a green exit code for a crashed run
                     exitCode = 1
                     throw err
                 }) > 0)
                 : await this._runMode(config, caps)
+            if (this.#hasExceededGlobalTimeout) {
+                exitCode = 1
+            }
             await logger.waitForBuffer()
             this.interface.finalise()
         } catch (err) {
@@ -447,7 +461,7 @@ class Launcher {
                 return resolve(1)
             }
 
-            this.#startGlobalTimeout(config)
+            this.#startGlobalTimeout(config, (globalTimeout) => this.#onGlobalTimeout(globalTimeout))
 
             /**
              * return immediately if no spec was run
@@ -463,7 +477,7 @@ class Launcher {
      * spec file, so `onPrepare` and driver setup do not count against it, and `onComplete`
      * still runs afterwards, e.g. for reporters that generate their report there.
      */
-    #startGlobalTimeout(config: Required<WebdriverIO.Config>) {
+    #startGlobalTimeout(config: Required<WebdriverIO.Config>, onTimeout: (globalTimeout: number) => Promise<void>) {
         const { globalTimeout } = config
         if (this._isWatchMode || typeof globalTimeout !== 'number' || !Number.isFinite(globalTimeout) || globalTimeout <= 0) {
             return
@@ -479,13 +493,43 @@ class Launcher {
                     return wait(remaining - MAX_TIMER_DELAY)
                 }
 
-                this.#onGlobalTimeout(globalTimeout).catch((err) => {
+                onTimeout(globalTimeout).catch((err) => {
                     log.error(`Failed to stop the test run after the globalTimeout: ${(err as Error).message}`)
                     this._resolve?.(1)
+                    this.#resolveFrameworkNotStopped(1)
                 })
             }, Math.min(remaining, MAX_TIMER_DELAY))
         }
         wait(globalTimeout)
+    }
+
+    /**
+     * A framework with a `launch` export runs the spec files itself: cancel its run and let
+     * `run` continue with `onComplete` once the framework returns. A framework that does not
+     * return in time must not keep the run from ending either.
+     */
+    async #onFrameworkGlobalTimeout(globalTimeout: number) {
+        /**
+         * the run is already ending, e.g. after a SIGINT
+         */
+        if (this._hasTriggeredExitRoutine) {
+            return
+        }
+
+        log.info(`The test run exceeded the globalTimeout of ${globalTimeout}ms, cancelling the ${this.configParser.getConfig().framework} run`)
+        this.#hasExceededGlobalTimeout = true
+        this.interface?.globalTimeoutTrigger(globalTimeout, 0)
+        this.#frameworkAbort.abort()
+
+        const deadline = setTimeout(() => {
+            log.warn(
+                `The framework did not stop within ${WORKER_TERMINATION_TIMEOUT}ms after the globalTimeout, ` +
+                'ending the test run without waiting for it'
+            )
+            this.#resolveFrameworkNotStopped(1)
+        }, WORKER_TERMINATION_TIMEOUT)
+        await this.#frameworkLaunch?.then(() => undefined, () => undefined)
+        clearTimeout(deadline)
     }
 
     async #onGlobalTimeout(globalTimeout: number) {

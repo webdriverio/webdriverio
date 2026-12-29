@@ -32,6 +32,7 @@ vi.mock('../src/interface', () => ({
         emit = vi.fn()
         on = vi.fn()
         sigintTrigger = vi.fn()
+        globalTimeoutTrigger = vi.fn()
         onMessage = vi.fn()
         logHookError = vi.fn()
         finalise = vi.fn()
@@ -1302,6 +1303,59 @@ describe('launcher', () => {
                 expect(launcher.interface!.emit).toHaveBeenCalledWith('job:start', { cid: '0-0', caps: { browserName: 'chrome' }, specs: ['/repo/a.ts'], hasTests: true })
                 expect(launcher.interface!.onMessage).toHaveBeenCalledWith({ origin: 'reporter', name: 'x', cid: '0-0' })
                 expect(launcher.interface!.emit).toHaveBeenCalledWith('job:end', { cid: '0-0', passed: false, retries: 0 })
+            })
+
+            describe('globalTimeout', () => {
+                beforeEach(() => {
+                    vi.useFakeTimers()
+                    config.globalTimeout = 1000
+                })
+
+                afterEach(() => {
+                    vi.useRealTimers()
+                    delete config.globalTimeout
+                })
+
+                it('cancels the framework run and still runs onComplete', async () => {
+                    mockFramework(async () => ({ launch }))
+                    launch.mockImplementation(({ signal }: Frameworks.FrameworkLaunchParams) => new Promise<number>((resolve) => {
+                        signal!.addEventListener('abort', () => resolve(0))
+                    }))
+
+                    const run = launcher.run()
+                    await vi.advanceTimersByTimeAsync(999)
+                    expect(launch.mock.calls[0][0].signal.aborted).toBe(false)
+                    await vi.advanceTimersByTimeAsync(1)
+
+                    expect(await run).toEqual(1)
+                    expect(launcher.interface!.globalTimeoutTrigger).toBeCalledWith(1000, 0)
+                    expect(launcher.runner!.shutdown).toBeCalledTimes(1)
+                    expect(config.onComplete![0]).toBeCalledWith(1, expect.anything(), expect.anything(), expect.anything())
+                })
+
+                it('ends the run if the framework does not stop', async () => {
+                    mockFramework(async () => ({ launch }))
+                    launch.mockReturnValue(new Promise(() => {}))
+
+                    const run = launcher.run()
+                    await vi.advanceTimersByTimeAsync(1000)
+                    expect(config.onComplete![0]).not.toBeCalled()
+                    await vi.advanceTimersByTimeAsync(10000)
+
+                    expect(await run).toEqual(1)
+                    expect(config.onComplete![0]).toBeCalledTimes(1)
+                })
+
+                it('does not cancel a framework run that ended in time', async () => {
+                    mockFramework(async () => ({ launch }))
+                    launch.mockResolvedValue(0)
+
+                    expect(await launcher.run()).toEqual(0)
+                    await vi.advanceTimersByTimeAsync(2000)
+
+                    expect(launch.mock.calls[0][0].signal.aborted).toBe(false)
+                    expect(launcher.interface!.globalTimeoutTrigger).not.toBeCalled()
+                })
             })
 
             it('creates the CLI interface without spec file retries and warns once', async () => {

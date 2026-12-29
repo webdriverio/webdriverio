@@ -461,6 +461,8 @@ When the time is up, WebdriverIO starts no further spec files, ends the WebDrive
 
 A worker that is stopped gets 5 seconds to finish its hooks and reporters. A spec file that is waiting on the browser fails on its next command and reports that failure. A spec file that is not waiting on the browser, e.g. during a long `browser.pause()`, is interrupted as with `Ctrl+C`, and its reporters may not have written a report for it. Stopping the run can take up to 15 seconds, so leave room for that as well.
 
+With a framework that runs the spec files itself, e.g. `vitest`, WebdriverIO cancels the run of the framework when the time is up. Tests that have not finished are not reported as failed, but the run still exits with code `1`.
+
 ```ts
 export const config: WebdriverIO.Config = {
     // ...
