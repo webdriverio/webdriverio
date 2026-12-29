@@ -1,4 +1,6 @@
 import path from 'node:path'
+import { Writable } from 'node:stream'
+import { EventEmitter } from 'node:events'
 import type * as ChildProcessModule from 'node:child_process'
 import { expect, test, vi, beforeEach } from 'vitest'
 
@@ -69,6 +71,141 @@ test('should fork a new process', async () => {
         retries: 0,
         specs: ['/foo/bar.test.js'],
     })
+})
+
+/**
+ * a stream as `process.stdout` that keeps what is written until `release()`
+ */
+function mockStdout () {
+    const held: (() => void)[] = []
+    const stream = new Writable({ write: (_chunk, _encoding, done) => { held.push(done) } })
+    const spy = vi.spyOn(process, 'stdout', 'get').mockReturnValue(stream as unknown as typeof process.stdout)
+    return {
+        stream,
+        release: () => held.splice(0).forEach((done) => done()),
+        restore: () => {
+            spy.mockRestore()
+            stream.destroy()
+        }
+    }
+}
+
+test('shuts down without waiting when no worker is busy', async () => {
+    const runner = new LocalRunner({} as never, {} as WebdriverIO.Config)
+    vi.useFakeTimers()
+    try {
+        const shutdown = runner.shutdown()
+        // no polling interval and no timeout: nothing has to advance the fake clock
+        expect(vi.getTimerCount()).toBe(0)
+        expect(await shutdown).toBe(true)
+    } finally {
+        vi.useRealTimers()
+    }
+})
+
+test('writes pending output before an idle shutdown returns', async () => {
+    const stdout = mockStdout()
+    vi.useFakeTimers()
+    try {
+        stdout.stream.write('report of the last worker')
+        const runner = new LocalRunner({} as never, {} as WebdriverIO.Config)
+        const onShutdown = vi.fn()
+        const shutdown = runner.shutdown().then(onShutdown)
+
+        // the 250 ms that the shutdown took before do not replace the flush
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(onShutdown).not.toHaveBeenCalled()
+
+        stdout.release()
+        // the flush checks again, which writes once more
+        await vi.advanceTimersByTimeAsync(0)
+        stdout.release()
+        await shutdown
+        expect(onShutdown).toHaveBeenCalledWith(true)
+        expect(vi.getTimerCount()).toBe(0)
+    } finally {
+        vi.useRealTimers()
+        stdout.restore()
+    }
+})
+
+test('waits for the output of a worker that has exited before an idle shutdown returns', async () => {
+    const runner = new LocalRunner({} as never, {} as WebdriverIO.Config)
+    let closeOutput!: () => void
+    // a worker whose process has exited with output still in its pipes
+    runner.workerPool['0-0'] = {
+        isBusy: false,
+        outputClosed: new Promise<void>((resolve) => { closeOutput = resolve })
+    } as any
+
+    const onShutdown = vi.fn()
+    const shutdown = runner.shutdown().then(onShutdown)
+    await sleep(300)
+    expect(onShutdown).not.toHaveBeenCalled()
+
+    closeOutput()
+    await shutdown
+    expect(onShutdown).toHaveBeenCalledWith(true)
+})
+
+test('does not wait longer than the shutdown timeout for output that is never written', async () => {
+    const stdout = mockStdout()
+    vi.useFakeTimers()
+    try {
+        stdout.stream.write('report of the last worker')
+        const runner = new LocalRunner({} as never, {} as WebdriverIO.Config)
+        const onShutdown = vi.fn()
+        const shutdown = runner.shutdown().then(onShutdown)
+
+        await vi.advanceTimersByTimeAsync(4999)
+        expect(onShutdown).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(1)
+        await shutdown
+        expect(onShutdown).toHaveBeenCalledWith(true)
+    } finally {
+        vi.useRealTimers()
+        stdout.restore()
+    }
+})
+
+test('writes pending output after the last busy worker has shut down', async () => {
+    const runner = new LocalRunner({} as never, {} as WebdriverIO.Config)
+    const worker = await runner.run({
+        cid: '0-3',
+        command: 'run',
+        configFile: '/path/to/wdio.conf.js',
+        args: {},
+        caps: {},
+        specs: ['/foo/bar.test.js'],
+        execArgv: [],
+        retries: 0,
+    })
+    worker['_handleMessage']({ name: 'ready' } as any)
+    await sleep()
+    expect(worker.isBusy).toBe(true)
+
+    const stdout = mockStdout()
+    vi.useFakeTimers()
+    try {
+        const onShutdown = vi.fn()
+        const shutdown = runner.shutdown().then(onShutdown)
+        await vi.advanceTimersByTimeAsync(250)
+        expect(onShutdown).not.toHaveBeenCalled()
+
+        worker.isBusy = false
+        stdout.stream.write('report of the last worker')
+        await vi.advanceTimersByTimeAsync(250)
+        expect(onShutdown).not.toHaveBeenCalled()
+
+        stdout.release()
+        await vi.advanceTimersByTimeAsync(0)
+        stdout.release()
+        await shutdown
+        expect(onShutdown).toHaveBeenCalledWith(true)
+    } finally {
+        vi.useRealTimers()
+        stdout.restore()
+    }
 })
 
 test('should shut down worker processes', async () => {
@@ -352,4 +489,41 @@ test('keeps the daemon through shutdown() and stops it in dispose()', async () =
     await runner.dispose()
 
     expect(stopSpy).toHaveBeenCalledTimes(1)
+})
+
+test('terminateWorkers interrupts running workers and waits for them to exit', async () => {
+    const runner = new LocalRunner({} as never, {} as any)
+    const running = Object.assign(new EventEmitter(), { childProcess: {}, interrupt: vi.fn(), kill: vi.fn() })
+    const exited = Object.assign(new EventEmitter(), { childProcess: undefined, interrupt: vi.fn(), kill: vi.fn() })
+    runner.workerPool = { '0-0': running, '0-1': exited } as any
+
+    let resolved = false
+    const terminated = runner.terminateWorkers().then(() => { resolved = true })
+    await sleep(10)
+    expect(running.interrupt).toBeCalledTimes(1)
+    expect(exited.interrupt).not.toBeCalled()
+    expect(resolved).toBe(false)
+
+    running.emit('exit', { cid: '0-0', exitCode: 130 })
+    await terminated
+    expect(running.kill).not.toBeCalled()
+})
+
+test('terminateWorkers force kills a worker that does not exit', async () => {
+    vi.useFakeTimers()
+    try {
+        const runner = new LocalRunner({} as never, {} as any)
+        const stuck = Object.assign(new EventEmitter(), { childProcess: {}, interrupt: vi.fn(), kill: vi.fn() })
+        stuck.kill.mockImplementation(() => stuck.emit('exit', { cid: '0-0', exitCode: 137 }))
+        runner.workerPool = { '0-0': stuck } as any
+
+        const terminated = runner.terminateWorkers()
+        await vi.advanceTimersByTimeAsync(6999)
+        expect(stuck.kill).not.toBeCalled()
+        await vi.advanceTimersByTimeAsync(1)
+        expect(stuck.kill).toBeCalledWith('SIGKILL')
+        await terminated
+    } finally {
+        vi.useRealTimers()
+    }
 })

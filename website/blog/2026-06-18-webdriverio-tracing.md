@@ -47,13 +47,13 @@ export const config = {
 
 Run your tests. You'll find a `trace-<sessionId>.zip` (or `trace-<sessionId>/` directory) in your `outputDir`.
 
-To view it, drop the zip into [player.vibium.dev](https://player.vibium.dev), and it reads the same format and renders the full timeline with screenshots, network waterfall, and console output.
+To view it, drop the zip on [trace.webdriver.io](https://trace.webdriver.io), which renders the full timeline with screenshots, network waterfall, and console output.
 
 ## Why This Format
 
 The trace format follows the [Vibium recording format](https://github.com/VibiumDev/vibium/blob/main/docs/explanation/recording-format.md) as a Playwright-compatible (no shame, no shade) NDJSON schema that the ecosystem already knows how to render. We didn't invent a new format. We adopted one that has a viewer, a spec, and a path toward self-healing tests (more on that another day).
 
-The format first shipped in [`@wdio/mcp`](/docs/mcp) earlier this year, for the MCP server to record every AI-driven session as a trace, that you can replay at `player.vibium.dev`. Trace mode brings the same capability to your regular test runs, no AI assistant required.
+The format first shipped in [`@wdio/mcp`](/docs/mcp) earlier this year, for the MCP server to record every AI-driven session as a trace, that you can replay on our own trace player at [trace.webdriver.io](https://trace.webdriver.io), or at `player.vibium.dev`. Trace mode brings the same capability to your regular test runs, no AI assistant required.
 
 ## Per-Spec vs Session
 
@@ -77,9 +77,10 @@ Two things we're excited about:
 ## Learn More
 
 - [DevTools Service docs](/docs/wdio-devtools-service) — full configuration reference
+- [Trace Player](/docs/devtools/trace-player): open a trace zip from trace mode or `@wdio/mcp` in the browser
 - [Vibium recording format](https://github.com/VibiumDev/vibium/blob/main/docs/explanation/recording-format.md) — the trace format spec
 - [`@wdio/mcp`](/docs/mcp) — AI-driven session recording with the same trace format
 
-Got a trace you want to share? Drop it on [player.vibium.dev](https://player.vibium.dev). Questions or feedback? Find us on [Discord](https://discord.webdriver.io).
+Got a trace you want to share? Drop it on [trace.webdriver.io](https://trace.webdriver.io). Questions or feedback? Find us on [Discord](https://discord.webdriver.io).
 
 Happy tracing.

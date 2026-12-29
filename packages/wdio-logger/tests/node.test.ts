@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { Writable } from 'node:stream'
 import { it, describe, expect, vi, afterEach, beforeAll, beforeEach, afterAll } from 'vitest'
 
 import nodeLogger from '../src/index.js'
@@ -502,6 +503,62 @@ describe('wdio-logger node', () => {
                     expect(consoleInfoSpy).toHaveBeenCalledWith(expect.stringContaining('cyan RESULT **MASKED**'))
                 })
             })
+        })
+    })
+
+    describe('waitForBuffer with a log file stream', () => {
+        /**
+         * a stream as the log file that keeps what is written until `release()`
+         */
+        function mockLogFile () {
+            const held: (() => void)[] = []
+            const stream = new Writable({ write: (_chunk, _encoding, done) => { held.push(done) } })
+            const spy = vi.spyOn(fs, 'createWriteStream').mockReturnValue(stream as unknown as fs.WriteStream)
+            return { stream, spy, release: () => held.splice(0).forEach((done) => done()) }
+        }
+
+        beforeEach(() => {
+            nodeLogger.clearLogger()
+            process.env.WDIO_LOG_PATH = 'wdio.test.log'
+        })
+        afterEach(() => {
+            delete process.env.WDIO_LOG_PATH
+            vi.restoreAllMocks()
+            nodeLogger.clearLogger()
+        })
+
+        it('waits for the line that the stream is writing, which is not in its buffer', async () => {
+            const { stream, release } = mockLogFile()
+            const log = nodeLogger('test-waitForBuffer-stream')
+            // the first line also writes what was logged before there was a log file
+            log.info('a first line')
+            while (stream.writableLength > 0) {
+                release()
+                await vi.advanceTimersByTimeAsync(0)
+            }
+            log.info('the last line of the worker')
+            // the only chunk is in `_write`, so nothing is queued behind it
+            expect(stream.writableBuffer).toHaveLength(0)
+            expect(stream.writableLength).toBeGreaterThan(0)
+
+            const onWritten = vi.fn()
+            const waiting = nodeLogger.waitForBuffer().then(onWritten)
+            await vi.advanceTimersByTimeAsync(0)
+            expect(onWritten).not.toHaveBeenCalled()
+
+            release()
+            await vi.advanceTimersByTimeAsync(0)
+            release()
+            await waiting
+            expect(stream.writableLength).toBe(0)
+        })
+
+        it('does not wait for a stream that failed', async () => {
+            const { stream } = mockLogFile()
+            stream.on('error', () => {})
+            nodeLogger('test-waitForBuffer-failed').info('a line')
+            stream.destroy(new Error('ENOSPC'))
+            await expect(nodeLogger.waitForBuffer()).resolves.toBeUndefined()
         })
     })
 

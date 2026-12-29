@@ -140,8 +140,8 @@ describe('fine', () => { beforeAll(() => {}); afterAll(() => {}); test('t3', () 
 
         const hookEnds = recorded.filter(([name]) => name === 'hook:end').map(([, payload]) => payload)
         expect(hookEnds.map(({ title, state, parent, error }) => ({ title, state, parent, message: error.message }))).toEqual([
-            { title: '"after all" hook in "after"', state: 'fail', parent: 'after', message: 'after boom' },
-            { title: '"before all" hook in "before"', state: 'fail', parent: 'before', message: 'before boom' }
+            { title: '"after all" hook for after', state: 'fail', parent: 'after', message: 'after boom' },
+            { title: '"before all" hook for before', state: 'fail', parent: 'before', message: 'before boom' }
         ])
         expect(recorded.filter(([name]) => name === 'hook:start').map(([, payload]) => payload.uid)).toEqual(hookEnds.map(({ uid }) => uid))
     })
@@ -171,9 +171,9 @@ describe('fine', () => { beforeAll(() => {}); afterAll(() => {}); test('t3', () 
 describe('passing after', () => { beforeAll(() => { throw new Error('b1') }); afterAll(() => {}); test('t1', () => {}) })
 describe('failing both', () => { beforeAll(() => { throw new Error('b2') }); afterAll(() => { throw new Error('a2') }); test('t2', () => {}) })
 `)).toEqual([
-            ['"before all" hook in "passing after"', 'b1'],
-            ['"before all" hook in "failing both"', 'b2'],
-            ['"after all" hook in "failing both"', 'a2']
+            ['"before all" hook for passing after', 'b1'],
+            ['"before all" hook for failing both', 'b2'],
+            ['"after all" hook for failing both', 'a2']
         ])
     })
 
@@ -316,4 +316,40 @@ describe('test.fails', () => {
             await fs.rm(runDir, { recursive: true, force: true })
         }
     }, 30_000)
+
+    it('reports each concurrent test once when bail stops a describe.concurrent block', async () => {
+        recorded.length = 0
+        const bailDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wdio-vitest-bail-'))
+        try {
+            await fs.writeFile(path.join(bailDir, 'bail.spec.js'), `
+describe.concurrent('bail group', () => {
+    test('fails fast', () => { throw new Error('bail boom') })
+    test('slow 1', async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
+    test('slow 2', async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
+})
+`)
+            const config = { reporters: [[RecorderReporter, {}]] } as unknown as WebdriverIO.Config
+            const bridge = new WdioBridgeReporter(config, () => {})
+            const vitest = await startVitest([], { run: true, watch: false, config: false }, {
+                root: bailDir,
+                test: {
+                    include: ['bail.spec.js'],
+                    bail: 1,
+                    reporters: [bridge],
+                    pool: 'forks',
+                    globals: true,
+                    provide: { wdioCapabilities: { browserName: 'chrome' } }
+                }
+            } as never)
+            await vitest.close()
+        } finally {
+            await fs.rm(bailDir, { recursive: true, force: true })
+        }
+
+        expect(recorded.filter(([name]) => name === 'test:start')).toHaveLength(3)
+        expect(recorded.filter(([name]) => name === 'test:fail')).toHaveLength(1)
+        expect(recorded.filter(([name]) => name === 'test:end')).toHaveLength(3)
+        expect(recorded.filter(([name]) => name === 'context:end')).toHaveLength(3)
+        expect(recorded.find(([name]) => name === 'runner:end')![1]).toMatchObject({ failures: 1 })
+    })
 })
