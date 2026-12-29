@@ -850,6 +850,17 @@ describe('wdio-runner', () => {
                     expect(exits).toEqual([1])
                 })
 
+                it('fails the run for a rejection that Node reports right after the reporters are in sync', async () => {
+                    // Node reports an unhandled rejection, e.g. of an `onRunnerEnd` that rejects, after the promise callbacks that end `waitForSync`
+                    vi.spyOn(BaseReporter.prototype, 'waitForSync').mockImplementationOnce(async () => {
+                        process.nextTick(lateRejection)
+                        return true
+                    })
+                    const { exits, done } = startWith(() => 0)
+                    await done
+                    expect(exits).toEqual([1])
+                })
+
                 it('closes the session once for two uncaught exceptions', async () => {
                     const deleteSession = vi.fn(() => new Promise((resolve) => setTimeout(resolve, 50)))
                     const { exits } = startWith(() => {

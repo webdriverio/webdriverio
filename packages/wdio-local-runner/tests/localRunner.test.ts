@@ -129,6 +129,25 @@ test('writes pending output before an idle shutdown returns', async () => {
     }
 })
 
+test('waits for the output of a worker that has exited before an idle shutdown returns', async () => {
+    const runner = new LocalRunner({} as never, {} as WebdriverIO.Config)
+    let closeOutput!: () => void
+    // a worker whose process has exited with output still in its pipes
+    runner.workerPool['0-0'] = {
+        isBusy: false,
+        outputClosed: new Promise<void>((resolve) => { closeOutput = resolve })
+    } as any
+
+    const onShutdown = vi.fn()
+    const shutdown = runner.shutdown().then(onShutdown)
+    await sleep(300)
+    expect(onShutdown).not.toHaveBeenCalled()
+
+    closeOutput()
+    await shutdown
+    expect(onShutdown).toHaveBeenCalledWith(true)
+})
+
 test('does not wait longer than the shutdown timeout for output that is never written', async () => {
     const stdout = mockStdout()
     vi.useFakeTimers()

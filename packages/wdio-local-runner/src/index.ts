@@ -88,6 +88,9 @@ export default class LocalRunner {
     async shutdown() {
         log.info('Shutting down spawned worker')
 
+        // also the workers that have exited: `shutdown` removes them from the pool below
+        const workers = Object.values(this.workerPool)
+
         // Track workers that need potential forced termination
         const workersToShutdown: [string, WorkerInstance][] = []
 
@@ -137,7 +140,7 @@ export default class LocalRunner {
          * no worker to wait for, e.g. at the end of a run where every worker has exited
          */
         if (!this.#hasBusyWorker()) {
-            await this.#flushOutput()
+            await this.#flushOutput(workers)
             log.info('shutting down')
             return true
         }
@@ -174,7 +177,7 @@ export default class LocalRunner {
         })
 
         if (shutdownResult) {
-            await this.#flushOutput()
+            await this.#flushOutput(workers)
         }
         return shutdownResult
     }
@@ -184,19 +187,28 @@ export default class LocalRunner {
     }
 
     /**
-     * The output of the workers is piped to `process.stdout` and `process.stderr`, which can
-     * buffer it (pipes, and terminals on Windows), and a `process.exit()` of the launcher drops
-     * what they still hold. Wait until it is written, but no longer than a worker gets to shut down.
+     * The output of the workers is piped to `process.stdout` and `process.stderr`. A worker
+     * can exit with output still in its pipes, and the streams of the launcher can buffer it
+     * (pipes, and terminals on Windows): a `process.exit()` of the launcher drops both. Wait
+     * until all of it is written, but no longer than a worker gets to shut down.
      */
-    async #flushOutput () {
-        const streams = [process.stdout, process.stderr].filter((stream) => stream.writable && stream.writableLength > 0)
-        if (streams.length === 0) {
+    async #flushOutput (workers: WorkerInstance[]) {
+        const closing = workers.map((worker) => worker.outputClosed).filter((closed) => closed !== undefined)
+        const streams = [process.stdout, process.stderr]
+        if (closing.length === 0 && streams.every((stream) => !stream.writable || stream.writableLength === 0)) {
             return
         }
 
         let timer: NodeJS.Timeout | undefined
         await Promise.race([
-            Promise.all(streams.map(flushStream)),
+            (async () => {
+                if (closing.length) {
+                    await Promise.all(closing)
+                    // the last lines pass the transform streams of the worker before the next turn of the event loop
+                    await new Promise((resolve) => setImmediate(resolve))
+                }
+                await Promise.all(streams.map(flushStream))
+            })(),
             new Promise((resolve) => { timer = setTimeout(resolve, SHUTDOWN_TIMEOUT) })
         ])
         clearTimeout(timer)

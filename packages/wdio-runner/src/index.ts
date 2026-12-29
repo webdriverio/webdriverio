@@ -688,6 +688,8 @@ export default class Runner extends EventEmitter {
         } catch (err: any) {
             log.error(err)
         }
+        // Node reports an unhandled rejection after the current task: let the one of a reporter arrive, e.g. of an `onRunnerEnd` that rejects
+        await new Promise((resolve) => setImmediate(resolve))
         // a late error can also come while the reporters write
         failures += this._lateErrors - lateErrors
         this.emit('exit', failures === 0 ? 0 : 1)
