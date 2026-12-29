@@ -86,7 +86,7 @@ export async function initializeInstance (
     /**
      * check if config has sessionId and attach it to a running session if so
      */
-    if (!isStub && 'sessionId' in config) {
+    if (!isStub && 'sessionId' in config && config.sessionId) {
         log.debug(`attach to session with id ${config.sessionId}`)
         config.capabilities = sanitizeCaps(capabilities as WebdriverIO.Capabilities)
 

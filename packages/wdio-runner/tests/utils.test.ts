@@ -67,6 +67,23 @@ describe('utils', () => {
             expect(remote).toHaveBeenCalledTimes(0)
         })
 
+        it('should not attach when sessionId property is undefined', async () => {
+            await initializeInstance(
+                {
+                    sessionId: undefined,
+                    hostname: 'localhost'
+                } as any,
+                { browserName: 'chrome' }
+            )
+
+            expect(attach).toHaveBeenCalledTimes(0)
+            expect(remote).toBeCalledWith({
+                sessionId: undefined,
+                hostname: 'localhost',
+                capabilities: { browserName: 'chrome' }
+            })
+        })
+
         it('should run multi-remote tests if flag is given', async () => {
             const capabilities = { someBrowser: { browserName: 'chrome' } }
             await initializeInstance(
