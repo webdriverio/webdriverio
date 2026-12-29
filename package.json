@@ -133,7 +133,7 @@
     "lerna": "^10.0.1",
     "lerna-changelog": "^2.2.0",
     "npm-run-all2": "^9.0.3",
-    "oxlint": "^1.99.0",
+    "oxlint": "^1.100.0",
     "puppeteer-core": "^25.11.0",
     "recast": "^0.25.0",
     "rimraf": "^6.1.3",
