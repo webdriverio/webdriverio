@@ -129,7 +129,7 @@ export interface SessionSubscribeResult {
 }
 
 export type SessionUnsubscribeResult = EmptyResult
-export type BrowserResult = BrowserCloseResult | BrowserCreateUserContextResult | BrowserGetClientWindowsResult | BrowserGetUserContextsResult | BrowserRemoveUserContextResult | BrowserSetClientWindowStateResult | BrowserSetDownloadBehaviorResult
+export type BrowserResult = BrowserCloseResult | BrowserCreateUserContextResult | BrowserGetClientWindowsResult | BrowserGetUserContextsResult | BrowserRemoveUserContextResult | BrowserSetClientWindowStateResult | BrowserSetDownloadBehaviorResult | BrowserSetFileDialogBehaviorResult
 export type BrowserClientWindow = string
 
 export interface BrowserClientWindowInfo {
@@ -162,6 +162,7 @@ export interface BrowserGetUserContextsResult {
 export type BrowserRemoveUserContextResult = EmptyResult
 export type BrowserSetClientWindowStateResult = BrowserClientWindowInfo
 export type BrowserSetDownloadBehaviorResult = EmptyResult
+export type BrowserSetFileDialogBehaviorResult = EmptyResult
 export type BrowsingContextResult = BrowsingContextActivateResult | BrowsingContextCaptureScreenshotResult | BrowsingContextCloseResult | BrowsingContextCreateResult | BrowsingContextGetTreeResult | BrowsingContextHandleUserPromptResult | BrowsingContextLocateNodesResult | BrowsingContextNavigateResult | BrowsingContextPrintResult | BrowsingContextReloadResult | BrowsingContextSetBypassCspResult | BrowsingContextSetViewportResult | BrowsingContextStartScreencastResult | BrowsingContextStopScreencastResult | BrowsingContextTraverseHistoryResult
 export type BrowsingContextEvent = BrowsingContextContextCreated | BrowsingContextContextDestroyed | BrowsingContextDomContentLoaded | BrowsingContextDownloadEnd | BrowsingContextDownloadWillBegin | BrowsingContextFragmentNavigated | BrowsingContextHistoryUpdated | BrowsingContextLoad | BrowsingContextNavigationAborted | BrowsingContextNavigationCommitted | BrowsingContextNavigationFailed | BrowsingContextNavigationStarted | BrowsingContextUserPromptClosed | BrowsingContextUserPromptOpened
 export type BrowsingContextBrowsingContext = string
@@ -175,6 +176,7 @@ export interface BrowsingContextBaseInfo {
     url: string;
     userContext: BrowserUserContext;
     parent?: BrowsingContextBrowsingContext | null;
+    title?: string;
 }
 
 export type BrowsingContextInfo = BrowsingContextBaseInfo

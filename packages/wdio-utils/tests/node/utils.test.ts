@@ -757,9 +757,27 @@ describe('driver utils', () => {
         it('should throw if browser version is not found', async () => {
             vi.mocked(detectBrowserPlatform).mockReturnValueOnce('windows' as any)
             vi.mocked(canDownload).mockResolvedValueOnce(false)
+            vi.mocked(fsp.access).mockResolvedValueOnce({} as never).mockRejectedValueOnce(new Error('ENOENT'))
             vi.mocked(locateChrome).mockRejectedValueOnce(new Error('not found'))
             await expect(setupPuppeteerBrowser('/foo/bar', { browserName: 'chrome' }))
                 .rejects.toThrow(/Couldn't find a matching chrome browser/)
+        })
+
+        it('does not check the download when the build is already cached', async () => {
+            vi.mocked(detectBrowserPlatform).mockReturnValueOnce('linux' as any)
+            vi.mocked(canDownload).mockClear()
+            await setupPuppeteerBrowser('/foo/bar', { browserName: 'chrome', browserVersion: '1.2.3' })
+            expect(canDownload).not.toHaveBeenCalled()
+        })
+
+        it('checks the download when the build is not cached and throws if it is not available', async () => {
+            vi.mocked(detectBrowserPlatform).mockReturnValueOnce('linux' as any)
+            vi.mocked(canDownload).mockClear()
+            vi.mocked(canDownload).mockResolvedValueOnce(false)
+            vi.mocked(fsp.access).mockResolvedValueOnce({} as never).mockRejectedValueOnce(new Error('ENOENT'))
+            await expect(setupPuppeteerBrowser('/foo/bar', { browserName: 'chrome', browserVersion: '1.2.3' }))
+                .rejects.toThrow(/Couldn't find a matching chrome browser/)
+            expect(canDownload).toHaveBeenCalledTimes(1)
         })
 
         it('installs the browser atomically, then lets @puppeteer/browsers finish it in the cache', async () => {

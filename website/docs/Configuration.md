@@ -608,9 +608,21 @@ A list of glob supporting string patterns that tell the testrunner to have it ad
 
 ### updateSnapshots
 
-<Option type="'new' | 'all' | 'none'" default="none if not provided and tests run in CI, new if not provided, otherwise what's been provided">
+<Option type="'new' | 'all' | 'none'" default="'none' when the CI environment variable is nonempty, otherwise 'new'">
 
-Set to true if you want to update your snapshots. Ideally used as part of a CLI parameter, e.g. `wdio run wdio.conf.js --s`.
+This option controls how assertions handle missing or changed snapshots, including inline snapshots.
+
+- `'new'` adds missing snapshots. A mismatch with an existing snapshot fails the assertion.
+- `'all'` adds missing snapshots and updates mismatches.
+- `'none'` leaves snapshots unchanged. A missing or mismatched snapshot fails the assertion.
+
+```ts title="wdio.conf.ts"
+export const config: WebdriverIO.Config = {
+    updateSnapshots: 'none'
+}
+```
+
+To update snapshots intentionally, run `wdio run wdio.conf.ts --updateSnapshots all` (or `-s all`). Passing `-s` without a value selects `'all'`.
 
 </Option>
 
@@ -801,6 +813,8 @@ Parameters:
 - `test` (`object`): test details
 - `context` (`object`): scope object the test was executed with
 
+In Mocha and Jasmine, throwing a [`SevereServiceError`](./CustomServices.md#service-error-handling) in this hook fails the test: its body is not run, while `afterTest` is still called with the error.
+
 ### beforeCommand
 
 Runs before a WebdriverIO command gets executed. For an element command, it runs before WebdriverIO waits for the element (see [Auto-waiting](./AutoWait.md)).
@@ -835,6 +849,8 @@ Parameters:
 - `result.passed` (`Boolean`): true if test has passed, otherwise false
 - `result.retries` (`Object`): information about single test related retries as defined for [Mocha and Jasmine](./Retry.md#rerun-single-tests-in-jasmine-or-mocha) as well as [Cucumber](./Retry.md#rerunning-in-cucumber), e.g. `{ attempts: 0, limit: 0 }`, see
 - `result` (`object`): hook result (contains `error`, `result`, `duration`, `passed`, `retries` properties)
+
+In Mocha and Jasmine, throwing a [`SevereServiceError`](./CustomServices.md#service-error-handling) in this hook fails a test that has passed, e.g. if the browser logged errors during the test. A test that has failed already keeps its own error, and a skipped test stays skipped. All `afterTest` hooks are called before the test is failed, so they still receive `result.passed` as `true`.
 
 ### afterSuite
 

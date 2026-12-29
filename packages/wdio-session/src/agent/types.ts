@@ -1,5 +1,6 @@
 import type { SnapshotNode } from '@wdio/snapshot'
 
+import type { ErrorCode } from '../constants.js'
 import type { SnapshotOptions, TakenSnapshot } from '../actions/observe.js'
 
 export interface PageInfo { url?: string; title?: string }
@@ -8,6 +9,23 @@ export type PageChange =
     | { kind: 'page'; frame: boolean; url?: string; title?: string; refs: number; snapshot?: string }
     | { kind: 'changed'; added: string[]; omitted: number }
     | { kind: 'removed'; removed: number }
+
+/** @experimental the fields may change */
+export interface AgentActionEvent {
+    phase: 'before' | 'after'
+    /** per-session counter, same on both phases of one action */
+    id: number
+    action: string
+    /** the caller's arguments, without `$`-prefixed internal keys */
+    args: Record<string, unknown>
+    /** epoch ms */
+    startedAt: number
+    durationMs?: number
+    code?: string
+    changes?: PageChange
+    page?: PageInfo
+    error?: { code: ErrorCode, message: string }
+}
 
 export interface TabData { index: number; handle: string; title: string; url: string; current: boolean }
 
@@ -22,7 +40,7 @@ export interface ActionDataMap {
         lines: number
         refs: number
         chars: number
-        /** the snapshot file, not written by the agent's own `snapshot()` */
+        /** the snapshot file, always written on the CLI path and written by the agent when `tooBig` or `fileOnly` is set */
         file?: string
         /** the page shown in this answer, when the text is paged */
         from?: number
@@ -79,12 +97,17 @@ export interface AgentActionResult<A extends string = string> {
 
 export interface AgentSnapshotOptions extends SnapshotOptions {
     /**
-     * the snapshot is not returned above this size, `tooBig` is set and `text` is a summary
+     * the snapshot is not returned above this size, `tooBig` is set, the full snapshot is written to `file`, and `text` is a summary
      */
     maxChars?: number
+    /**
+     * write the snapshot to `file` and return a one-line summary with the path instead of returning the snapshot inline
+     */
+    fileOnly?: boolean
 }
 
 export interface AgentSnapshot extends TakenSnapshot {
+    file?: string
     lines: number
     refs: number
     chars: number

@@ -1389,6 +1389,31 @@ const severeErrorTest = async () => {
         onComplete: () => { throw new SevereServiceError('ups') }
     }).then(() => false, () => true)
     assert.equal(onCompleteFailed, true, 'Expected onWorkerStart to fail testrun')
+
+    /**
+     * in `beforeTest` and `afterTest` it fails the test instead of the testrun
+     */
+    const logFile = path.resolve(__dirname, 'helpers', 'severe-test-hook.log')
+    for (const framework of ['mocha', 'jasmine']) {
+        for (const hookName of ['beforeTest', 'afterTest']) {
+            const testName = `severeErrorTest - ${hookName} (${framework})`
+            await fs.rm(logFile, { force: true })
+            process.env.WDIO_SEVERE_TEST_HOOK = hookName
+            const hasFailed = await launch(
+                testName,
+                path.resolve(__dirname, 'helpers', 'severe-test-hook.conf.js'),
+                { framework, specs: [path.resolve(__dirname, 'mocha', 'severe-test-hook.js')] }
+            ).then(() => false, () => true).finally(() => {
+                delete process.env.WDIO_SEVERE_TEST_HOOK
+            })
+            assert.equal(hasFailed, true, `Expected ${testName} to fail testrun`)
+
+            const { failures, bodyRan } = JSON.parse(await fs.readFile(logFile, 'utf-8'))
+            assert.equal(failures, 1, `Expected ${testName} to fail only the test the hook threw for`)
+            assert.equal(bodyRan, hookName === 'afterTest', `Expected ${testName} to ${hookName === 'afterTest' ? 'run' : 'skip'} the test body`)
+        }
+    }
+    await fs.rm(logFile, { force: true })
 }
 
 /**
@@ -1517,6 +1542,63 @@ function runWdio (configPath, cliArgs) {
                 : new Error(`wdio run ${path.basename(configPath)} ${cliArgs.join(' ')} exited with ${code}`))
         })
     })
+}
+
+/**
+ * Ctrl+C during a run hands over to the launcher's graceful shutdown that ends the
+ * WebDriver sessions. `create-wdio` must not exit the process first with its prompt
+ * cancellation handler.
+ */
+const sigintGracefulShutdown = async () => {
+    /**
+     * no POSIX signals or process groups on Windows
+     */
+    if (process.platform === 'win32') {
+        return
+    }
+    const wdio = path.resolve(__dirname, '..', 'packages', 'wdio-cli', 'bin', 'wdio.js')
+    // same env as runWdio: a failed run must exit with the launcher status
+    const env = { ...process.env }
+    delete env.WDIO_UNIT_TESTS
+    const spec = path.resolve(__dirname, 'mocha', 'sigint_long_running.js')
+    const child = spawn(process.execPath, [wdio, 'run', baseConfig, '--spec', spec], {
+        cwd: __dirname,
+        env,
+        detached: true,
+        stdio: ['ignore', 'pipe', 'pipe']
+    })
+    let output = ''
+    let watchdogFired = false
+    const killGroup = () => {
+        try {
+            process.kill(-child.pid, 'SIGKILL')
+        } catch {}
+    }
+    const timer = setTimeout(() => {
+        watchdogFired = true
+        killGroup()
+    }, 30000)
+    const exited = new Promise((resolve) => child.on('exit', (code, signal) => resolve(signal)))
+    const ready = new Promise((resolve) => {
+        const onData = (chunk) => {
+            output += chunk.toString()
+            if (output.includes('SIGINT_SMOKE_READY')) {
+                resolve()
+            }
+        }
+        child.stdout.on('data', onData)
+        child.stderr.on('data', onData)
+    })
+    await Promise.race([ready, exited])
+    child.kill('SIGINT')
+    const signal = await exited
+    clearTimeout(timer)
+    killGroup()
+    assert.ok(output.includes('SIGINT_SMOKE_READY'), `the spec never started:\n${output}`)
+    assert.ok(!watchdogFired, `the launcher did not exit after SIGINT and was force-killed:\n${output}`)
+    assert.strictEqual(signal, null, `create-wdio was terminated by ${signal} instead of exiting:\n${output}`)
+    assert.ok(output.includes('Ending WebDriver sessions gracefully'), `expected the graceful shutdown message, got:\n${output}`)
+    assert.ok(!output.includes('Goodbye'), `create-wdio exited the process on SIGINT:\n${output}`)
 }
 
 /**
@@ -1883,6 +1965,7 @@ const jasmineAfterHookArgsValidation = async () => {
         runSpecsWithFlagDirectPath,
         runSpecsWithFlagNoArg,
         headlessFlag,
+        sigintGracefulShutdown,
         jasmineHooksTestrunner,
         jasmineAfterHookArgsValidation,
         cliExcludeParamValidationAllExcludedByKeyword,
