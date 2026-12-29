@@ -1,6 +1,7 @@
 import { expect, describe, it, vi } from 'vitest'
+import { chainElementPromise, WDIO_CHAINABLE } from '@wdio/utils'
 
-import { ElementArray } from '../../src/element/array.js'
+import { ElementArray, observePendingSelectorRejections } from '../../src/element/array.js'
 import { INDEX_NOT_FOUND } from '../../src/utils/findElementAgain.js'
 
 /**
@@ -491,5 +492,116 @@ describe('ElementArray', () => {
         expect(elements.foundWith).toBe('custom$$')
         expect(elements.isMultiRemote).toBe(true)
         expect(elements.then).toBeUndefined()
+    })
+
+    it('does not touch .selector on thenable elements during metadata initialization', async () => {
+        const selectorGetter = vi.fn(() => '.should-not-read')
+        const thenable = Object.defineProperty(
+            Promise.resolve(element('a')),
+            'selector',
+            { get: selectorGetter }
+        ) as unknown as PromiseLike<WebdriverIO.Element>
+
+        const elements = ElementArray.fromAsyncCallback(async () => [await thenable], {
+            selector: [thenable],
+            foundWith: '$$',
+            props: []
+        })
+
+        expect(selectorGetter).not.toHaveBeenCalled()
+        expect(elements.selector).toBeUndefined()
+        expect(await elements).toHaveLength(1)
+        expect(selectorGetter).not.toHaveBeenCalled()
+    })
+
+    it('does not eagerly invoke custom lazy PromiseLike items while still observing rejecting Promises and ChainablePromiseElements', async () => {
+        const lazyThen = vi.fn((
+            onFulfilled?: (value: WebdriverIO.Element) => unknown,
+            onRejected?: (reason: unknown) => unknown
+        ) => Promise.resolve(element('lazy')).then(onFulfilled, onRejected))
+        const lazyThenable: PromiseLike<WebdriverIO.Element> = { then: lazyThen }
+
+        const lazyArrayThen = vi.fn((
+            onFulfilled?: (value: WebdriverIO.Element[]) => unknown,
+            onRejected?: (reason: unknown) => unknown
+        ) => Promise.resolve([element('lazy-array')]).then(onFulfilled, onRejected))
+        const lazyArrayThenable = Object.assign([], { then: lazyArrayThen })
+
+        observePendingSelectorRejections([lazyThenable])
+        observePendingSelectorRejections(lazyArrayThenable)
+        const directLazy = ElementArray.fromAsyncCallback(async () => [await lazyThenable], {
+            selector: [lazyThenable],
+            foundWith: '$$',
+            props: []
+        })
+        expect(directLazy.selector).toBeUndefined()
+        expect(lazyThen).not.toHaveBeenCalled()
+        expect(lazyArrayThen).not.toHaveBeenCalled()
+
+        const parent = {
+            $$: vi.fn((items: PromiseLike<WebdriverIO.Element>[]) => {
+                observePendingSelectorRejections(items)
+                return ElementArray.fromAsyncCallback(async () => [await items[0]], {
+                    selector: items,
+                    foundWith: '$$',
+                    props: []
+                })
+            })
+        }
+        const chainedLazy = chainElementPromise(
+            new Promise<typeof parent>((resolve) => { setTimeout(() => resolve(parent), 15) })
+        ).$$([lazyThenable])
+
+        expect(lazyThen).not.toHaveBeenCalled()
+        await new Promise((resolve) => setTimeout(resolve, 30))
+        expect(lazyThen).not.toHaveBeenCalled()
+
+        const resolvedLazy = await chainedLazy
+        expect(resolvedLazy).toHaveLength(1)
+        expect(resolvedLazy[0].elementId).toBe('lazy')
+        expect(lazyThen).toHaveBeenCalledTimes(1)
+
+        const unhandled: unknown[] = []
+        const onUnhandled = (reason: unknown) => { unhandled.push(reason) }
+        process.on('unhandledRejection', onUnhandled)
+        try {
+            const rejectedPromise = Promise.reject(new Error('native boom'))
+            const rejectedChainable = chainElementPromise(Promise.reject(new Error('chainable boom')))
+            const brandedInner = Promise.reject(new Error('branded boom'))
+            const brandedThen = vi.fn((
+                onFulfilled?: (value: WebdriverIO.Element) => unknown,
+                onRejected?: (reason: unknown) => unknown
+            ) => brandedInner.then(onFulfilled, onRejected))
+            const brandedChainable = {
+                [WDIO_CHAINABLE]: true,
+                then: brandedThen
+            }
+
+            const rejectingParent = {
+                $$: vi.fn((items: PromiseLike<unknown>[]) => {
+                    observePendingSelectorRejections(items)
+                    return ElementArray.fromAsyncCallback(async () => {
+                        await Promise.all(items)
+                        return []
+                    }, {
+                        selector: items as unknown as PromiseLike<WebdriverIO.Element>[],
+                        foundWith: '$$',
+                        props: []
+                    })
+                })
+            }
+
+            const chainedRejecting = chainElementPromise(
+                new Promise<typeof rejectingParent>((resolve) => { setTimeout(() => resolve(rejectingParent), 20) })
+            ).$$([rejectedPromise, rejectedChainable, brandedChainable])
+
+            expect(brandedThen).toHaveBeenCalledTimes(1)
+            await new Promise((resolve) => setTimeout(resolve, 40))
+            expect(unhandled).toEqual([])
+            await expect(chainedRejecting).rejects.toThrow('native boom')
+            expect(unhandled).toEqual([])
+        } finally {
+            process.off('unhandledRejection', onUnhandled)
+        }
     })
 })
