@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SnapshotNode } from '@wdio/snapshot'
 
-import { createAgentSession } from '../src/agent.js'
+import { createAgentSession, type AgentActionEvent, SessionError } from '../src/agent.js'
 import { IMPLEMENTATIONS } from '../src/actions/index.js'
 
 const contextManager = vi.hoisted(() => ({ current: 'page', getCurrentContext: vi.fn(), setCurrentContext: vi.fn() }))
@@ -69,11 +69,27 @@ describe('createAgentSession', () => {
         expect(fs.existsSync(path.join(artifactsDir, 'history.json'))).toBe(false)
     })
 
-    it('creates a temporary artifacts directory when none is given', async () => {
-        const agent = await createAgentSession(mockBrowser())
+    it('creates a temporary artifacts directory when none is given and removes it on dispose', async () => {
+        const agent = await createAgentSession(pageBrowser({ url: 'http://x/', tree: document('Shop', [pay]) }))
         dirs.push(agent.session.artifactsDir)
         expect(fs.existsSync(agent.session.artifactsDir)).toBe(true)
         expect(agent.session.artifactsDir.startsWith(os.tmpdir())).toBe(true)
+        const snapshot = await agent.snapshot({ fileOnly: true })
+        expect(fs.existsSync(snapshot.file!)).toBe(true)
+
+        await agent.dispose()
+        expect(fs.existsSync(agent.session.artifactsDir)).toBe(false)
+    })
+
+    it('leaves a caller-supplied artifacts directory intact on dispose', async () => {
+        const artifactsDir = tmp()
+        const agent = await createAgentSession(pageBrowser({ url: 'http://x/', tree: document('Shop', [pay]) }), { artifactsDir })
+        const snapshot = await agent.snapshot({ fileOnly: true })
+        expect(fs.existsSync(snapshot.file!)).toBe(true)
+
+        await agent.dispose()
+        expect(fs.existsSync(artifactsDir)).toBe(true)
+        expect(fs.existsSync(snapshot.file!)).toBe(true)
     })
 
     it('lists the actions that apply to the platform', async () => {
@@ -187,6 +203,7 @@ describe('createAgentSession', () => {
             const agent = await createAgentSession(pageBrowser({ url: 'http://x/', tree: document('Shop', [pay]) }), { artifactsDir })
             const snapshot = await agent.snapshot({ interactive: true })
             expect(snapshot.text).toContain('button "Pay" [ref=e1]')
+            expect(snapshot.file).toBeUndefined()
             expect(snapshot).toMatchObject({ lines: 2, refs: 1, tooBig: false, page: { url: 'http://x/', title: 'Shop' } })
             expect(snapshot.tree.role).toBe('document')
             expect(snapshot.chars).toBe(snapshot.text.length)
@@ -194,13 +211,102 @@ describe('createAgentSession', () => {
             expect(agent.ref('e1')?.candidates).toEqual(['#pay'])
         })
 
-        it('does not return a snapshot above maxChars, only its size', async () => {
-            const agent = await createAgentSession(pageBrowser({ url: 'http://x/', tree: document('Shop', [pay]) }), { artifactsDir: tmp() })
+        it('writes the full snapshot to a file when tooBig', async () => {
+            const artifactsDir = tmp()
+            const agent = await createAgentSession(pageBrowser({ url: 'http://x/', tree: document('Shop', [pay]) }), { artifactsDir })
             const snapshot = await agent.snapshot({ maxChars: 10 })
             expect(snapshot.tooBig).toBe(true)
-            expect(snapshot.text).toBe(`Snapshot: 2 lines, 1 refs, ${snapshot.chars} chars: too big to return (max 10). Use \`wdio session find <text>\` or \`scope\`.`)
+            expect(snapshot.file?.startsWith(path.join(artifactsDir, 'snapshots'))).toBe(true)
+            expect(fs.existsSync(snapshot.file!)).toBe(true)
+            const written = fs.readFileSync(snapshot.file!, 'utf8')
+            expect(written).toContain('button "Pay" [ref=e1]')
+            expect(written.length).toBe(snapshot.chars + 1)
+            expect(snapshot.text).toBe(`Snapshot: 2 lines, 1 refs, ${snapshot.chars} chars: too big to return (max 10). Full snapshot: ${snapshot.file}. Use \`wdio session find <text>\` or \`scope\`.`)
             expect(snapshot.tree.children).toHaveLength(1)
             expect(snapshot.refs).toBe(1)
+            expect(agent.ref('e1')?.candidates).toEqual(['#pay'])
+        })
+
+        it('writes the snapshot and returns a summary when fileOnly is set', async () => {
+            const artifactsDir = tmp()
+            const agent = await createAgentSession(pageBrowser({ url: 'http://x/', tree: document('Shop', [pay]) }), { artifactsDir })
+            const snapshot = await agent.snapshot({ fileOnly: true, maxChars: 10 })
+            expect(snapshot.tooBig).toBe(false)
+            expect(snapshot.file?.startsWith(path.join(artifactsDir, 'snapshots'))).toBe(true)
+            expect(fs.existsSync(snapshot.file!)).toBe(true)
+            const written = fs.readFileSync(snapshot.file!, 'utf8')
+            expect(written).toContain('button "Pay" [ref=e1]')
+            expect(written.length).toBe(snapshot.chars + 1)
+            expect(snapshot.text).toBe(`Snapshot: 2 lines, 1 refs, ${snapshot.chars} chars → ${snapshot.file}`)
+            expect(snapshot.tree.role).toBe('document')
+            expect(agent.ref('e1')?.candidates).toEqual(['#pay'])
+        })
+
+        it('writes only the scoped subtree when fileOnly and scope are combined', async () => {
+            const artifactsDir = tmp()
+            const scopeEl = { elementId: 'el-checkout' } as unknown as WebdriverIO.Element
+            const execute = vi.fn(async () => ({
+                tree: { role: 'region', name: 'Checkout', children: [pay] } as SnapshotNode,
+                refs: [{ id: 'e1', role: 'button', name: 'Pay', candidates: [{ selector: '#pay' }] }],
+                counter: 1
+            }))
+            const $ = vi.fn(() => ({ getElement: vi.fn(async () => scopeEl) }))
+            const agent = await createAgentSession(mockBrowser({
+                isBidi: false,
+                getUrl: vi.fn(async () => 'http://x/'),
+                getWindowHandles: vi.fn(async () => ['w1']),
+                execute,
+                $
+            }), { artifactsDir })
+            const snapshot = await agent.snapshot({ fileOnly: true, scope: '#checkout' })
+            expect($).toHaveBeenCalledWith('#checkout')
+            expect(execute).toHaveBeenCalledWith(expect.any(String), expect.any(String), scopeEl)
+            expect(snapshot.tooBig).toBe(false)
+            expect(snapshot.file).toBeDefined()
+            const written = fs.readFileSync(snapshot.file!, 'utf8')
+            expect(written).toContain('region "Checkout"')
+            expect(written).toContain('button "Pay" [ref=e1]')
+            expect(snapshot.text).toBe(`Snapshot: ${snapshot.lines} lines, 1 refs, ${snapshot.chars} chars → ${snapshot.file}`)
+            expect(agent.ref('e1')?.candidates).toEqual(['#pay'])
+        })
+
+        it('throws a SessionError with a hint when fileOnly cannot write the snapshot file', async () => {
+            const agent = await createAgentSession(pageBrowser({ url: 'http://x/', tree: document('Shop', [pay]) }), { artifactsDir: tmp() })
+            const write = vi.spyOn(fs, 'writeFileSync').mockImplementationOnce(() => {
+                throw Object.assign(new Error('EROFS: read-only file system'), { code: 'EROFS' })
+            })
+            try {
+                let caught: unknown
+                try {
+                    await agent.snapshot({ fileOnly: true })
+                } catch (err) {
+                    caught = err
+                }
+                expect(caught).toBeInstanceOf(SessionError)
+                expect(caught).toMatchObject({
+                    code: 'INTERNAL',
+                    message: expect.stringContaining('Could not write snapshot'),
+                    hint: expect.stringContaining('artifactsDir')
+                })
+            } finally {
+                write.mockRestore()
+            }
+        })
+
+        it('falls back to the plain summary when tooBig cannot write the snapshot file', async () => {
+            const agent = await createAgentSession(pageBrowser({ url: 'http://x/', tree: document('Shop', [pay]) }), { artifactsDir: tmp() })
+            const write = vi.spyOn(fs, 'writeFileSync').mockImplementationOnce(() => {
+                throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' })
+            })
+            try {
+                const snapshot = await agent.snapshot({ maxChars: 10 })
+                expect(snapshot.tooBig).toBe(true)
+                expect(snapshot.file).toBeUndefined()
+                expect(snapshot.text).toBe(`Snapshot: 2 lines, 1 refs, ${snapshot.chars} chars: too big to return (max 10). Use \`wdio session find <text>\` or \`scope\`.`)
+                expect(agent.ref('e1')?.candidates).toEqual(['#pay'])
+            } finally {
+                write.mockRestore()
+            }
         })
 
         it('names the hint of the caller in the summary', async () => {
@@ -336,6 +442,99 @@ describe('createAgentSession', () => {
             const hint = (command: string) => command === 'snapshot' ? 'snapshot_tool' : undefined
             const agent = await createAgentSession(pageBrowser({ url: 'http://x/', tree: document('Shop', [pay]) }), { artifactsDir: tmp(), hint })
             await expect(agent.run('click', { target: 'e99' })).rejects.toMatchObject({ code: 'REF_NOT_FOUND', hint: 'Run `snapshot_tool` to get refs.' })
+        })
+    })
+
+    describe('onAction', () => {
+        const page = () => ({ url: 'http://x/', tree: document('Shop', [pay]) })
+
+        it('emits a before and an after event with the same id for a successful action', async () => {
+            const events: AgentActionEvent[] = []
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction: (event) => events.push(event) })
+            const click = vi.spyOn(IMPLEMENTATIONS, 'click').mockImplementation(async () => ({ text: 'Clicked e1', code: 'await $(\'#pay\').click()' }))
+            try {
+                const result = await agent.run('click', { target: 'e1' })
+                expect(result.code).toBe('await $(\'#pay\').click()')
+                expect(events.map((event) => event.phase)).toEqual(['before', 'after'])
+                expect(events[0]).toMatchObject({ action: 'click', args: { target: 'e1' } })
+                expect(events[1].id).toBe(events[0].id)
+                expect(events[1].durationMs).toBeGreaterThanOrEqual(0)
+                expect(events[1].code).toBe(result.code)
+            } finally {
+                click.mockRestore()
+            }
+        })
+
+        it('reports a rejected action as an after event with its error code', async () => {
+            const events: AgentActionEvent[] = []
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction: (event) => events.push(event) })
+            await expect(agent.runAction('nope')).rejects.toMatchObject({ code: 'USAGE' })
+            expect(events.map((event) => event.phase)).toEqual(['before', 'after'])
+            expect(events[1].error).toMatchObject({ code: 'USAGE' })
+        })
+
+        it('does not change the result when the handler throws', async () => {
+            const plain = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp() })
+            const onAction = vi.fn(() => {
+                throw new Error('boom')
+            })
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction })
+            expect((await agent.snapshot({ interactive: true })).text).toBe((await plain.snapshot({ interactive: true })).text)
+            expect(onAction).toHaveBeenCalledTimes(2)
+            expect(onAction.mock.calls[1][0]).not.toHaveProperty('code')
+        })
+
+        it('ignores a rejected handler promise', async () => {
+            const unhandled = vi.fn()
+            process.on('unhandledRejection', unhandled)
+            try {
+                const calls: AgentActionEvent[] = []
+                const agent = await createAgentSession(pageBrowser(page()), {
+                    artifactsDir: tmp(),
+                    onAction: async (event) => {
+                        calls.push(event)
+                        throw new Error('x')
+                    }
+                })
+                await expect(agent.snapshot({ interactive: true })).resolves.toMatchObject({ text: expect.stringContaining('button "Pay"') })
+                await new Promise((resolve) => setImmediate(resolve))
+                expect(calls).toHaveLength(2)
+                expect(unhandled).not.toHaveBeenCalled()
+            } finally {
+                process.off('unhandledRejection', unhandled)
+            }
+        })
+
+        it('strips $-prefixed transport args from the event', async () => {
+            const events: AgentActionEvent[] = []
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction: (event) => events.push(event) })
+            await agent.snapshot({ interactive: true })
+            expect(events[0].args).toEqual({ interactive: true })
+        })
+
+        it('reports a non-SessionError failure as INTERNAL and rethrows the converted error', async () => {
+            const events: AgentActionEvent[] = []
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction: (event) => events.push(event) })
+            const click = vi.spyOn(IMPLEMENTATIONS, 'click').mockRejectedValue(new Error('boom'))
+            try {
+                // #dispatch converts the error before the onAction wrapper sees it, so the rejection is a SessionError, not the original Error
+                await expect(agent.run('click', { target: 'e1' })).rejects.toMatchObject({ code: 'INTERNAL', message: 'boom' })
+                expect(events[1].error).toEqual({ code: 'INTERNAL', message: 'boom' })
+            } finally {
+                click.mockRestore()
+            }
+        })
+
+        it('skips internal dispatches marked $internal', async () => {
+            const events: AgentActionEvent[] = []
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction: (event) => events.push(event) })
+            const click = vi.spyOn(IMPLEMENTATIONS, 'click').mockImplementation(async () => ({ text: 'Clicked e1' }))
+            try {
+                await agent.session.dispatch({ action: 'click', args: { target: 'e1', $internal: true }, cwd: agent.session.cwd }, { detail: true })
+                expect(events).toEqual([])
+            } finally {
+                click.mockRestore()
+            }
         })
     })
 })
