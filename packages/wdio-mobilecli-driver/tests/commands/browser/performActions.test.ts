@@ -174,11 +174,11 @@ describe('performActions', () => {
 
         await performActions(session, [finger('finger1', move(0, 0, 0, { [ELEMENT_KEY]: general }), DOWN, UP)])
 
-        expect(getMethods(fetchMock)).toEqual(['dump.ui', 'dump.ui', 'info', 'io.gesture'])
+        expect(getMethods(fetchMock)).toEqual(['dump.ui', 'dump.ui', 'io.gesture'])
         /**
          * x from 16 to 386, y from 800 to the bottom of the screen at 874
          */
-        expect(getRequests(fetchMock)[3].params.actions[0]).toEqual({ type: 'pointerMove', x: 201, y: 837, button: 0 })
+        expect(getRequests(fetchMock)[2].params.actions[0]).toEqual({ type: 'pointerMove', x: 201, y: 837, button: 0 })
     })
 
     it('waits until an element is on the screen before it moves to it, on iOS, where the UI tree also has an element that is scrolled away', async () => {

@@ -126,7 +126,7 @@ function iosValue (node: TreeNode): string | null {
 /**
  * XCUITest says that an element is visible when it is on the screen: the
  * UI tree of mobilecli also has elements that are scrolled away. The size
- * of the screen is the one of `device.info` at the start of the session.
+ * of the screen is the last one the driver knows, see `getScreenSize`.
  * Without it, an element with a size is visible.
  */
 function isOnScreen (node: TreeNode, session: Session) {

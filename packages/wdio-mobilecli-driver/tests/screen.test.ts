@@ -197,19 +197,19 @@ describe('waitForInView', () => {
         expect(getMethods(fetchMock)).toEqual(['dump.ui'])
     })
 
-    it('gives the part on the screen of an element that is partly scrolled away, with one look at the size of the screen', async () => {
+    it('gives the part on the screen of an element that is partly scrolled away, with the size of the screen that the driver has', async () => {
         const { session, fetchMock, general } = await setUp({ x: 16, y: 850, width: 370, height: 52 })
 
         expect((await waitForInView(session, general)).inView).toEqual({ x: 16, y: 850, width: 370, height: 24 })
-        expect(getMethods(fetchMock)).toEqual(['dump.ui', 'info'])
+        expect(getMethods(fetchMock)).toEqual(['dump.ui'])
     })
 
-    it('looks at the size of the screen once, after the element stopped moving', async () => {
+    it('does not ask for the size of the screen after the element stopped moving, when the UI tree shows no turn', async () => {
         const { session, fetchMock, general } = await setUp({ x: 16, y: 850, width: 370, height: 52 }, { justNow: false })
 
         await waitForInView(session, general)
 
-        expect(getMethods(fetchMock)).toEqual(['dump.ui', 'dump.ui', 'info'])
+        expect(getMethods(fetchMock)).toEqual(['dump.ui', 'dump.ui'])
     })
 
     it('fails for an element that is scrolled away on iOS, where the UI tree also has it', async () => {

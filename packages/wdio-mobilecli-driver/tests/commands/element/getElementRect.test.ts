@@ -58,7 +58,7 @@ describe('getElementRect', () => {
         fetchMock.mockClear()
 
         await expect(getElementRect(session, general)).rejects.toThrow('element found but not on the screen')
-        expect(getMethods(fetchMock)).toEqual(['dump.ui', 'info'])
+        expect(getMethods(fetchMock)).toEqual(['dump.ui'])
     })
 
     it('reads an element that is partly on the screen', async () => {

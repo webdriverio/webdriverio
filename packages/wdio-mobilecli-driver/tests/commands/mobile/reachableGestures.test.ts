@@ -107,7 +107,7 @@ describe('a gesture on an element that is scrolled away on iOS', () => {
 
         await doubleClickElement(session, { elementId: target, waitForExist: vi.fn() })
 
-        expect(getMethods(fetchMock)).toEqual(['dump.ui', 'info', 'io.doubletap'])
+        expect(getMethods(fetchMock)).toEqual(['dump.ui', 'io.doubletap'])
         expect(scrollUntil).not.toHaveBeenCalled()
     })
 
@@ -156,8 +156,8 @@ describe('a drag from one element to another that is scrolled away on iOS', () =
 
         // the same calls as before the source was read again: it comes from the last look of the target's wait
         expect(getMethods(fetchMock)).toEqual([
-            'dump.ui', 'dump.ui', 'info', 'dump.ui', 'dump.ui', 'info', 'dump.ui', 'dump.ui', 'info', 'dump.ui',
-            'io.scrollUntil', 'dump.ui', 'dump.ui', 'info', 'io.gesture'
+            'dump.ui', 'dump.ui', 'dump.ui', 'dump.ui', 'dump.ui', 'dump.ui', 'dump.ui',
+            'io.scrollUntil', 'dump.ui', 'dump.ui', 'io.gesture'
         ])
         const actions = getActions(fetchMock)
         expect(actions.map(({ method }) => method)).toEqual(['scrollUntil', 'gesture'])
