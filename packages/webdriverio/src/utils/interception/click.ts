@@ -65,8 +65,9 @@ export async function clickWithMock (element: WebdriverIO.Element, browser: Webd
         await clickInContext(target, element.elementId, { skipRelease: true })
         if (!pending && !failure) {
             // Chrome can deliver navigationStarted just after input.performActions returns.
-            // Keep listening through a read-only BiDi round trip without releasing held keys.
-            await browser.browsingContextGetTree({ root: contextId, maxDepth: 0 })
+            // Query only top-level contexts for this round trip. A parent navigation
+            // may already have destroyed the frame that received the click.
+            await browser.browsingContextGetTree({ maxDepth: 0 })
         }
         if (pending) {
             await new Promise<void>((resolve, reject) => {

@@ -2,12 +2,13 @@ import { EventEmitter } from 'node:events'
 import path from 'node:path'
 import { expect, describe, it, afterEach, vi } from 'vitest'
 
-import { getBrowserObject } from '@wdio/utils'
+import { getBrowserObject, setWdioKind } from '@wdio/utils'
 
 import { remote } from '../../../src/index.js'
 import type WebDriverInterception from '../../../src/utils/interception/index.js'
 import * as contexts from '../../../src/browsingContext.js'
 import { getContextManager } from '../../../src/session/context.js'
+import { clickWithMock } from '../../../src/utils/interception/click.js'
 import { SESSION_MOCKS } from '../../../src/commands/browser/mock.js'
 import { click } from '../../../src/commands/element/click.js'
 import { bidiAssertClickable, bidiGetRect, isBidiCommandsEnabled } from '../../../src/utils/bidi/elementCommands.js'
@@ -318,6 +319,34 @@ describe('click test', () => {
             context.mockRestore()
             vi.mocked(getBrowserObject).mockReset()
         }
+    })
+
+    it('does not query a discarded iframe after a mocked click navigates the parent', async () => {
+        const events = new EventEmitter()
+        const browser = Object.assign(events, {
+            capabilities: {},
+            getTimeouts: vi.fn().mockResolvedValue({ pageLoad: 2000 }),
+            sessionSubscribe: vi.fn().mockResolvedValue({ subscription: 'click' }),
+            sessionUnsubscribe: vi.fn().mockResolvedValue({}),
+            inputPerformActions: vi.fn(async () => {
+                events.emit('browsingContext.navigationStarted', { context: 'parent', navigation: 'next' })
+            }),
+            browsingContextGetTree: vi.fn(async ({ root }: { root?: string }) => {
+                if (root === 'frame') {
+                    throw new Error('no such frame')
+                }
+                return { contexts: [{ context: 'parent' }] }
+            })
+        })
+        const frame = setWdioKind({
+            browser, contextId: 'frame', isFrame: true, execute: vi.fn().mockResolvedValue(false)
+        }, 'browsing-context')
+        const element = { elementId: 'link', parent: frame } as unknown as WebdriverIO.Element
+
+        await clickWithMock(element, browser as unknown as WebdriverIO.Browser)
+        expect(browser.inputPerformActions).toHaveBeenCalledWith(expect.objectContaining({ context: 'frame' }))
+        expect(browser.browsingContextGetTree).toHaveBeenCalledWith({ maxDepth: 0 })
+        expect(browser.eventNames()).toEqual([])
     })
 
     it('resolves the browser once on the BiDi path', async () => {
