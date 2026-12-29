@@ -209,7 +209,10 @@ class Launcher {
                 this.#startGlobalTimeout(config, (globalTimeout) => this.#onFrameworkGlobalTimeout(globalTimeout))
             }
             exitCode = this.#frameworkLaunch
-                ? Number(await Promise.race([this.#frameworkLaunch, this.#frameworkNotStopped]).catch((err) => {
+                ? Number(await Promise.race([this.#frameworkLaunch, this.#frameworkNotStopped]).finally(() => {
+                    // the run has ended, so `globalTimeout` must not stop it while its logs are written
+                    clearTimeout(this.#globalTimeoutTimer)
+                }).catch((err) => {
                     // onComplete hooks must not see a green exit code for a crashed run
                     exitCode = 1
                     throw err

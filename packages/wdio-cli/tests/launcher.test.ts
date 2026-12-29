@@ -1358,6 +1358,28 @@ describe('launcher', () => {
                 })
             })
 
+            it('does not report a globalTimeout while the logs of a finished framework run are written', async () => {
+                vi.useFakeTimers()
+                config.globalTimeout = 1000
+                const waitForBuffer = logger.waitForBuffer
+                logger.waitForBuffer = () => new Promise<void>((resolve) => setTimeout(resolve, 2000))
+                mockFramework(async () => ({ launch }))
+                launch.mockResolvedValue(0)
+
+                try {
+                    const run = launcher.run()
+                    await vi.advanceTimersByTimeAsync(2000)
+
+                    expect(await run).toEqual(0)
+                    expect(launch.mock.calls[0][0].signal.aborted).toBe(false)
+                    expect(launcher.interface!.globalTimeoutTrigger).not.toBeCalled()
+                } finally {
+                    logger.waitForBuffer = waitForBuffer
+                    delete config.globalTimeout
+                    vi.useRealTimers()
+                }
+            })
+
             it('creates the CLI interface without spec file retries and warns once', async () => {
                 mockFramework(async () => ({ launch }))
                 launch.mockResolvedValue(0)
