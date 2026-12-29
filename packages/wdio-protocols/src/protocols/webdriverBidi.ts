@@ -294,6 +294,26 @@ const protocol = {
             }
         }
     },
+    "browser.setFileDialogBehavior": {
+        "socket": {
+            "command": "browserSetFileDialogBehavior",
+            "description": "WebDriver Bidi command to send command method \"browser.setFileDialogBehavior\" with parameters.",
+            "ref": "https://w3c.github.io/webdriver-bidi/#command-browser-setFileDialogBehavior",
+            "parameters": [
+                {
+                    "name": "params",
+                    "type": "`remote.BrowserSetFileDialogBehaviorParameters`",
+                    "description": "<pre>\\{<br />  fileDialogBehavior: BrowserFileDialogBehavior &#124; null;<br />  userContexts?: BrowserUserContext[];<br />\\}</pre>",
+                    "required": true
+                }
+            ],
+            "returns": {
+                "type": "Object",
+                "name": "local.BrowserSetFileDialogBehaviorResult",
+                "description": "Command return value with the following interface:\n   ```ts\n   ;\n   ```"
+            }
+        }
+    },
     "browsingContext.activate": {
         "socket": {
             "command": "browsingContextActivate",

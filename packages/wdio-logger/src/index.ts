@@ -184,16 +184,31 @@ export default function getLogger (name: string) {
  * Wait for writable stream to be flushed.
  * Calling this prevents part of the logs in the very env to be lost.
  */
-getLogger.waitForBuffer = async () => new Promise<void>(resolve => {
-    // @ts-ignore
-    if (logFile && Array.isArray(logFile.writableBuffer) && logFile.writableBuffer.length !== 0) {
-        return setTimeout(async () => {
-            await getLogger.waitForBuffer()
-            resolve()
-        }, 20)
+getLogger.waitForBuffer = async (): Promise<void> => {
+    /**
+     * `writableLength` also counts the chunk that the stream is writing right now, which is
+     * not in `writableBuffer`. A stream runs its write callbacks in order, so the one of an
+     * empty write runs after everything logged before; it gets the error of a failed stream.
+     */
+    const stream = logFile
+    while (stream && stream.writable && stream.writableLength > 0) {
+        const failed = await new Promise<boolean>((resolve) => stream.write('', (err) => resolve(Boolean(err))))
+        if (failed) {
+            return
+        }
     }
-    resolve()
-})
+
+    return new Promise<void>(resolve => {
+        // @ts-ignore
+        if (logFile && Array.isArray(logFile.writableBuffer) && logFile.writableBuffer.length !== 0) {
+            return setTimeout(async () => {
+                await getLogger.waitForBuffer()
+                resolve()
+            }, 20)
+        }
+        resolve()
+    })
+}
 getLogger.setLevel = (name: string, level: log.LogLevelDesc) => loggers[name].setLevel(level)
 getLogger.clearLogger = () => {
     if (logFile) {

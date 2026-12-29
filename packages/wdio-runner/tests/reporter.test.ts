@@ -1,7 +1,9 @@
 import path from 'node:path'
+import { Writable } from 'node:stream'
 import { describe, expect, it, vi, test, afterEach, onTestFinished } from 'vitest'
 
 import BaseReporter from '../src/reporter.js'
+import { sendToParent } from '../src/ipc.js'
 
 vi.mock('@wdio/utils', () => import(path.join(process.cwd(), '__mocks__', '@wdio/utils')))
 vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdio/logger')))
@@ -21,7 +23,48 @@ class CustomReporter {
 
 const capability: WebdriverIO.Capabilities = { browserName: 'foo' }
 
-process.send = vi.fn()
+/**
+ * a reporter as one that extends the current `@wdio/reporter`: the runner sees its
+ * output stream and the promise of its `onRunnerEnd`
+ */
+const RUNNER_END_WORK = Symbol.for('wdio.reporter.runnerEndWork')
+class ObservableReporter extends CustomReporter {
+    public inSync = true
+    public outputStream: unknown
+    public [RUNNER_END_WORK]: Promise<void> | undefined = undefined
+
+    constructor (options: WebdriverIO.ServiceOption) {
+        super(options)
+        this.outputStream = (options as { writeStream: unknown }).writeStream
+    }
+}
+
+/**
+ * a stream as the log file of a reporter that keeps what is written until `release()`
+ */
+function heldStream () {
+    const held: (() => void)[] = []
+    const stream = new Writable({ write: (_chunk, _encoding, done) => { held.push(done) } })
+    return { stream, release: () => held.splice(0).forEach((done) => done()) }
+}
+
+function useFakeTimers () {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+        vi.clearAllTimers()
+        vi.useRealTimers()
+    })
+}
+
+/**
+ * Node calls the callback of `process.send` when it wrote the message to the IPC channel
+ */
+type SendCallback = (err: Error | null) => void
+const confirmSend = (_message: unknown, _handle: unknown, _options: unknown, callback?: SendCallback) => {
+    callback?.(null)
+    return true
+}
+process.send = vi.fn(confirmSend) as unknown as typeof process.send
 
 describe('BaseReporter', () => {
     it('should load all reporters', async () => {
@@ -203,7 +246,7 @@ describe('BaseReporter', () => {
             expect(reporter.emit).toHaveBeenCalledWith('test:fail', { ...payload,  cid: '0-0' })
         })
         expect(process.send).toBeCalledTimes(1)
-        expect(process.send).toHaveBeenCalledWith(expect.objectContaining({ name: 'printFailureMessage' }))
+        expect(vi.mocked(process.send!).mock.calls[0][0]).toEqual(expect.objectContaining({ name: 'printFailureMessage' }))
     })
 
     it('should send printFailureMessage on `hook:end`', async () => {
@@ -224,7 +267,7 @@ describe('BaseReporter', () => {
             expect(reporter.emit).toHaveBeenCalledWith('hook:end', { ...payload,  cid: '0-0' })
         })
         expect(process.send).toBeCalledTimes(1)
-        expect(process.send).toHaveBeenCalledWith(expect.objectContaining({ name: 'printFailureMessage' }))
+        expect(vi.mocked(process.send!).mock.calls[0][0]).toEqual(expect.objectContaining({ name: 'printFailureMessage' }))
     })
 
     it('should send printFailureMessage and continue when reporter throws an error', async () => {
@@ -247,7 +290,7 @@ describe('BaseReporter', () => {
         expect(faultyReporterInstance.emit).toBeCalledTimes(1)
         expect(workingReporterInstance.emit).toBeCalledTimes(1)
         expect(process.send).toBeCalledTimes(1)
-        expect(process.send).toHaveBeenCalledWith({
+        expect(vi.mocked(process.send!).mock.calls[0][0]).toEqual({
             'content': {
                 'cid': '0-0',
                 'error': {
@@ -332,6 +375,206 @@ describe('BaseReporter', () => {
         await vi.advanceTimersByTimeAsync(1)
         await syncing
         expect(onSynced).toHaveBeenCalledWith(true)
+    })
+
+    describe('waitForSync without an idle wait', () => {
+        const config = {
+            reporterSyncInterval: 100,
+            reporterSyncTimeout: 5000,
+            capabilities: [capability]
+        }
+
+        async function initReporter (reporters: unknown[]) {
+            const reporter = new BaseReporter({ ...config, reporters } as unknown as WebdriverIO.Config, '0-0', capability)
+            await reporter.initReporters()
+            return reporter
+        }
+
+        it('resolves at once when every reporter is observable and in sync', async () => {
+            const reporter = await initReporter([ObservableReporter, [ObservableReporter, { logFile: '/foo/bar.log' }]])
+            const { stream } = heldStream()
+            ;(reporter['_reporters'][1] as unknown as ObservableReporter).outputStream = stream
+
+            useFakeTimers()
+            const syncing = reporter.waitForSync()
+            // nothing advances the fake clock: an interval would never fire
+            await expect(syncing).resolves.toBe(true)
+            expect(vi.getTimerCount()).toBe(0)
+        })
+
+        it('waits until a reporter has written its buffered output to its log file', async () => {
+            const reporter = await initReporter([ObservableReporter])
+            const { stream, release } = heldStream()
+            ;(reporter['_reporters'][0] as unknown as ObservableReporter).outputStream = stream
+            stream.write('<testsuites />')
+
+            useFakeTimers()
+            const onSynced = vi.fn()
+            const syncing = reporter.waitForSync().then(onSynced)
+
+            // the interval that every worker waited before does not replace the flush
+            await vi.advanceTimersByTimeAsync(1000)
+            expect(onSynced).not.toHaveBeenCalled()
+
+            // continues with the write, and not at the next interval
+            release()
+            await vi.advanceTimersByTimeAsync(0)
+            release()
+            await syncing
+            expect(onSynced).toHaveBeenCalledWith(true)
+            expect(vi.getTimerCount()).toBe(0)
+        })
+
+        it('does not wait for a log file stream that was destroyed', async () => {
+            const reporter = await initReporter([ObservableReporter])
+            const { stream } = heldStream()
+            ;(reporter['_reporters'][0] as unknown as ObservableReporter).outputStream = stream
+            stream.on('error', () => {})
+            stream.write('<testsuites />')
+            stream.destroy(new Error('ENOSPC'))
+
+            useFakeTimers()
+            await expect(reporter.waitForSync()).resolves.toBe(true)
+        })
+
+        it('waits until the launcher got the reporter output and other worker messages', async () => {
+            const reporter = await initReporter([ObservableReporter])
+            const callbacks: SendCallback[] = []
+            vi.mocked(process.send!).mockImplementation(((_message: unknown, _handle: unknown, _options: unknown, callback: SendCallback) => {
+                callbacks.push(callback)
+                return false
+            }) as unknown as typeof process.send)
+            onTestFinished(() => {
+                vi.mocked(process.send!).mockImplementation(confirmSend as unknown as typeof process.send)
+            })
+
+            // what a reporter with `stdout: true` does on `runner:end`
+            ;(reporter['_reporters'][0] as unknown as { outputStream: { write: (content: unknown) => boolean } })
+                .outputStream.write('1 passing')
+            sendToParent({ origin: 'worker', name: 'workerTimings' })
+            expect(callbacks).toHaveLength(2)
+
+            useFakeTimers()
+            const onSynced = vi.fn()
+            const syncing = reporter.waitForSync().then(onSynced)
+
+            await vi.advanceTimersByTimeAsync(1000)
+            expect(onSynced).not.toHaveBeenCalled()
+            callbacks[0](null)
+            await vi.advanceTimersByTimeAsync(1000)
+            expect(onSynced).not.toHaveBeenCalled()
+
+            callbacks[1](null)
+            await syncing
+            expect(onSynced).toHaveBeenCalledWith(true)
+            expect(vi.getTimerCount()).toBe(0)
+        })
+
+        it('waits for an onRunnerEnd that returns a promise', async () => {
+            const reporter = await initReporter([ObservableReporter])
+            let endWork!: () => void
+            const instance = reporter['_reporters'][0] as unknown as ObservableReporter
+            // `@wdio/reporter` keeps the promise here and removes it once it settled
+            instance[RUNNER_END_WORK] = new Promise<void>((resolve) => { endWork = resolve }).then(() => {
+                instance[RUNNER_END_WORK] = undefined
+            })
+
+            useFakeTimers()
+            const onSynced = vi.fn()
+            const syncing = reporter.waitForSync().then(onSynced)
+            await vi.advanceTimersByTimeAsync(1000)
+            expect(onSynced).not.toHaveBeenCalled()
+
+            endWork()
+            await syncing
+            expect(onSynced).toHaveBeenCalledWith(true)
+        })
+
+        it('still polls isSynchronised and then waits for the output', async () => {
+            const reporter = await initReporter([ObservableReporter])
+            const instance = reporter['_reporters'][0] as unknown as ObservableReporter
+            const { stream, release } = heldStream()
+            instance.outputStream = stream
+            instance.inSync = false
+
+            useFakeTimers()
+            // the reporter ends its async work with a write to its log file
+            setTimeout(() => {
+                stream.write('report')
+                instance.inSync = true
+            }, 250)
+            const onSynced = vi.fn()
+            const syncing = reporter.waitForSync().then(onSynced)
+
+            await vi.advanceTimersByTimeAsync(1000)
+            expect(onSynced).not.toHaveBeenCalled()
+            release()
+            await vi.advanceTimersByTimeAsync(0)
+            release()
+            await syncing
+            expect(onSynced).toHaveBeenCalledWith(true)
+        })
+
+        it.each([
+            ['does not extend @wdio/reporter', () => class ForeignReporter extends CustomReporter {
+                public inSync = true
+            }],
+            ['extends a @wdio/reporter that does not track onRunnerEnd', () => class OldBaseReporter extends CustomReporter {
+                public inSync = true
+                public outputStream = (this.options as { writeStream: unknown }).writeStream
+            }],
+            ['replaced its output stream', () => class OwnStreamReporter extends ObservableReporter {
+                public outputStream = { write: () => true }
+            }]
+        ])('gives a reporter that %s one interval as before', async (_, getReporter) => {
+            const reporter = await initReporter([ObservableReporter, getReporter()])
+
+            useFakeTimers()
+            const onSynced = vi.fn()
+            const syncing = reporter.waitForSync().then(onSynced)
+
+            await vi.advanceTimersByTimeAsync(99)
+            expect(onSynced).not.toHaveBeenCalled()
+            await vi.advanceTimersByTimeAsync(1)
+            await syncing
+            expect(onSynced).toHaveBeenCalledWith(true)
+        })
+
+        it('fails after reporterSyncTimeout if a reporter does not write its output', async () => {
+            const reporter = await initReporter([ObservableReporter])
+            const { stream } = heldStream()
+            ;(reporter['_reporters'][0] as unknown as ObservableReporter).outputStream = stream
+            stream.write('<testsuites />')
+
+            useFakeTimers()
+            const onError = vi.fn()
+            const syncing = reporter.waitForSync().catch(onError)
+            await vi.advanceTimersByTimeAsync(5000)
+            expect(onError).not.toHaveBeenCalled()
+            await vi.advanceTimersByTimeAsync(1)
+            await syncing
+            expect(onError).toHaveBeenCalledWith(new Error('Some reporters are still unsynced: ObservableReporter'))
+        })
+
+        it('does not wait longer than reporterSyncTimeout for a message to the launcher', async () => {
+            const reporter = await initReporter([ObservableReporter])
+            let confirm!: SendCallback
+            vi.mocked(process.send!).mockImplementationOnce(((_message: unknown, _handle: unknown, _options: unknown, callback: SendCallback) => {
+                confirm = callback
+                return false
+            }) as unknown as typeof process.send)
+            sendToParent({ origin: 'worker', name: 'workerTimings' })
+            onTestFinished(() => confirm(null))
+
+            useFakeTimers()
+            const onSynced = vi.fn()
+            const syncing = reporter.waitForSync().then(onSynced)
+            await vi.advanceTimersByTimeAsync(5000)
+            expect(onSynced).not.toHaveBeenCalled()
+            await vi.advanceTimersByTimeAsync(1)
+            await syncing
+            expect(onSynced).toHaveBeenCalledWith(true)
+        })
     })
 
     it('it should fail if waitForSync times out', async () => {
