@@ -1,18 +1,18 @@
 ---
 id: debug-selenium-tests
 title: Debug Selenium Tests
-description: "Debug Selenium WebDriver tests in Node.js or Python by replaying each command's page, screenshot, network requests and console output, on your machine and in CI."
+description: "Debug Selenium WebDriver tests in JavaScript or Python by replaying each command's page, screenshot, network requests and console output, on your machine and in CI."
 ---
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-A failing Selenium test gives you a stack trace, such as a `NoSuchElementException` or a timed-out wait, but not what the page looked like, which request failed or what the browser console said at that moment. [WebdriverIO DevTools](/docs/devtools) records all of that for every WebDriver command of a Selenium test, in Node.js (Mocha, Jest, Cucumber or a plain script) and Python (pytest or a plain script). Use **live mode** to watch a failing test, inspect each step and rerun it on your machine, and **trace mode** to keep a replayable file of every failure in CI. You do not need to rewrite your tests or switch to WebdriverIO.
+A failing Selenium test gives you a stack trace, such as a `NoSuchElementException` or a timed-out wait, but not what the page looked like, which request failed or what the browser console said at that moment. [WebdriverIO DevTools](/docs/devtools) records all of that for every WebDriver command of a Selenium test, in JavaScript (Mocha, Jest, Cucumber or a plain script) and Python (pytest or a plain script). Use **live mode** to watch a failing test, inspect each step and rerun it on your machine, and **trace mode** to keep a replayable file of every failure in CI. You do not need to rewrite your tests or switch to WebdriverIO.
 
 ## Set up DevTools
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 Install the adapter:
 
@@ -97,7 +97,7 @@ The adapter needs Python 3.10+, `selenium>=4.44`, and Node.js 22.23.4+, 24.22.1+
 Run the test that fails:
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 ```sh
 npx mocha --timeout 60000 test/login.test.js
@@ -128,14 +128,14 @@ The DevTools dashboard opens in a new browser window and fills in as the test ru
 
 4. Fix the test or the app, then click ▶ on the test's row to rerun only that test. The rerun starts a fresh process, so it runs your edited code, and reports into the same window.
 
-Assertions, from `node:assert` in Node.js and plain `assert` under pytest, are rows of their own carrying the expected and actual values, so a wrong value shows up in the list beside the commands that read it.
+Assertions, from `node:assert` in JavaScript and plain `assert` under pytest, are rows of their own carrying the expected and actual values, so a wrong value shows up in the list beside the commands that read it.
 
 ## Debug a test that fails only in CI
 
 CI has no screen to open a dashboard on, so record a trace instead, and keep only the tests that failed.
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 Configure the adapter once in a module your test files import, and switch to trace mode only in CI:
 
@@ -190,7 +190,7 @@ Traces are written to a `test-results/` folder next to the test files. A passing
 To open the traces, download the artifact, unzip it and run:
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 ```sh
 npx show-trace test-results/
@@ -208,18 +208,18 @@ npx -p @wdio/devtools-backend show-trace test-results/
 
 The [trace player](/docs/devtools/trace-player) lists every test with its outcome, failures first. It has the same tabs as the dashboard, plus DOM time-travel, the **A11y** tab and element overlay, which copy a working locator for any element the test touched, and a scrubbable filmstrip of the run. To open a trace without installing anything, drop the folder on [trace.webdriver.io](https://trace.webdriver.io); the file is read in your browser tab and uploaded nowhere.
 
-Traces mask password fields and the `Authorization`, `Cookie` and `Set-Cookie` headers by default. Add [secrets](/docs/devtools/dashboard#secret-redaction) for other values, such as API tokens, before you share a trace: the `secrets` option in Node.js, `--devtools-secret-env <NAME>` under pytest.
+Traces mask password fields and the `Authorization`, `Cookie` and `Set-Cookie` headers by default. Add [secrets](/docs/devtools/dashboard#secret-redaction) for other values, such as API tokens, before you share a trace: the `secrets` option in JavaScript, `--devtools-secret-env <NAME>` under pytest.
 
 ## Debug a flaky test
 
 A flaky test fails on one run and passes on the next. Compare the two runs rather than reading two logs side by side.
 
-On your machine, hover the failed test's row and click the bug-and-play icon next to ▶. [Preserve & Rerun](/docs/devtools/wdio/preserve-and-rerun) keeps the failed run, reruns the test, and opens the **Compare** tab with both runs aligned command by command, including their console and network. The first command where they differ is highlighted. This works for Node.js and Python alike.
+On your machine, hover the failed test's row and click the bug-and-play icon next to ▶. [Preserve & Rerun](/docs/devtools/wdio/preserve-and-rerun) keeps the failed run, reruns the test, and opens the **Compare** tab with both runs aligned command by command, including their console and network. The first command where they differ is highlighted. This works for JavaScript and Python alike.
 
 In CI, retry failed tests and keep the trace of every test that needed a retry:
 
 <Tabs groupId="devtools-language">
-<TabItem value="node" label="Node.js" default>
+<TabItem value="node" label="JavaScript" default>
 
 Change the policy in `test/devtools.js` from the previous section:
 
@@ -261,9 +261,9 @@ Every trace contains `transcript.md`, a Markdown summary of the test's commands 
 
 ## Troubleshooting
 
-**`Chrome binary not found. Open manually: <url>`** (Node.js). The adapter could not find Chrome to open the dashboard window in. The run continues; open the printed URL in any browser.
+**`Chrome binary not found. Open manually: <url>`** (JavaScript). The adapter could not find Chrome to open the dashboard window in. The run continues; open the printed URL in any browser.
 
-**The dashboard window tries to open in CI.** Use trace mode in CI as shown above. To keep live mode without a window, set `openUi: false` in `DevTools.configure()` (Node.js) or `DEVTOOLS_OPEN=0` (Python).
+**The dashboard window tries to open in CI.** Use trace mode in CI as shown above. To keep live mode without a window, set `openUi: false` in `DevTools.configure()` (JavaScript) or `DEVTOOLS_OPEN=0` (Python).
 
 **A Python run captures nothing.** Capture is opt-in: pass `--devtools` or `--devtools-trace`, or set `devtools = true` in your pytest configuration. Check that Node.js is on `PATH`, since the backend is needed in trace mode too, and run `selenium-devtools backend-path` to see whether the backend is installed.
 
@@ -271,7 +271,7 @@ Every trace contains `transcript.md`, a Markdown summary of the test's commands 
 
 ## Next steps
 
-- [Selenium DevTools](/docs/devtools/selenium): every option for Node.js and Python, and the Jest, Cucumber and plain-script setups.
+- [Selenium DevTools](/docs/devtools/selenium): every option for JavaScript and Python, and the Jest, Cucumber and plain-script setups.
 - [Trace Mode](/docs/devtools/wdio/trace-mode): what a trace contains and how granularity and retention work.
 - [Trace Player](/docs/devtools/trace-player): the player's tabs, keyboard shortcuts and shareable links.
 - [Mobile Testing](/docs/devtools/mobile): debug Appium tests on Android and iOS.

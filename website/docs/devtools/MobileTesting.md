@@ -86,7 +86,7 @@ capabilities: [{
 ```
 
 </TabItem>
-<TabItem value="selenium" label="Selenium (Node.js)">
+<TabItem value="selenium" label="Selenium (JavaScript)">
 
 ```js
 const driver = await new Builder()
