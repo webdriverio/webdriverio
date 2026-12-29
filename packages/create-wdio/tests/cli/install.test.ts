@@ -102,6 +102,17 @@ describe('Command: install', () => {
         expect(process.exit).toHaveBeenCalledWith(0)
     })
 
+    it('should install the vitest peer with the vitest framework', async () => {
+        findInConfigMock.mockReturnValue([''])
+        vi.mocked(fs.access).mockResolvedValue()
+        vi.mocked(fs.readFile).mockResolvedValue('module.config = {}')
+        vi.mocked(installPackages).mockResolvedValue(true)
+
+        await installCmd.handler({ type: 'framework', name: 'vitest', config: './wdio.conf.js' } as any)
+
+        expect(installPackages).toHaveBeenCalledWith(expect.any(String), ['@wdio/vitest-framework', 'vitest'], true)
+    })
+
     it('should fail if config could not be updated', async () => {
         findInConfigMock.mockReturnValue([''])
         vi.mocked(fs.readFile).mockResolvedValue('module.config = {}')
