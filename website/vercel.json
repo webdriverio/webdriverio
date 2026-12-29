@@ -10,7 +10,7 @@
         "deploymentEnabled": false
     },
     "functions": {
-        "api/mcp.ts": {
+        "api/mcp.mjs": {
             "includeFiles": "build/{llms.txt,docs/**/*.md,community/**/*.md}",
             "maxDuration": 30
         }
