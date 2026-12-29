@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { hostname } from 'node:os'
 import { describe, it, expect, beforeEach, vi, beforeAll, afterAll, afterEach } from 'vitest'
@@ -9,7 +10,7 @@ import { temporaryDirectory } from 'tempy'
  * this is not a real package and only used to utilize helper
  * methods without having to ignore them for test coverage
  */
-import { clean, getResults, mapBy } from './helpers/wdio-allure-helper'
+import { clean, getAllAttachments, getResults, mapBy } from './helpers/wdio-allure-helper'
 
 import AllureReporter from '../src/reporter.js'
 import { runnerEnd, runnerStart } from './__fixtures__/runner.js'
@@ -40,7 +41,10 @@ describe('reporter option "useCucumberStepReporter" set to true', () => {
     let allureResult: Record<string, any>
     let allureContainer: Record<string, any>
 
-    it('keeps Cucumber steps as siblings when a command finishes in the next step', async () => {
+    it.each([
+        { first: 'GET /session/:sessionId/element', devtools: false },
+        { first: 'getTitle', devtools: true }
+    ])('keeps steps as siblings when $first finishes during getTitle', async ({ first, devtools }) => {
         const outputDir = temporaryDirectory()
         try {
             const reporter = new AllureReporter({ outputDir })
@@ -50,13 +54,13 @@ describe('reporter option "useCucumberStepReporter" set to true', () => {
             reporter.onSuiteStart(cucumberHelper.featureStart())
             reporter.onSuiteStart(cucumberHelper.scenarioStart())
             reporter.onTestStart(cucumberHelper.testStart())
-            reporter.onBeforeCommand(commandStart())
+            reporter.onBeforeCommand(commandStart(devtools))
             reporter.onTestPass(cucumberHelper.testPass())
 
             const second = cucumberHelper.test2start()
             reporter.onTestStart(second)
             reporter.onBeforeCommand(commandStart(true))
-            reporter.onAfterCommand(commandEnd())
+            reporter.onAfterCommand({ ...commandEnd(devtools), result: { value: 'late response' } })
             reporter.onAfterCommand(commandEnd(true))
             reporter.onTestPass(second)
             reporter.onSuiteEnd(cucumberHelper.scenarioEnd({ tests: [], hooks: [] }))
@@ -66,9 +70,12 @@ describe('reporter option "useCucumberStepReporter" set to true', () => {
             const { results } = getResults(outputDir)
             const steps: StepResult[] = results[0].steps
             expect(steps.map(step => step.name)).toEqual(['I do something', 'I check something'])
-            expect(steps[0].steps.map(step => step.name)).toEqual(['GET /session/:sessionId/element'])
+            expect(steps[0].steps.map(step => step.name)).toEqual([first])
             expect(steps[1].steps.map(step => step.name)).toEqual(['getTitle'])
-            expect(steps[1].steps[0].attachments).toHaveLength(1)
+            const responses = steps[1].steps[0].attachments
+            expect(responses.map(a => a.name)).toEqual(['Response'])
+            expect(getAllAttachments(results[0]).filter(a => a.name === 'Response')).toEqual(responses)
+            expect(readFileSync(path.join(outputDir, responses[0].source), 'utf8')).toContain('WebdriverJS Testpage')
         } finally {
             clean(outputDir)
         }
