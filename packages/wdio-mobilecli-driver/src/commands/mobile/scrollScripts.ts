@@ -5,7 +5,7 @@ import { act, dumpUI, getScreenSize, waitForStillScreen, waitForVisible } from '
 import { findNodes, toTreeSelector, type TreeNode } from '../../tree.js'
 import type { Session } from '../../types.js'
 import { isElementDisplayed } from '../element/isElementDisplayed.js'
-import { scrollIntoView, type ScrollElement } from './scrollIntoView.js'
+import { scrollIntoView, type ScrollElement, type ScrollIntoViewOptions } from './scrollIntoView.js'
 import {
     DEFAULT_PERCENT, getMoveDuration, getScriptArea, getScriptDirection, getScriptSpeed, getSwipeLine, getSwipeRectLine,
     swipe, withGestureMargins, type Direction, type GestureArea, type SwipeOptions
@@ -58,16 +58,24 @@ const toScrollableElement = (elementId: string) => ({ elementId, waitForExist: a
  * tree has.
  * @param direction  the way the finger swipes for an element that is not in
  *                   the tree
- * @param stopAtEnd  stop once a swipe does not move the list anymore
+ * @param options    `stopAtEnd`, `deadline` and `progress` of the driver's
+ *                   own `scrollIntoView()`
  * @return whether the element came onto the screen
  */
-async function scrollTo (session: Session, elementId: string, maxScrolls: number, direction: Direction, scrollableElementId?: string, stopAtEnd = false) {
+async function scrollTo (
+    session: Session,
+    elementId: string,
+    maxScrolls: number,
+    direction: Direction,
+    scrollableElementId?: string,
+    options: Pick<ScrollIntoViewOptions, 'stopAtEnd' | 'deadline' | 'progress'> = {}
+) {
     try {
         await scrollIntoView(session, toScrollElement(session, elementId), {
             maxScrolls,
             direction,
             ...(scrollableElementId ? { scrollableElement: toScrollableElement(scrollableElementId) } : {}),
-            ...(stopAtEnd ? { stopAtEnd } : {})
+            ...options
         })
         return true
     } catch (error) {
@@ -522,9 +530,15 @@ export async function mobileScrollToSelector (session: Session, params: ScriptPa
  * - nothing happens if the element is on the screen already;
  * - else it swipes back to the start of the list, at most
  *   `DEFAULT_MAX_SWIPES` times, and stops there or at the element;
- * - then it swipes forward, at most `DEFAULT_MAX_SWIPES` times. The
+ * - then it swipes forward, at most `DEFAULT_MAX_SWIPES` times past the
+ *   place where it started: the swipes back and `DEFAULT_MAX_SWIPES`. The
  *   content scrolls `down`, or `right` in a `HorizontalScrollView`.
- * UiAutomator2 flings back to the start; the driver swipes, as forward.
+ * UiAutomator2 flings back to the start; the driver swipes, as forward, so
+ * it may not reach the start of a long list, and the swipes forward first
+ * go back to where it started. An Android swipe takes about 2.6 s with the
+ * looks, so the 90 swipes at most could take longer than a test may: no
+ * swipe starts later than `TEST_TIMEOUT_MARGIN` before the test timeout,
+ * counted from the start of the command, see `getTestTimeout`.
  * Mobilewright: `locator.scrollIntoViewIfNeeded()`. mobilecli:
  * `device.dump.ui`, `device.io.swipe`, `device.io.scrollUntil`
  */
@@ -535,13 +549,38 @@ export async function mobileScrollBackTo (session: Session, params: ScriptParams
     if (!elementId || !elementToId) {
         throw new Error(`"mobile: ${name}" needs an elementId and an elementToId`)
     }
+    const deadline = getDeadline(session)
     const scrollable = await getScrollable(session, name, elementId)
     // the finger goes the way the content scrolls: back to the start
-    if (await scrollTo(session, elementToId, DEFAULT_MAX_SWIPES, scrollable.direction, scrollable.id, true)) {
+    const back = { swipes: 0, outOfTime: false }
+    if (await scrollTo(session, elementToId, DEFAULT_MAX_SWIPES, scrollable.direction, scrollable.id, { stopAtEnd: true, deadline, progress: back })) {
         return null
     }
-    if (!await scrollTo(session, elementToId, DEFAULT_MAX_SWIPES, REVERSE[scrollable.direction], scrollable.id)) {
-        throw new ElementError('no such element', `"mobile: ${name}" did not bring the element onto the screen in ${DEFAULT_MAX_SWIPES} swipes back and ${DEFAULT_MAX_SWIPES} forward`)
+    const forward = { swipes: 0, outOfTime: back.outOfTime }
+    if (!back.outOfTime && await scrollTo(session, elementToId, back.swipes + DEFAULT_MAX_SWIPES, REVERSE[scrollable.direction], scrollable.id, { deadline, progress: forward })) {
+        return null
     }
-    return null
+    const swipes = `${back.swipes} swipes back and ${forward.swipes} forward`
+    throw new ElementError('no such element', forward.outOfTime
+        ? `"mobile: ${name}" did not bring the element onto the screen before the test timeout of ${session.testTimeout}ms, in ${swipes}`
+        : `"mobile: ${name}" did not bring the element onto the screen in ${swipes}`)
+}
+
+/**
+ * How long before the test timeout the last swipe of a long command may
+ * start, in ms: about two swipes on Android, with the looks.
+ */
+export const TEST_TIMEOUT_MARGIN = 5000
+
+/**
+ * The time, of `Date.now()`, after which a long command starts no swipe
+ * anymore: the test timeout from now, without `TEST_TIMEOUT_MARGIN`, but
+ * at least half of it. The driver does not know when the test started, so
+ * a test that spent time before still runs into its timeout.
+ * @return `undefined` without a test timeout
+ */
+function getDeadline ({ testTimeout }: Session) {
+    return testTimeout === undefined
+        ? undefined
+        : Date.now() + Math.max(testTimeout - TEST_TIMEOUT_MARGIN, testTimeout / 2)
 }

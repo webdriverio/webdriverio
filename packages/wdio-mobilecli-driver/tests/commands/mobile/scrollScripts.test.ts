@@ -367,7 +367,19 @@ describe('mobile: scrollBackTo of UiAutomator2', () => {
 
         await expect(mobileScrollBackTo(session, { elementId, elementToId })).resolves.toBeNull()
 
-        expect(calls(scrollUntil)).toEqual([['down', 30, true], ['up', 30, undefined]])
+        // forward 30 past the place where it started
+        expect(calls(scrollUntil)).toEqual([['down', 30, true], ['up', 33, undefined]])
+    })
+
+    it('swipes forward past the place where it started when 30 swipes back did not reach the start of a long list', async () => {
+        const scrollUntil = vi.fn()
+            .mockReturnValueOnce({ found: false, scrolls: 30 })
+            .mockReturnValueOnce({ found: true, scrolls: 31 })
+        const { session, elementId, elementToId } = await setUp(scrollUntil)
+
+        await expect(mobileScrollBackTo(session, { elementId, elementToId })).resolves.toBeNull()
+
+        expect(calls(scrollUntil)).toEqual([['down', 30, true], ['up', 60, undefined]])
     })
 
     it('swipes right and then left in a HorizontalScrollView', async () => {
@@ -378,19 +390,19 @@ describe('mobile: scrollBackTo of UiAutomator2', () => {
 
         await mobileScrollBackTo(session, { elementId, elementToId })
 
-        expect(calls(scrollUntil)).toEqual([['right', 30, true], ['left', 30, undefined]])
+        expect(calls(scrollUntil)).toEqual([['right', 30, true], ['left', 31, undefined]])
     })
 
     it('fails with no such element when neither way brought the element onto the screen', async () => {
         const scrollUntil = vi.fn()
             .mockReturnValueOnce({ found: false, scrolls: 4, endReached: true })
-            .mockReturnValueOnce({ found: false, scrolls: 30, endReached: true })
+            .mockReturnValueOnce({ found: false, scrolls: 34 })
         const { session, elementId, elementToId } = await setUp(scrollUntil)
 
         const error = await mobileScrollBackTo(session, { elementId, elementToId }).catch((error) => error)
 
         expect(error.name).toBe('no such element')
-        expect(error.message).toBe('"mobile: scrollBackTo" did not bring the element onto the screen in 30 swipes back and 30 forward')
+        expect(error.message).toBe('"mobile: scrollBackTo" did not bring the element onto the screen in 4 swipes back and 34 forward')
         await expect(mobileScrollBackTo(session, { elementId })).rejects.toThrow('"mobile: scrollBackTo" needs an elementId and an elementToId')
     })
 
@@ -401,11 +413,85 @@ describe('mobile: scrollBackTo of UiAutomator2', () => {
         const elementId = await findElementId(session, 'accessibility id', 'list')
         const elementToId = session.elements.register({ using: 'accessibility id', value: 'logo', index: 0 })
 
-        await expect(mobileScrollBackTo(session, { elementId, elementToId })).rejects.toThrow('in 30 swipes back and 30 forward')
+        await expect(mobileScrollBackTo(session, { elementId, elementToId })).rejects.toThrow('in 3 swipes back and 33 forward')
 
         const swipes = getActions(fetchMock).filter(({ method }) => method !== 'scrollUntil')
-        // back: 2 swipes that move the list and 1 that does not; forward: all 30
-        expect(swipes).toHaveLength(33)
+        // back: 2 swipes that move the list and 1 that does not; forward: 30 past the start
+        expect(swipes).toHaveLength(36)
+    })
+
+    describe('before the test timeout', () => {
+        afterEach(() => {
+            vi.restoreAllMocks()
+        })
+
+        it('gives a call the time that is left, and does not swipe forward when the time ran out going back', async () => {
+            let now = 1_000_000
+            vi.spyOn(Date, 'now').mockImplementation(() => now)
+            const scrollUntil = vi.fn((params: Record<string, unknown>) => {
+                now += params.timeout as number
+                return { found: false, scrolls: 6, timedOut: true }
+            })
+            const { session, elementId, elementToId } = await setUp(scrollUntil)
+            session.testTimeout = 20000
+
+            const error = await mobileScrollBackTo(session, { elementId, elementToId }).catch((error) => error)
+
+            // 30 swipes would get 300 s: the test timeout of 20 s without 5 s
+            expect(scrollUntil.mock.calls.map(([params]) => params.timeout)).toEqual([15000])
+            expect(error.name).toBe('no such element')
+            expect(error.message).toBe('"mobile: scrollBackTo" did not bring the element onto the screen before the test timeout of 20000ms, in 6 swipes back and 0 forward')
+        })
+
+        it('stops swiping forward at the time that is left after going back', async () => {
+            let now = 1_000_000
+            vi.spyOn(Date, 'now').mockImplementation(() => now)
+            const scrollUntil = vi.fn()
+                .mockImplementationOnce(() => {
+                    now += 4000
+                    return { found: false, scrolls: 2, endReached: true }
+                })
+                .mockImplementationOnce((params: Record<string, unknown>) => {
+                    now += params.timeout as number
+                    return { found: false, scrolls: 5, timedOut: true }
+                })
+            const { session, elementId, elementToId } = await setUp(scrollUntil)
+            session.testTimeout = 20000
+
+            const error = await mobileScrollBackTo(session, { elementId, elementToId }).catch((error) => error)
+
+            expect(scrollUntil.mock.calls.map(([params]) => [params.maxScrolls, params.timeout])).toEqual([[30, 15000], [32, 11000]])
+            expect(error.message).toContain('before the test timeout of 20000ms, in 2 swipes back and 5 forward')
+        })
+
+        it('takes at least half of a short test timeout', async () => {
+            const now = 1_000_000
+            vi.spyOn(Date, 'now').mockImplementation(() => now)
+            const scrollUntil = vi.fn(() => ({ found: true, scrolls: 1 }))
+            const { session, elementId, elementToId } = await setUp(scrollUntil)
+            session.testTimeout = 6000
+
+            await mobileScrollBackTo(session, { elementId, elementToId })
+
+            expect(scrollUntil.mock.calls.map(([params]) => params.timeout)).toEqual([3000])
+        })
+
+        it('stops the swipes of a mobilecli without device.io.scrollUntil at the time that is left', async () => {
+            const session = createSession(ANDROID_DEVICE)
+            const fetchMock = mockScreen(ANDROID_DEVICE, (moves) => androidList(moves))
+            const elementId = await findElementId(session, 'accessibility id', 'list')
+            const elementToId = session.elements.register({ using: 'accessibility id', value: 'logo', index: 0 })
+            session.testTimeout = 20000
+            // every swipe takes 1 s
+            const start = Date.now()
+            const swipes = () => getActions(fetchMock).filter(({ method }) => method !== 'scrollUntil').length
+            vi.spyOn(Date, 'now').mockImplementation(() => start + swipes() * 1000)
+
+            await expect(mobileScrollBackTo(session, { elementId, elementToId }))
+                .rejects.toThrow('before the test timeout of 20000ms, in 15 swipes back and 0 forward')
+
+            expect(swipes()).toBe(15)
+        })
     })
 })
 

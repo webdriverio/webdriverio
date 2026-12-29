@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 
 import { DEFAULT_SETTINGS } from '../src/constants.js'
-import { getSettings, getWaitOptions } from '../src/settings.js'
+import { getSettings, getTestTimeout, getWaitOptions } from '../src/settings.js'
 
 describe('getSettings', () => {
     it('has the defaults without the capability mobilecli:options', () => {
@@ -91,5 +91,22 @@ describe('getWaitOptions', () => {
     it('takes the timeout of setTimeouts before the setting of the driver', () => {
         expect(getWaitOptions(session({ actionTimeout: 2000 }, { implicit: 8000 }), { waitforTimeout: 10000 }).timeout).toBe(8000)
         expect(getWaitOptions(session({ actionTimeout: 2000 }, { implicit: 0 })).timeout).toBe(0)
+    })
+})
+
+describe('getTestTimeout', () => {
+    it('takes the timeout of the framework that runs the test', () => {
+        const options = { mochaOpts: { timeout: 120000 }, jasmineOpts: { defaultTimeoutInterval: 60000 }, cucumberOpts: { timeout: 30000 } }
+        expect(getTestTimeout({ ...options, framework: 'mocha' })).toBe(120000)
+        expect(getTestTimeout({ ...options, framework: 'jasmine' })).toBe(60000)
+        expect(getTestTimeout({ ...options, framework: 'cucumber' })).toBe(30000)
+    })
+
+    it('has none without a framework, for a timeout that is off, or one that is not a number of ms', () => {
+        expect(getTestTimeout()).toBeUndefined()
+        expect(getTestTimeout({ mochaOpts: { timeout: 120000 } })).toBeUndefined()
+        expect(getTestTimeout({ framework: 'mocha', mochaOpts: { timeout: 0 } })).toBeUndefined()
+        expect(getTestTimeout({ framework: 'mocha', mochaOpts: { timeout: '2s' } })).toBeUndefined()
+        expect(getTestTimeout({ framework: 'mocha' })).toBeUndefined()
     })
 })

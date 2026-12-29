@@ -24,6 +24,25 @@ export interface ScrollIntoViewOptions extends Pick<SwipeOptions, 'direction' | 
      * which first goes back to the start of the list.
      */
     stopAtEnd?: boolean
+    /**
+     * Not an option of WebdriverIO: the time, of `Date.now()`, after which
+     * no swipe starts anymore. For `mobile: scrollBackTo`, which stops
+     * before the test timeout.
+     */
+    deadline?: number
+    /**
+     * Not an option of WebdriverIO: counts the swipes that were made, and
+     * whether the deadline stopped them.
+     */
+    progress?: ScrollProgress
+}
+
+/**
+ * the swipes of a `scrollIntoView()` so far
+ */
+export interface ScrollProgress {
+    swipes: number
+    outOfTime: boolean
 }
 
 /**
@@ -110,7 +129,7 @@ interface ScrollUntilResult {
  * `device.io.swipe`, `device.io.scrollUntil`
  */
 export async function scrollIntoView (session: Session, element: ScrollElement, options?: ScrollIntoViewOptions | boolean) {
-    const { maxScrolls, direction: optionDirection, duration, percent, scrollableElement, stopAtEnd } = {
+    const { maxScrolls, direction: optionDirection, duration, percent, scrollableElement, stopAtEnd, deadline, progress } = {
         ...DEFAULT_OPTIONS,
         ...(typeof options === 'object' ? options : {})
     }
@@ -128,7 +147,7 @@ export async function scrollIntoView (session: Session, element: ScrollElement, 
             return
         }
         const askedBefore = session.unsupportedMethods?.has(SCROLL_UNTIL)
-        const found = await scrollUntil(session, element, { maxScrolls, direction, duration, percent, scrollableElement, stopAtEnd })
+        const found = await scrollUntil(session, element, { maxScrolls, direction, duration, percent, scrollableElement, stopAtEnd, deadline, progress })
         if (found) {
             return
         }
@@ -144,6 +163,12 @@ export async function scrollIntoView (session: Session, element: ScrollElement, 
         if ((scrolls > 0 || !looked) && await isDisplayed(element)) {
             return
         }
+        if (deadline !== undefined && Date.now() >= deadline) {
+            if (progress) {
+                progress.outOfTime = true
+            }
+            break
+        }
         const before = stopAtEnd ? getLastLook(session) : undefined
         await browser.swipe({
             direction: await getDirectionToReveal(session, element) ?? direction,
@@ -151,6 +176,9 @@ export async function scrollIntoView (session: Session, element: ScrollElement, 
             ...(percent ? { percent } : {}),
             ...(scrollableElement ? { scrollableElement } : {})
         })
+        if (progress) {
+            progress.swipes++
+        }
         // `swipe()` looked at the screen once it stood still
         if (before !== undefined && getLastLook(session) === before) {
             break
@@ -194,7 +222,9 @@ await elem.scrollIntoView({
  * The element is the one of a registered id, or else the one that the first
  * look searched for: WebdriverIO gives no id to an element that is not on
  * the screen.
- * With `stopAtEnd` it also stops once a swipe did not move the list.
+ * With `stopAtEnd` it also stops once a swipe did not move the list, and
+ * with `deadline` when there is no time left: a call gets at most the time
+ * that is left.
  * @return whether the element came onto the screen, `undefined` if mobilecli
  *         can not do it (an older version, a device without it) or the
  *         driver does not know the selector
@@ -204,7 +234,7 @@ await elem.scrollIntoView({
 async function scrollUntil (
     session: Session,
     element: ScrollElement,
-    { maxScrolls, direction, duration, percent, scrollableElement, stopAtEnd }: Required<Pick<ScrollIntoViewOptions, 'maxScrolls' | 'direction'>> & ScrollIntoViewOptions
+    { maxScrolls, direction, duration, percent, scrollableElement, stopAtEnd, deadline, progress }: Required<Pick<ScrollIntoViewOptions, 'maxScrolls' | 'direction'>> & ScrollIntoViewOptions
 ): Promise<boolean | undefined> {
     const query = getQuery(session, element)
     if (!query || session.unsupportedMethods?.has(SCROLL_UNTIL)) {
@@ -218,7 +248,15 @@ async function scrollUntil (
     const total = Math.ceil(maxScrolls)
     for (let left = total; left > 0;) {
         const scrolls = Math.min(left, SCROLL_UNTIL_MAX_SCROLLS)
-        const timeout = Math.min(scrolls * ((swipeDuration || DEFAULT_SWIPE_DURATION) + SCROLL_STEP_TIME), SCROLL_UNTIL_MAX_TIMEOUT)
+        const timeLeft = deadline === undefined ? Infinity : Math.floor(deadline - Date.now())
+        if (timeLeft <= 0) {
+            if (progress) {
+                progress.outOfTime = true
+            }
+            return false
+        }
+        const needed = Math.min(scrolls * ((swipeDuration || DEFAULT_SWIPE_DURATION) + SCROLL_STEP_TIME), SCROLL_UNTIL_MAX_TIMEOUT)
+        const timeout = Math.min(needed, timeLeft)
         let result: ScrollUntilResult
         try {
             result = await act(session, SCROLL_UNTIL, {
@@ -246,14 +284,24 @@ async function scrollUntil (
         if (result.noScrollArea) {
             throw new Error(NO_SCROLL_VIEW_ERROR)
         }
+        const made = result.found || result.endReached || result.timedOut ? result.scrolls : scrolls
+        if (progress) {
+            progress.swipes += made
+        }
         if (result.found) {
             return true
         }
         if (stopAtEnd && result.endReached) {
             return false
         }
-        const made = result.timedOut ? result.scrolls : scrolls
         if (made === 0) {
+            // the time that was left was too short for a swipe
+            if (timeout < needed) {
+                if (progress) {
+                    progress.outOfTime = true
+                }
+                return false
+            }
             throw new Error(`Element not displayed: a scroll by scrolling "${direction}" took longer than ${timeout}ms`)
         }
         left -= made

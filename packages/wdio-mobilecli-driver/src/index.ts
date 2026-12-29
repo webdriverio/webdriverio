@@ -11,7 +11,7 @@ import { ElementRegistry } from './elements.js'
 import { MobilecliNotFoundError, findMobilecli } from './binary.js'
 import { DEFAULT_HOSTNAME, DEFAULT_REQUEST_TIMEOUT, LOCAL_HOSTNAMES, PACKAGE_NAME, PLATFORM_NAMES } from './constants.js'
 import { RpcClient, RpcError, ServerUnreachableError, getServerUrl } from './rpc.js'
-import { getSettings, getWaitOptions } from './settings.js'
+import { getSettings, getTestTimeout, getWaitOptions } from './settings.js'
 import type { DeviceInfo, DeviceInfoResult, Options, ResolvedDevice, Session } from './types.js'
 
 const log = logger('@wdio/mobilecli-driver')
@@ -68,6 +68,7 @@ export default class MobilecliDriver {
             timeouts: {},
             settings,
             wait: getWaitOptions({ settings, timeouts: {} }, options),
+            testTimeout: getTestTimeout(options),
             elements: new ElementRegistry(),
             ended: false
         }

@@ -140,6 +140,10 @@ export interface Session {
      */
     wait: WaitOptions
     /**
+     * how long one test may take, in ms, see `getTestTimeout`
+     */
+    testTimeout?: number
+    /**
      * the elements that were found in this session
      */
     elements: ElementRegistry
