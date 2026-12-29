@@ -8,7 +8,7 @@ import semver from 'semver'
 import { Command } from 'commander'
 import { resolve } from 'import-meta-resolve'
 
-import { runProgram, getPackageVersion } from './utils.js'
+import { runProgram, getPackageVersion, withSigintExit } from './utils.js'
 import {
     ASCII_ROBOT, PROGRAM_TITLE, SUPPORTED_NODE_VERSIONS, UNSUPPORTED_NODE_VERSION, DEFAULT_NPM_TAG,
     INSTALL_COMMAND, DEV_FLAG, SUPPORTED_PACKAGE_MANAGERS, EXECUTER, EXECUTE_COMMAND
@@ -51,7 +51,7 @@ export async function run(operation = createWebdriverIO) {
         .on('--help', () => console.log())
         .parse(process.argv)
 
-    return operation(program.opts())
+    return withSigintExit(async () => operation(program.opts()))
 }
 
 /**
