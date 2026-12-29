@@ -451,6 +451,30 @@ If you want your test run to stop after a specific number of test failures, use 
 
 </Option>
 
+### globalTimeout
+
+<Option type="Number" default="0 (no limit)">
+
+Maximum time in milliseconds the test run may take. The time is counted from the moment the first spec file starts, so `onPrepare` and driver setup do not count against it.
+
+When the time is up, WebdriverIO starts no further spec files, ends the WebDriver sessions of the running ones, stops their workers, runs the `onComplete` hooks, and exits with code `1`. Spec files that were stopped are reported as failed and are not retried. Set it a few minutes below the timeout of your CI job, so that reporters that generate their report in `onComplete`, e.g. the Allure reporter, still get to write it before the CI job is killed. It is ignored in watch mode.
+
+A worker that is stopped gets 5 seconds to finish its hooks and reporters. A spec file that is waiting on the browser fails on its next command and reports that failure. A spec file that is not waiting on the browser, e.g. during a long `browser.pause()`, is interrupted as with `Ctrl+C`, and its reporters may not have written a report for it. Stopping the run can take up to 15 seconds, so leave room for that as well.
+
+With a framework that runs the spec files itself, e.g. `vitest`, WebdriverIO cancels the run of the framework when the time is up. Tests that have not finished are not reported as failed, but the run still exits with code `1`.
+
+```ts
+export const config: WebdriverIO.Config = {
+    // ...
+    // the CI job is killed after 60 minutes, leave 5 minutes for reporting
+    globalTimeout: 55 * 60 * 1000,
+}
+```
+
+You can also pass it on the command line: `npx wdio run wdio.conf.ts --globalTimeout 3300000`.
+
+</Option>
+
 ### specFileRetries
 
 <Option type="Number" default="0">
@@ -813,6 +837,8 @@ Parameters:
 - `test` (`object`): test details
 - `context` (`object`): scope object the test was executed with
 
+In Mocha and Jasmine, throwing a [`SevereServiceError`](./CustomServices.md#service-error-handling) in this hook fails the test: its body is not run, while `afterTest` is still called with the error.
+
 ### beforeCommand
 
 Runs before a WebdriverIO command gets executed. For an element command, it runs before WebdriverIO waits for the element (see [Auto-waiting](./AutoWait.md)).
@@ -847,6 +873,8 @@ Parameters:
 - `result.passed` (`Boolean`): true if test has passed, otherwise false
 - `result.retries` (`Object`): information about single test related retries as defined for [Mocha and Jasmine](./Retry.md#rerun-single-tests-in-jasmine-or-mocha) as well as [Cucumber](./Retry.md#rerunning-in-cucumber), e.g. `{ attempts: 0, limit: 0 }`, see
 - `result` (`object`): hook result (contains `error`, `result`, `duration`, `passed`, `retries` properties)
+
+In Mocha and Jasmine, throwing a [`SevereServiceError`](./CustomServices.md#service-error-handling) in this hook fails a test that has passed, e.g. if the browser logged errors during the test. A test that has failed already keeps its own error, and a skipped test stays skipped. All `afterTest` hooks are called before the test is failed, so they still receive `result.passed` as `true`.
 
 ### afterSuite
 

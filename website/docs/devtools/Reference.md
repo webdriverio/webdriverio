@@ -50,7 +50,7 @@ Only apply when `mode: 'trace'`.
 | `emitArtifactsManifest` | `boolean` | `false` | Write `devtools-artifacts-<sessionId>.json`. Auto-enabled when an Allure reporter is detected (opt-in on Nightwatch). [Artifacts manifest](/docs/devtools/wdio/trace-mode#artifacts-manifest--emitartifactsmanifest) |
 | `captureAssertions` | `boolean` | `true` | Capture `node:assert` (and framework `expect` matchers where supported) as trace actions. [Assertions](/docs/devtools/wdio/trace-mode#assertions--captureassertions) |
 
-## Selenium-only (Node.js)
+## Selenium-only (JavaScript)
 
 | Option | Type / values | Default | Notes |
 |---|---|---|---|
