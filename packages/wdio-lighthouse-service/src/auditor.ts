@@ -23,7 +23,7 @@ function roundMetric (value: unknown): number | undefined {
 export default class Auditor {
     constructor (
         private _lhr?: LighthouseResultLike,
-        private _formFactor?: FormFactor
+        _formFactor?: FormFactor
     ) {}
 
     /**
