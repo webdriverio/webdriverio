@@ -58,7 +58,9 @@ let builder = tauri::Builder::default().plugin(tauri_plugin_wdio::init());
 let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
 ```
 
-Allow them in `src-tauri/capabilities/default.json`:
+`tauri-plugin-wdio` is registered in every build, so the builds you ship include it. To leave it out, see [Should I Include the Plugin in Production?](/docs/desktop-testing/tauri/plugin-setup#should-i-include-the-plugin-in-production).
+
+Add both plugins' permissions to the `permissions` list in `src-tauri/capabilities/default.json`:
 
 ```json
 {
