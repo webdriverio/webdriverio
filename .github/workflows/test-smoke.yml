@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       full_matrix:
-        description: Run every OS × Node combination. When false, PRs test Linux on the minimum and current LTS plus one Windows and one macOS cell.
+        description: Run every OS × Node combination, except Node 22 on macOS. When false, PRs test Linux on the minimum and current LTS plus one Windows and one macOS cell.
         type: boolean
         default: true
 
@@ -18,8 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Full: 3 Node versions × 3 OS. PR: Linux on the engine minimum and
-        # current LTS, plus a single Windows and macOS cell.
+        # Full: 3 Node versions × 3 OS, without macOS on Node 22. PR: Linux on
+        # the engine minimum and current LTS, plus a single Windows and macOS cell.
         node: ${{ fromJSON(inputs.full_matrix && '["22.23.4","24.22.1","26.12.1"]' || '["22.23.4","24.22.1"]') }}
         os: ${{ fromJSON(inputs.full_matrix && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
         # Redundant ubuntu/22.23.4 entry when full_matrix is true — include cannot be [].

@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       full_matrix:
-        description: Run every supported Node version on macOS. When false, PRs run a single Node version.
+        description: Run every supported Node version on macOS, except Node 22. When false, PRs run a single Node version.
         type: boolean
         default: true
 
