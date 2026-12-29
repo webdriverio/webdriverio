@@ -73,6 +73,42 @@ describe('NetworkManager', () => {
         expect(manager.getPendingRequests('nav-A').map((r) => r.id)).toEqual(['sub-1'])
     })
 
+    it('gives each request of a redirected subresource its own response', () => {
+        navigate('A', 'nav-A')
+        const response = (status: number) => ({
+            ...subresource('A', 'sub-1'),
+            response: { url: 'http://sub.test/sub-1', fromCache: false, headers: [], mimeType: 'text/css', status }
+        })
+
+        // a redirect keeps the request id: both requests are 'sub-1'
+        browser.emit('network.beforeRequestSent', subresource('A', 'sub-1'))
+        browser.emit('network.responseCompleted', response(302))
+        browser.emit('network.beforeRequestSent', subresource('A', 'sub-1'))
+        expect(manager.getPendingRequests('nav-A')).toHaveLength(1)
+        browser.emit('network.responseCompleted', response(200))
+
+        const children = manager.getRequestResponseData('nav-A')?.children
+        expect(children?.map((child) => child.response?.status)).toEqual([302, 200])
+        // the request after the redirect is not left pending
+        expect(manager.getPendingRequests('nav-A')).toEqual([])
+    })
+
+    it('sets the error of a redirected subresource on the request that failed', () => {
+        navigate('A', 'nav-A')
+
+        browser.emit('network.beforeRequestSent', subresource('A', 'sub-1'))
+        browser.emit('network.responseCompleted', {
+            ...subresource('A', 'sub-1'),
+            response: { url: 'http://sub.test/sub-1', fromCache: false, headers: [], mimeType: 'text/css', status: 302 }
+        })
+        browser.emit('network.beforeRequestSent', subresource('A', 'sub-1'))
+        browser.emit('network.fetchError', { ...subresource('A', 'sub-1'), errorText: 'net::ERR_FAILED' })
+
+        const children = manager.getRequestResponseData('nav-A')?.children
+        expect(children?.map((child) => child.error)).toEqual([undefined, 'net::ERR_FAILED'])
+        expect(manager.getPendingRequests('nav-A')).toEqual([])
+    })
+
     it('falls back to the last navigation overall for unknown contexts', () => {
         navigate('A', 'nav-A')
         navigate('B', 'nav-B')

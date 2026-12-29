@@ -118,10 +118,12 @@ export class NetworkManager extends SessionManager {
             childrenById = new Map()
             this.#childrenById.set(request, childrenById)
         }
-        // as a search from the start of the list: the first child with this id
-        if (!childrenById.has(id)) {
-            childrenById.set(id, child)
-        }
+        /**
+         * a redirect sends the next request with the id of the one it follows: the
+         * response or error that comes next belongs to this latest request, the one
+         * before it already got its redirect response
+         */
+        childrenById.set(id, child)
     }
 
     #navigationStarted(log: local.BrowsingContextNavigationInfo) {
