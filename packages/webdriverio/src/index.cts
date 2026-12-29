@@ -119,6 +119,14 @@ exports.multiRemote = async function(
     return multiRemote(params, { automationProtocol })
 }
 
+exports.attachMultiRemote = async function(
+    params: any,
+    { automationProtocol }: { automationProtocol?: string } = {}
+) {
+    const { attachMultiRemote } = await import('./node.js')
+    return attachMultiRemote(params, { automationProtocol })
+}
+
 /**
  * Brands of WebdriverIO objects, see `@wdio/utils` `kind.ts`. `Symbol.for()` returns
  * the same symbols as the ESM entry.

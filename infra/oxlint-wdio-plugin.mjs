@@ -16,16 +16,20 @@ const MATCHERS = [
     'toBeExisting',
     'toBeFocused',
     'toBePresent',
+    'toBeReadOnly',
     'toBeRequested',
     'toBeRequestedTimes',
     'toBeRequestedWith',
+    'toBeRequired',
     'toBeSelected',
+    'toBeStable',
     'toExist',
     'toHaveAttribute',
     'toHaveChildren',
     'toHaveClipboardText',
     'toHaveComputedLabel',
     'toHaveComputedRole',
+    'toHaveCookie',
     'toHaveElementClass',
     'toHaveElementProperty',
     'toHaveHTML',
@@ -34,29 +38,54 @@ const MATCHERS = [
     'toHaveId',
     'toHaveLink',
     'toHaveLocalStorageItem',
+    'toHaveSessionStorageItem',
     'toHaveSize',
     'toHaveStyle',
+    'toHaveTagName',
     'toHaveText',
     'toHaveTitle',
     'toHaveUrl',
     'toHaveValue',
     'toHaveWidth',
+    'toHaveWindowCount',
 ]
 
 const selectorFunctions = ['$', '$$']
 const snapshotMatchers = ['toMatchSnapshot', 'toMatchInlineSnapshot']
 
-function isCommand (expression, command, instances = ['browser']) {
+const DEFAULT_INSTANCES = ['browser', 'driver']
+const TS_WRAPPERS = ['TSNonNullExpression', 'TSAsExpression', 'TSSatisfiesExpression']
+
+function getMethodName (callee) {
+    const { property } = callee
+    if (!callee.computed) {
+        return property.type === 'Identifier' ? property.name : undefined
+    }
+    if (property.type === 'TemplateLiteral' && property.expressions.length === 0) {
+        return property.quasis[0].value.cooked ?? undefined
+    }
+    return property.type === 'Literal' && typeof property.value === 'string'
+        ? property.value
+        : undefined
+}
+
+function getCommandInstance (expression, command, instances = DEFAULT_INSTANCES) {
     const callee = expression?.callee
-    return (
-        callee &&
-        'object' in callee &&
-        'name' in callee.object &&
-        instances.includes(callee.object?.name) &&
-        'property' in callee &&
-        'name' in callee.property &&
-        callee.property?.name === command
-    )
+    if (callee?.type !== 'MemberExpression') {
+        return undefined
+    }
+    let object = callee.object
+    while (TS_WRAPPERS.includes(object.type) && object.expression) {
+        object = object.expression
+    }
+    if (
+        object.type === 'Identifier' &&
+        instances.includes(object.name) &&
+        getMethodName(callee) === command
+    ) {
+        return object.name
+    }
+    return undefined
 }
 
 function commandRule (command, messageId, description) {
@@ -64,7 +93,7 @@ function commandRule (command, messageId, description) {
         meta: {
             type: 'problem',
             docs: { description },
-            messages: { [messageId]: `Unexpected browser.${command}() not allowed` },
+            messages: { [messageId]: `Unexpected {{ instance }}.${command}() not allowed` },
             schema: [{
                 type: 'object',
                 properties: {
@@ -77,11 +106,12 @@ function commandRule (command, messageId, description) {
             }],
         },
         create (context) {
-            const instances = context.options[0]?.instances || ['browser']
+            const instances = context.options[0]?.instances || DEFAULT_INSTANCES
             return {
                 CallExpression (node) {
-                    if (isCommand(node, command, instances)) {
-                        context.report({ node, messageId })
+                    const instance = getCommandInstance(node, command, instances)
+                    if (instance) {
+                        context.report({ node, messageId, data: { instance } })
                     }
                 }
             }
@@ -100,11 +130,24 @@ const awaitExpect = {
     create (context) {
         return {
             CallExpression (node) {
-                if (
-                    node.callee.type !== 'MemberExpression' ||
-                    node.callee.object.type !== 'CallExpression' ||
-                    node.callee.object.callee.name !== 'expect'
-                ) {
+                if (node.callee.type !== 'MemberExpression') {
+                    return
+                }
+                /**
+                 * look through `.not` and accept `expect.soft(...)`
+                 */
+                let expectCall = node.callee.object
+                if (expectCall.type === 'MemberExpression' && expectCall.property.name === 'not') {
+                    expectCall = expectCall.object
+                }
+                if (expectCall.type !== 'CallExpression') {
+                    return
+                }
+                const { callee } = expectCall
+                const expectFn = callee.type === 'MemberExpression' && callee.property.name === 'soft'
+                    ? callee.object
+                    : callee
+                if (expectFn.name !== 'expect') {
                     return
                 }
 
@@ -117,12 +160,12 @@ const awaitExpect = {
                 }
 
                 if (isSnapshotMatcher) {
-                    const expectArg = node.callee.object.arguments[0]
+                    const expectArg = expectCall.arguments[0]
                     const isLikelyWdioElement = (
-                        (expectArg.type === 'CallExpression' &&
+                        (expectArg?.type === 'CallExpression' &&
                         expectArg.callee.type === 'Identifier' &&
                         selectorFunctions.includes(expectArg.callee.name)) ||
-                        (expectArg.type === 'CallExpression' &&
+                        (expectArg?.type === 'CallExpression' &&
                         expectArg.callee.type === 'MemberExpression' &&
                         expectArg.callee.property.name &&
                         selectorFunctions.includes(expectArg.callee.property.name))
@@ -148,7 +191,7 @@ export default {
     },
     rules: {
         'await-expect': awaitExpect,
-        'no-debug': commandRule('debug', 'unexpectedDebug', 'Disallow browser.debug() in tests'),
-        'no-pause': commandRule('pause', 'unexpectedPause', 'Disallow browser.pause() in tests'),
+        'no-debug': commandRule('debug', 'unexpectedDebug', 'Disallow browser.debug() and driver.debug() in tests'),
+        'no-pause': commandRule('pause', 'unexpectedPause', 'Disallow browser.pause() and driver.pause() in tests'),
     }
 }
