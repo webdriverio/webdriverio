@@ -27,18 +27,18 @@ export async function clickWithMock (element: WebdriverIO.Element, browser: Webd
     const endEvents = [
         browser.capabilities.pageLoadStrategy === 'eager' ? 'browsingContext.domContentLoaded' : 'browsingContext.load',
         'browsingContext.fragmentNavigated',
-        'browsingContext.navigationAborted',
-        'browsingContext.navigationFailed'
+        'browsingContext.navigationAborted'
     ] as const
     const { subscription } = await browser.sessionSubscribe({
-        events: ['browsingContext.navigationStarted', ...endEvents],
+        events: ['browsingContext.navigationStarted', 'browsingContext.navigationFailed', ...endEvents],
         contexts: [contextId]
     })
 
     let pending: string | null = null
+    let failure: Error | undefined
     let finish: (() => void) | undefined
     const onStart = (event: local.BrowsingContextNavigationInfo) => {
-        if (event.context === contextId) {
+        if (event.context === contextId && !failure) {
             pending = event.navigation
         }
     }
@@ -48,22 +48,39 @@ export async function clickWithMock (element: WebdriverIO.Element, browser: Webd
             finish?.()
         }
     }
+    const onFailure = (event: local.BrowsingContextNavigationInfo) => {
+        if (pending && event.context === contextId && pending === event.navigation) {
+            // The failure can arrive before the pointer actions return and the wait starts.
+            failure = new Error('Click navigation failed')
+            onEnd(event)
+        }
+    }
     browser.on('browsingContext.navigationStarted', onStart)
+    browser.on('browsingContext.navigationFailed', onFailure)
     for (const event of endEvents) {
         browser.on(event, onEnd)
     }
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
-        await clickInContext(target, element.elementId)
+        await clickInContext(target, element.elementId, { skipRelease: true })
+        if (!pending && !failure) {
+            // Chrome can deliver navigationStarted just after input.performActions returns.
+            // Keep listening through a read-only BiDi round trip without releasing held keys.
+            await browser.browsingContextGetTree({ root: contextId, maxDepth: 0 })
+        }
         if (pending) {
             await new Promise<void>((resolve, reject) => {
                 finish = resolve
                 timer = setTimeout(() => reject(new Error(`Click navigation timed out after ${timeout}ms`)), timeout)
             })
         }
+        if (failure) {
+            throw failure
+        }
     } finally {
         clearTimeout(timer)
         browser.off('browsingContext.navigationStarted', onStart)
+        browser.off('browsingContext.navigationFailed', onFailure)
         for (const event of endEvents) {
             browser.off(event, onEnd)
         }

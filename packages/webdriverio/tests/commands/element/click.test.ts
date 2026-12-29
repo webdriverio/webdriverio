@@ -246,15 +246,25 @@ describe('click test', () => {
     })
 
     it.each([
-        ['normal', 'browsingContext.load'],
-        ['eager', 'browsingContext.domContentLoaded']
-    ])('waits for %s navigation on a Chrome click with a session mock', async (pageLoadStrategy, ready) => {
+        { pageLoadStrategy: 'normal', ready: 'browsingContext.load', early: false },
+        { pageLoadStrategy: 'eager', ready: 'browsingContext.domContentLoaded', early: false },
+        { pageLoadStrategy: 'normal', ready: 'browsingContext.navigationFailed', early: false },
+        { pageLoadStrategy: 'normal', ready: 'browsingContext.navigationFailed', early: true }
+    ])('handles $ready (early: $early) on a Chrome click with a session mock', async ({ pageLoadStrategy, ready, early }) => {
         const browser = await remote({ capabilities: { browserName: 'chrome' } })
         const element = await browser.$('#go')
         const classic = vi.spyOn(element, 'elementClick').mockResolvedValue(undefined)
         const events = new EventEmitter()
         const navigation = { context: 'tab', navigation: 'next', url: 'https://example.org/next' }
-        const inputPerformActions = vi.fn(() => events.emit('browsingContext.navigationStarted', navigation))
+        const start = () => events.emit('browsingContext.navigationStarted', navigation)
+        const inputPerformActions = vi.fn(async () => {
+            if (ready !== 'browsingContext.load') {
+                start()
+            }
+            if (early) {
+                events.emit(ready, navigation)
+            }
+        })
         const unsubscribe = vi.fn().mockResolvedValue({})
         const inputReleaseActions = vi.fn().mockResolvedValue(undefined)
         const client = Object.create(browser, {
@@ -265,6 +275,8 @@ describe('click test', () => {
             getTimeouts: { value: vi.fn().mockResolvedValue({ pageLoad: 2000 }) },
             sessionSubscribe: { value: vi.fn().mockResolvedValue({ subscription: 'click' }) },
             sessionUnsubscribe: { value: unsubscribe },
+            // Chrome can send navigationStarted after input.performActions resolves.
+            browsingContextGetTree: { value: vi.fn(start) },
             inputPerformActions: { value: inputPerformActions },
             inputReleaseActions: { value: inputReleaseActions }
         }) as WebdriverIO.Browser
@@ -276,19 +288,27 @@ describe('click test', () => {
         const key = `session:${client.sessionId}`
         SESSION_MOCKS[key] = new Set([{} as WebDriverInterception])
         try {
+            const initialEvents = events.eventNames()
             const clicked = click.call(element)
-            await vi.waitFor(() => expect(inputReleaseActions).toHaveBeenCalled())
-            events.emit(ready, { ...navigation, context: 'other' })
-            events.emit(ready, { ...navigation, navigation: 'previous' })
-            await Promise.resolve()
-            expect(unsubscribe).not.toHaveBeenCalled()
-            events.emit(ready, navigation)
-            await clicked
+            if (!early) {
+                await vi.waitFor(() => expect(inputPerformActions).toHaveBeenCalled())
+                events.emit(ready, { ...navigation, context: 'other' })
+                events.emit(ready, { ...navigation, navigation: 'previous' })
+                await Promise.resolve()
+                expect(unsubscribe).not.toHaveBeenCalled()
+                events.emit(ready, navigation)
+            }
+            if (ready === 'browsingContext.navigationFailed') {
+                await expect(clicked).rejects.toThrow('Click navigation failed')
+            } else {
+                await clicked
+            }
             expect(unsubscribe).toHaveBeenCalledWith({ subscriptions: ['click'] })
-            expect(events.listenerCount(ready)).toBe(0)
+            expect(events.eventNames()).toEqual(initialEvents)
+            expect(events.listenerCount('browsingContext.navigationFailed')).toBe(0)
             expect(classic).not.toHaveBeenCalled()
             expect(inputPerformActions).toHaveBeenCalledWith(expect.objectContaining({ context: 'tab' }))
-            expect(inputReleaseActions).toHaveBeenCalledWith({ context: 'tab' })
+            expect(inputReleaseActions).not.toHaveBeenCalled()
 
             SESSION_MOCKS[key].clear()
             await click.call(element)
