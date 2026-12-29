@@ -20,3 +20,16 @@ it('loads and reloads a local page object from a paused session', async () => {
         await rm(dir, { recursive: true, force: true })
     }
 })
+
+it('loads a local page object when the testrunner worker evaluates against global', async () => {
+    const repl = new WDIORepl()
+    const evaluate = promisify(repl.eval.bind(repl))
+    const dir = await mkdtemp('wdio-repl-')
+    try {
+        await writeFile(`./${dir}/page.mjs`, 'export const title = () => typeof process.cwd')
+        const cmd = `import('./${dir}/page.mjs').then(page => page.title())`
+        await expect(evaluate(cmd, globalThis, undefined)).resolves.toBe('function')
+    } finally {
+        await rm(dir, { recursive: true, force: true })
+    }
+})
