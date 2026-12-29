@@ -421,7 +421,8 @@ describe('main suite 1', () => {
                 throw new Error('Request object is not defined')
             }
             expect(request.children!.length > 0).toBe(true)
-            expect(Object.keys(request.response?.headers || {})).toContain('x-amz-version-id')
+            // a header that every host sends: the page moved from S3 to Vercel, so no host-specific one
+            expect(Object.keys(request.response?.headers || {})).toContain('content-type')
         })
 
         it('should not contain any children due to "none" wait property', async () => {
@@ -1037,7 +1038,8 @@ describe('main suite 1', () => {
                     'httpOnly': false,
                     'name': 'test2-0',
                     'path': '/',
-                    'sameSite': 'lax',
+                    // Chrome 157 gave `lax` for a cookie without a SameSite attribute, Chrome 159 gives `default`
+                    'sameSite': 'default',
                     'secure': true,
                     'size': 13,
                     'value': '101112',
