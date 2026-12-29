@@ -8,6 +8,10 @@ export interface RunnerInstance {
     initialize(): Promise<void>
     shutdown(): Promise<boolean>
     dispose?(): Promise<void>
+    /**
+     * stop the workers that are still running after `shutdown` and resolve once they exited
+     */
+    terminateWorkers?(): Promise<void>
     closeSession?: (cid: number) => Promise<void>
     getWorkerCount(): number
     run(args: any): Worker
