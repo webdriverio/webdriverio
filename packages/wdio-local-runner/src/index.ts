@@ -4,7 +4,7 @@ import { startDisplayDaemonFromConfig, type RunningDaemon } from '@wdio/display-
 import type { Workers } from '@wdio/types'
 
 import WorkerInstance from './worker.js'
-import { SHUTDOWN_TIMEOUT, BUFFER_OPTIONS } from './constants.js'
+import { SHUTDOWN_TIMEOUT, INTERRUPT_TIMEOUT, BUFFER_OPTIONS } from './constants.js'
 
 const log = logger('@wdio/local-runner')
 
@@ -200,6 +200,28 @@ export default class LocalRunner {
             new Promise((resolve) => { timer = setTimeout(resolve, SHUTDOWN_TIMEOUT) })
         ])
         clearTimeout(timer)
+    }
+
+    /**
+     * Stop the workers that are still running after `shutdown`, e.g. because their test
+     * does not wait on the browser. Every worker is interrupted the way ctrl+c does, so
+     * it gets a moment to finish reporting, and is force killed if it doesn't exit.
+     *
+     * @return {Promise}  resolves when all workers have exited
+     */
+    async terminateWorkers() {
+        const runningWorkers = Object.entries(this.workerPool).filter(([, worker]) => worker.childProcess)
+        await Promise.all(runningWorkers.map(([cid, worker]) => new Promise<void>((resolve) => {
+            const forceKill = setTimeout(() => {
+                log.warn(`Worker ${cid} did not exit after it was interrupted, force killing with SIGKILL`)
+                worker.kill('SIGKILL')
+            }, INTERRUPT_TIMEOUT)
+            worker.once('exit', () => {
+                clearTimeout(forceKill)
+                resolve()
+            })
+            worker.interrupt()
+        })))
     }
 
     /**

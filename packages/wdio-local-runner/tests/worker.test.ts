@@ -215,6 +215,41 @@ describe('handleExit', () => {
     })
 })
 
+describe('interrupt', () => {
+    it('should ask the worker to stop and keep the child process', () => {
+        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const childProcess = { connected: true, send: vi.fn(), kill: vi.fn() }
+        worker.childProcess = childProcess as unknown as ChildProcess
+
+        worker.interrupt()
+
+        expect(childProcess.send).toHaveBeenCalledWith(expect.objectContaining({ cid: '0-3', command: 'interrupt' }))
+        expect(childProcess.kill).not.toHaveBeenCalled()
+        // the worker can still be force killed if it doesn't exit
+        expect(worker.childProcess).toBe(childProcess)
+    })
+
+    it('should send SIGINT if the worker can not receive messages anymore', () => {
+        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const childProcess = { connected: false, send: vi.fn(), kill: vi.fn() }
+        worker.childProcess = childProcess as unknown as ChildProcess
+
+        worker.interrupt()
+
+        expect(childProcess.send).not.toHaveBeenCalled()
+        expect(childProcess.kill).toHaveBeenCalledWith('SIGINT')
+    })
+
+    it('should handle a missing or failing child process gracefully', () => {
+        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        worker.childProcess = undefined
+        expect(() => worker.interrupt()).not.toThrow()
+
+        worker.childProcess = { connected: true, send: vi.fn(() => { throw new Error('channel closed') }) } as unknown as ChildProcess
+        expect(() => worker.interrupt()).not.toThrow()
+    })
+})
+
 describe('kill', () => {
     it('should kill child process with given signal and clean up', () => {
         const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())

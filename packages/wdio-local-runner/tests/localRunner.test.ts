@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { Writable } from 'node:stream'
+import { EventEmitter } from 'node:events'
 import type * as ChildProcessModule from 'node:child_process'
 import { expect, test, vi, beforeEach } from 'vitest'
 
@@ -469,4 +470,41 @@ test('keeps the daemon through shutdown() and stops it in dispose()', async () =
     await runner.dispose()
 
     expect(stopSpy).toHaveBeenCalledTimes(1)
+})
+
+test('terminateWorkers interrupts running workers and waits for them to exit', async () => {
+    const runner = new LocalRunner({} as never, {} as any)
+    const running = Object.assign(new EventEmitter(), { childProcess: {}, interrupt: vi.fn(), kill: vi.fn() })
+    const exited = Object.assign(new EventEmitter(), { childProcess: undefined, interrupt: vi.fn(), kill: vi.fn() })
+    runner.workerPool = { '0-0': running, '0-1': exited } as any
+
+    let resolved = false
+    const terminated = runner.terminateWorkers().then(() => { resolved = true })
+    await sleep(10)
+    expect(running.interrupt).toBeCalledTimes(1)
+    expect(exited.interrupt).not.toBeCalled()
+    expect(resolved).toBe(false)
+
+    running.emit('exit', { cid: '0-0', exitCode: 130 })
+    await terminated
+    expect(running.kill).not.toBeCalled()
+})
+
+test('terminateWorkers force kills a worker that does not exit', async () => {
+    vi.useFakeTimers()
+    try {
+        const runner = new LocalRunner({} as never, {} as any)
+        const stuck = Object.assign(new EventEmitter(), { childProcess: {}, interrupt: vi.fn(), kill: vi.fn() })
+        stuck.kill.mockImplementation(() => stuck.emit('exit', { cid: '0-0', exitCode: 137 }))
+        runner.workerPool = { '0-0': stuck } as any
+
+        const terminated = runner.terminateWorkers()
+        await vi.advanceTimersByTimeAsync(6999)
+        expect(stuck.kill).not.toBeCalled()
+        await vi.advanceTimersByTimeAsync(1)
+        expect(stuck.kill).toBeCalledWith('SIGKILL')
+        await terminated
+    } finally {
+        vi.useRealTimers()
+    }
 })
