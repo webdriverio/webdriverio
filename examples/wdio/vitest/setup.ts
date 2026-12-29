@@ -7,6 +7,6 @@ const RESULTS_DIR = fileURLToPath(new URL('./results', import.meta.url))
 beforeEach(({ task }) => {
     onTestFailed(async () => {
         mkdirSync(RESULTS_DIR, { recursive: true })
-        await browser.saveScreenshot(`${RESULTS_DIR}/${task.name.replace(/\W+/g, '_')}.png`)
+        await browser.saveScreenshot(`${RESULTS_DIR}/${task.fullTestName.replace(/\W+/g, '_')}.png`)
     })
 })

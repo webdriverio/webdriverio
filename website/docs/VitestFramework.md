@@ -9,7 +9,7 @@ Use the Vitest framework (`framework: 'vitest'`) when you want Vitest's test API
 ## Installation
 
 ```bash npm2yarn
-npm install @wdio/vitest-framework @wdio/local-runner vitest --save-dev
+npm install @wdio/vitest-framework @wdio/local-runner @wdio/junit-reporter vitest --save-dev
 ```
 
 `vitest` is a peer dependency, so your project and the adapter share one copy. `expect-webdriverio` is installed with the adapter. `npm init wdio` offers Vitest for new web and mobile E2E projects, and `npx wdio install framework vitest` sets it up in an existing project.
@@ -54,6 +54,8 @@ export const config: WebdriverIO.Config = {
 
 - `parallelMode`: runs `test.concurrent` tests at the same time, each in its own browsing context. Requires a WebDriver BiDi session. Pick `'userContexts'` when tests log in or change cookies, because it gives each test its own storage.
 - `maxParallelContexts`: caps how many concurrent tests run at once. Maps to Vitest's `maxConcurrency`. Default: `os.cpus().length`.
+
+The framework always sets `include` (from the WDIO `specs`) and `pool` itself, so values for them in `vitestOpts` have no effect.
 
 The top-level `bail` sets Vitest's `bail`, and `maxInstances` (or `wdio:maxInstances` per capability) sets Vitest's `maxWorkers`. The WDIO reporters in `reporters` receive the results, while `vitestOpts.reporters` configures Vitest's own output, see [Reporters](#reporters).
 
@@ -130,7 +132,7 @@ import { beforeEach, onTestFailed } from 'vitest'
 beforeEach(({ task }) => {
     onTestFailed(async () => {
         mkdirSync('./results', { recursive: true })
-        await browser.saveScreenshot(`./results/${task.name.replace(/\W+/g, '_')}.png`)
+        await browser.saveScreenshot(`./results/${task.fullTestName.replace(/\W+/g, '_')}.png`)
     })
 })
 ```
