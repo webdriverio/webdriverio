@@ -565,4 +565,13 @@ describe('capabilitiesEnvironmentDetector', () => {
         expect(safariFlags.isMobile).toBe(false)
         expect(safariFlags.isAppium).toBe(true)
     })
+
+    it('should detect Appium sessions from the capabilities the user wrote', () => {
+        // e.g. the protocol stub removes the `appium:` prefix before it detects the flags
+        const emulated = { platformName: 'mac', options: { automationName: 'safari' } } as WebdriverIO.Capabilities
+        const requested = { platformName: 'mac', 'appium:options': { automationName: 'safari' } }
+        expect(capabilitiesEnvironmentDetector(emulated).isAppium).toBe(false)
+        expect(capabilitiesEnvironmentDetector(emulated, requested).isAppium).toBe(true)
+        expect(capabilitiesEnvironmentDetector(emulated, { alwaysMatch: requested, firstMatch: [{}] }).isAppium).toBe(true)
+    })
 })

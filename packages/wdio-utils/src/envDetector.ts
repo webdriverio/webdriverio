@@ -300,14 +300,19 @@ function isChromium(capabilities?: WebdriverIO.Capabilities) {
 /**
  * returns information about the environment before the session is created
  * @param  {Object}  capabilities           caps provided by user
+ * @param  {Object}  requestedCapabilities  caps as the user wrote them, if `capabilities` were
+ *                                          transformed (e.g. to look like a session response)
  * @return {Object}                         object with environment flags
  */
-export function capabilitiesEnvironmentDetector(capabilities: WebdriverIO.Capabilities) {
+export function capabilitiesEnvironmentDetector(
+    capabilities: WebdriverIO.Capabilities,
+    requestedCapabilities: Capabilities.WithRequestedCapabilities['capabilities'] = capabilities
+) {
     return {
         isChrome: isChrome(capabilities),
         isFirefox: isFirefox(capabilities),
         isMobile: isMobile(capabilities),
-        isAppium: isAppium(capabilities),
+        isAppium: isAppium(capabilities, requestedCapabilities),
         isIOS: isIOS(capabilities),
         isAndroid: isAndroid(capabilities),
         isSauce: isSauce(capabilities),

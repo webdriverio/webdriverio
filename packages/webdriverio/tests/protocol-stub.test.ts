@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { Capabilities } from '@wdio/types'
 
 import ProtocolStub from '../src/protocol-stub.js'
 import MultiRemote from '../src/multiRemote.js'
@@ -36,6 +37,23 @@ describe('newSession', () => {
             platformName: 'iOS',
             foo: 'bar'
         })
+    })
+})
+
+describe('isAppium flag before the session starts', () => {
+    it.each([
+        { platformName: 'mac', 'appium:automationName': 'safari' },
+        { platformName: 'mac', 'appium:options': { automationName: 'safari' } },
+        { alwaysMatch: { platformName: 'mac', 'appium:options': { automationName: 'safari' } }, firstMatch: [{}] }
+    ] as Capabilities.RequestedStandaloneCapabilities[])('is true for an Appium session that is not mobile: %j', async (capabilities) => {
+        const session = await ProtocolStub.newSession({ capabilities })
+        expect(session.isMobile).toBe(false)
+        expect(session.isAppium).toBe(true)
+    })
+
+    it('is false for a browser session', async () => {
+        const session = await ProtocolStub.newSession({ capabilities: { browserName: 'chrome' } })
+        expect(session.isAppium).toBe(false)
     })
 })
 
