@@ -76,7 +76,10 @@ export default class WDIORepl {
 
     private _runCmd (cmd: string, context: vm.Context, callback: ReplCallback) {
         try {
-            const result = vm.runInContext(cmd, context)
+            // Resolve import('./page.js') from the user's working directory, just like the Node REPL.
+            const result = vm.runInContext(cmd, context, {
+                importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER
+            })
             return this._handleResult(result, callback)
         } catch (e: unknown) {
             this._isCommandRunning = false

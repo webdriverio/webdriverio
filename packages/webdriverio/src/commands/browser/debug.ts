@@ -11,6 +11,11 @@ import { environment } from '../../environment.js'
  * interface that will allow you to try out certain commands, find elements and test actions on
  * them.
  *
+ * In a Node.js session, you can load a local page object relative to the working directory:
+ * `import('./pages/login.mjs').then(({ default: page }) => page.open(browser))`.
+ * After editing the module, use a new URL such as `./pages/login.mjs?v=2` to reload it
+ * without ending the session.
+ *
  * [![WebdriverIO REPL](https://webdriver.io/img/repl.gif)](https://webdriver.io/img/repl.gif)
  *
  * If you run the WDIO testrunner make sure you increase the timeout property of the test framework
