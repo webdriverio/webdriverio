@@ -74,9 +74,12 @@ describe('ViteServer', () => {
             expect(first).toBeDefined()
             expect(second).toBeDefined()
             expect(first).not.toBe(second)
+            for (const cache of [first!, second!]) {
+                expect(cache.endsWith(path.join('node_modules', '.vite'))).toBe(true)
+            }
             await servers[0].close()
-            await expect(access(path.dirname(first!))).rejects.toMatchObject({ code: 'ENOENT' })
-            await expect(access(path.dirname(second!))).resolves.toBeUndefined()
+            await expect(access(path.dirname(path.dirname(first!)))).rejects.toMatchObject({ code: 'ENOENT' })
+            await expect(access(path.dirname(path.dirname(second!)))).resolves.toBeUndefined()
         } finally {
             await Promise.all(servers.map(server => server.close()))
         }

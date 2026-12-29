@@ -148,8 +148,8 @@ export class ViteServer extends EventEmitter {
 
         if (isolateCache && !this.#viteConfig.cacheDir) {
             this.#temporaryCache = await mkdtemp(path.join(tmpdir(), 'wdio-vite-'))
-            // The browser runner plugins recognize optimized modules by their .vite/deps paths.
-            this.#viteConfig.cacheDir = path.join(this.#temporaryCache, '.vite')
+            // Keep optimized modules out of the user module crawl and invalidation below.
+            this.#viteConfig.cacheDir = path.join(this.#temporaryCache, 'node_modules', '.vite')
         }
 
         this.#server = await createServer(this.#viteConfig)
