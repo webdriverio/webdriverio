@@ -2,7 +2,6 @@ import logger from '@wdio/logger'
 import type { CustomInstanceCommands } from 'webdriverio'
 
 import type {
-    FormFactor,
     DiagnosticsResult,
     PerformanceMetrics,
     LighthouseResultLike,
@@ -21,10 +20,7 @@ function roundMetric (value: unknown): number | undefined {
 }
 
 export default class Auditor {
-    constructor (
-        private _lhr?: LighthouseResultLike,
-        _formFactor?: FormFactor
-    ) {}
+    constructor (private _lhr?: LighthouseResultLike) {}
 
     /**
      * an Auditor instance is created for every Lighthouse run so provide an

@@ -27,7 +27,6 @@ import {
     sumByKey
 } from './utils.js'
 import type {
-    DevtoolsConfig,
     EnablePerformanceAuditsOptions,
     FormFactor,
     LighthouseFlow,
@@ -75,7 +74,6 @@ export default class CommandHandler {
     constructor (
         private _session: CDPSession,
         private _page: Page,
-        _options: DevtoolsConfig,
         private _browser: WebdriverIO.Browser | WebdriverIO.MultiRemoteBrowser
     ) {
         this._networkHandler = new NetworkHandler(_session)
@@ -295,7 +293,7 @@ export default class CommandHandler {
             }
 
             log.info(`Captured Lighthouse performance metrics (${describeLighthouseResult(lhr)})`)
-            const auditor = new Auditor(lhr, this._formFactor)
+            const auditor = new Auditor(lhr)
             auditor.updateCommands(this._browser as WebdriverIO.Browser)
         } catch (err) {
             log.error(`Couldn't capture performance due to: ${(err as Error).message}`)
