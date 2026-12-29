@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { EventEmitter } from 'node:events'
 import type { ChildProcess } from 'node:child_process'
 import { WritableStreamBuffer } from 'stream-buffers'
 import { describe, expect, it, vi } from 'vitest'
@@ -212,6 +213,27 @@ describe('handleExit', () => {
         worker['_handleExit'](null, 'SIGKILL')
 
         expect(log.error).not.toBeCalled()
+    })
+})
+
+describe('outputClosed', () => {
+    it('is pending from the exit of the worker process until its output streams are closed', async () => {
+        const childProcess = Object.assign(new EventEmitter(), { kill: vi.fn(), stdout: null, stderr: null })
+        forkMock.mockReturnValueOnce(childProcess as never)
+        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        await worker.startProcess()
+        expect(worker.outputClosed).toBeUndefined()
+
+        childProcess.emit('exit', 0, null)
+        expect(worker.isBusy).toBe(false)
+        const onClosed = vi.fn()
+        const closed = worker.outputClosed!.then(onClosed)
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(onClosed).not.toHaveBeenCalled()
+
+        childProcess.emit('close', 0, null)
+        await closed
+        expect(worker.outputClosed).toBeUndefined()
     })
 })
 

@@ -10,6 +10,21 @@ const log = logger('@wdio/local-runner')
 
 export type { WorkerInstance }
 
+/**
+ * resolves when everything written to the stream so far left the process, or when
+ * the stream fails
+ */
+async function flushStream (stream: NodeJS.WriteStream) {
+    let failed = false
+    while (!failed && stream.writable && stream.writableLength > 0) {
+        // a stream runs its write callbacks in order, so this one runs after all earlier output
+        await new Promise<void>((resolve) => stream.write('', (err) => {
+            failed = Boolean(err)
+            resolve()
+        }))
+    }
+}
+
 export interface RunArgs extends Workers.WorkerRunPayload {
     command: string
     args: Workers.WorkerMessageArgs
@@ -73,6 +88,9 @@ export default class LocalRunner {
     async shutdown() {
         log.info('Shutting down spawned worker')
 
+        // also the workers that have exited: `shutdown` removes them from the pool below
+        const workers = Object.values(this.workerPool)
+
         // Track workers that need potential forced termination
         const workersToShutdown: [string, WorkerInstance][] = []
 
@@ -118,6 +136,15 @@ export default class LocalRunner {
             await worker.postMessage('endSession', payload)
         }
 
+        /**
+         * no worker to wait for, e.g. at the end of a run where every worker has exited
+         */
+        if (!this.#hasBusyWorker()) {
+            await this.#flushOutput(workers)
+            log.info('shutting down')
+            return true
+        }
+
         const shutdownResult = await new Promise<boolean>((resolve) => {
             const timeout = setTimeout(() => {
                 /**
@@ -149,7 +176,42 @@ export default class LocalRunner {
             }, 250)
         })
 
+        if (shutdownResult) {
+            await this.#flushOutput(workers)
+        }
         return shutdownResult
+    }
+
+    #hasBusyWorker () {
+        return Object.values(this.workerPool).some((worker) => worker.isBusy)
+    }
+
+    /**
+     * The output of the workers is piped to `process.stdout` and `process.stderr`. A worker
+     * can exit with output still in its pipes, and the streams of the launcher can buffer it
+     * (pipes, and terminals on Windows): a `process.exit()` of the launcher drops both. Wait
+     * until all of it is written, but no longer than a worker gets to shut down.
+     */
+    async #flushOutput (workers: WorkerInstance[]) {
+        const closing = workers.map((worker) => worker.outputClosed).filter((closed) => closed !== undefined)
+        const streams = [process.stdout, process.stderr]
+        if (closing.length === 0 && streams.every((stream) => !stream.writable || stream.writableLength === 0)) {
+            return
+        }
+
+        let timer: NodeJS.Timeout | undefined
+        await Promise.race([
+            (async () => {
+                if (closing.length) {
+                    await Promise.all(closing)
+                    // the last lines pass the transform streams of the worker before the next turn of the event loop
+                    await new Promise((resolve) => setImmediate(resolve))
+                }
+                await Promise.all(streams.map(flushStream))
+            })(),
+            new Promise((resolve) => { timer = setTimeout(resolve, SHUTDOWN_TIMEOUT) })
+        ])
+        clearTimeout(timer)
     }
 
     /**
