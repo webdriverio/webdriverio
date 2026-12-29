@@ -10,11 +10,9 @@ export const Bars = ({ before, after }) => (
   </span>
 )
 
-Waiting on a debugging tool is the worst kind of waiting: the test already failed, and you just want to see why. Over the last few releases we made WebdriverIO DevTools quicker to show a run, rerun a test and open a trace.
+Waiting on a debugging tool is the worst kind of waiting: the test already failed, and you just want to see why. We made WebdriverIO DevTools quicker to show a run, to rerun a test and to get out of the way of your commands.
 
 <!-- truncate -->
-
-{/* The UI changes shipping next week go here, above or below the speed section. */}
 
 ## At a glance
 
@@ -22,21 +20,25 @@ The grey bar is before, the orange bar is after.
 
 | | Before | After | Change | |
 |---|---:|---:|---|---|
-| First command shown in the dashboard | 12.6&nbsp;s | 3.8&nbsp;s | **3x&nbsp;faster** | <Bars before={12.6} after={3.8} /> |
-| Dashboard rerun, click to result | 16.6&nbsp;s | 2.7&nbsp;s | **6x&nbsp;faster** | <Bars before={16.6} after={2.7} /> |
+| First command shown in the dashboard | 6.5&nbsp;s | 3.5&nbsp;s | **almost 2x&nbsp;faster** | <Bars before={6.5} after={3.5} /> |
+| Dashboard rerun, click to result | 6.3&nbsp;s | 2.1&nbsp;s | **3x&nbsp;faster** | <Bars before={6.3} after={2.1} /> |
+| A test of 48 actions, in trace mode | 22.5&nbsp;s | 7.2&nbsp;s | **3x&nbsp;faster** | <Bars before={22.5} after={7.2} /> |
 | Memory after a 10-minute trace-mode run | 269&nbsp;MB | 82&nbsp;MB | **3x&nbsp;less** | <Bars before={269} after={82} /> |
+
+The three times are averages of several WebdriverIO runs on one Apple M2 laptop, version 11.3.0 and the new one taking turns on the same day, against [the-internet.herokuapp.com](https://the-internet.herokuapp.com). The same 48 actions take 4.1&nbsp;s with DevTools switched off. The first rerun of a spec opens the browser that later ones reuse, so it takes longer: 4.5&nbsp;s. Memory was measured with the Selenium adapter and per-test traces.
 
 ## What changed
 
 - **Commands show while they run.** A command appears in the Actions list as soon as it starts, not when it finishes.
+- **Your commands wait less.** DevTools does most of its capturing beside the test instead of between its commands. A text read went from 101&nbsp;ms to 5&nbsp;ms, and a click from 602&nbsp;ms to 75&nbsp;ms.
 - **Reruns reuse the browser.** With WebdriverIO and Mocha or Jasmine, a rerun attaches to the browser the spec's last rerun kept open, cache included.
 - **Long trace-mode runs stay flat.** With per-test or per-spec traces, each trace is freed as soon as it is written, instead of everything being kept until the run ends.
 
 ## Try it
 
-{/* Update the versions below to the first release that includes webdriverio/devtools#686 (the memory row) before publishing. */}
+{/* Before publishing: name the first release that includes webdriverio/devtools#786 in each of the four packages. The times above were measured with it, and it is not in 11.4.1. */}
 
-Everything above ships in `@wdio/devtools-service` 11.4.0, `@wdio/selenium-devtools` 2.4.0, `@wdio/nightwatch-devtools` 2.4.0 and `selenium-devtools-py` 0.6.0. Update to those versions or later:
+Everything above ships in `@wdio/devtools-service` X.Y.Z, `@wdio/selenium-devtools` X.Y.Z, `@wdio/nightwatch-devtools` X.Y.Z and `selenium-devtools-py` X.Y.Z. Update to those versions or later:
 
 ```sh
 npm install --save-dev @wdio/devtools-service
