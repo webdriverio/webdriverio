@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       full_matrix:
-        description: Run every supported Node version on macOS. When false, PRs run a single Node version.
+        description: Run every supported Node version on macOS, except Node 22. When false, PRs run a single Node version.
         type: boolean
         default: true
 
@@ -23,7 +23,8 @@ jobs:
         # They only burned checkout/install minutes, so they are omitted.
         # Ubuntu is still disabled — the suite has historically been macOS-only
         # in this workflow besides the skipped Windows jobs.
-        node: ${{ fromJSON(inputs.full_matrix && '["22.23.4","24.22.1","26.12.1"]' || '["24.22.1"]') }}
+        # No Node 22: the org has only 5 macOS runners.
+        node: ${{ fromJSON(inputs.full_matrix && '["24.22.1","26.12.1"]' || '["24.22.1"]') }}
         os: ['macos-latest']
     runs-on: ${{ matrix.os }}
     steps:
