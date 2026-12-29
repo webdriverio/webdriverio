@@ -176,7 +176,11 @@ export async function navigateInContext (
                 return browser.browsingContextNavigate({ context, url: path, wait })
             }
             const current = contextIdValue(await getContextManager(browser).getCurrentContext())
-            if (contextIdValue(context) === current) {
+            /**
+             * `navigateTo` is no fallback while the headers mock is active. ChromeDriver
+             * hangs on it, and other drivers can load the page without the headers.
+             */
+            if (contextIdValue(context) === current && !mock) {
                 return browser.navigateTo(validateUrl(path))
             }
 
