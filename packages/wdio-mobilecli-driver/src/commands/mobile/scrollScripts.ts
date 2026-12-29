@@ -58,14 +58,16 @@ const toScrollableElement = (elementId: string) => ({ elementId, waitForExist: a
  * tree has.
  * @param direction  the way the finger swipes for an element that is not in
  *                   the tree
+ * @param stopAtEnd  stop once a swipe does not move the list anymore
  * @return whether the element came onto the screen
  */
-async function scrollTo (session: Session, elementId: string, maxScrolls: number, direction: Direction, scrollableElementId?: string) {
+async function scrollTo (session: Session, elementId: string, maxScrolls: number, direction: Direction, scrollableElementId?: string, stopAtEnd = false) {
     try {
         await scrollIntoView(session, toScrollElement(session, elementId), {
             maxScrolls,
             direction,
-            ...(scrollableElementId ? { scrollableElement: toScrollableElement(scrollableElementId) } : {})
+            ...(scrollableElementId ? { scrollableElement: toScrollableElement(scrollableElementId) } : {}),
+            ...(stopAtEnd ? { stopAtEnd } : {})
         })
         return true
     } catch (error) {
@@ -515,9 +517,14 @@ export async function mobileScrollToSelector (session: Session, params: ScriptPa
 /**
  * `mobile: scrollBackTo` of UiAutomator2: swipe in the element of
  * `elementId` until the element of `elementToId` is on the screen, as
- * `scrollIntoView()`. The content scrolls `down`, or `right` in a
- * `HorizontalScrollView`, as in UiAutomator2, at most
- * `DEFAULT_MAX_SWIPES` times.
+ * `scrollIntoView()`. As `UiScrollable.scrollIntoView` of UiAutomator2,
+ * which finds the element above and below the screen:
+ * - nothing happens if the element is on the screen already;
+ * - else it swipes back to the start of the list, at most
+ *   `DEFAULT_MAX_SWIPES` times, and stops there or at the element;
+ * - then it swipes forward, at most `DEFAULT_MAX_SWIPES` times. The
+ *   content scrolls `down`, or `right` in a `HorizontalScrollView`.
+ * UiAutomator2 flings back to the start; the driver swipes, as forward.
  * Mobilewright: `locator.scrollIntoViewIfNeeded()`. mobilecli:
  * `device.dump.ui`, `device.io.swipe`, `device.io.scrollUntil`
  */
@@ -529,8 +536,12 @@ export async function mobileScrollBackTo (session: Session, params: ScriptParams
         throw new Error(`"mobile: ${name}" needs an elementId and an elementToId`)
     }
     const scrollable = await getScrollable(session, name, elementId)
+    // the finger goes the way the content scrolls: back to the start
+    if (await scrollTo(session, elementToId, DEFAULT_MAX_SWIPES, scrollable.direction, scrollable.id, true)) {
+        return null
+    }
     if (!await scrollTo(session, elementToId, DEFAULT_MAX_SWIPES, REVERSE[scrollable.direction], scrollable.id)) {
-        throw new ElementError('no such element', `"mobile: ${name}" did not bring the element onto the screen in ${DEFAULT_MAX_SWIPES} swipes`)
+        throw new ElementError('no such element', `"mobile: ${name}" did not bring the element onto the screen in ${DEFAULT_MAX_SWIPES} swipes back and ${DEFAULT_MAX_SWIPES} forward`)
     }
     return null
 }

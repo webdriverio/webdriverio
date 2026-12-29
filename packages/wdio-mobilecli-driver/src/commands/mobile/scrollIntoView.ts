@@ -18,6 +18,12 @@ type Direction = NonNullable<SwipeOptions['direction']>
  */
 export interface ScrollIntoViewOptions extends Pick<SwipeOptions, 'direction' | 'duration' | 'percent' | 'scrollableElement'> {
     maxScrolls?: number
+    /**
+     * Not an option of WebdriverIO: stop once a swipe does not move the
+     * screen anymore, at the end of the list. For `mobile: scrollBackTo`,
+     * which first goes back to the start of the list.
+     */
+    stopAtEnd?: boolean
 }
 
 /**
@@ -72,6 +78,7 @@ const SCROLL_UNTIL_CALL_MARGIN = 100_000
 interface ScrollUntilResult {
     found: boolean
     scrolls: number
+    endReached?: boolean
     noScrollArea?: boolean
     timedOut?: boolean
 }
@@ -103,7 +110,7 @@ interface ScrollUntilResult {
  * `device.io.swipe`, `device.io.scrollUntil`
  */
 export async function scrollIntoView (session: Session, element: ScrollElement, options?: ScrollIntoViewOptions | boolean) {
-    const { maxScrolls, direction: optionDirection, duration, percent, scrollableElement } = {
+    const { maxScrolls, direction: optionDirection, duration, percent, scrollableElement, stopAtEnd } = {
         ...DEFAULT_OPTIONS,
         ...(typeof options === 'object' ? options : {})
     }
@@ -121,7 +128,7 @@ export async function scrollIntoView (session: Session, element: ScrollElement, 
             return
         }
         const askedBefore = session.unsupportedMethods?.has(SCROLL_UNTIL)
-        const found = await scrollUntil(session, element, { maxScrolls, direction, duration, percent, scrollableElement })
+        const found = await scrollUntil(session, element, { maxScrolls, direction, duration, percent, scrollableElement, stopAtEnd })
         if (found) {
             return
         }
@@ -137,15 +144,30 @@ export async function scrollIntoView (session: Session, element: ScrollElement, 
         if ((scrolls > 0 || !looked) && await isDisplayed(element)) {
             return
         }
+        const before = stopAtEnd ? getLastLook(session) : undefined
         await browser.swipe({
             direction: await getDirectionToReveal(session, element) ?? direction,
             ...(duration ? { duration } : {}),
             ...(percent ? { percent } : {}),
             ...(scrollableElement ? { scrollableElement } : {})
         })
+        // `swipe()` looked at the screen once it stood still
+        if (before !== undefined && getLastLook(session) === before) {
+            break
+        }
     }
 
     throw new Error(getScrollLimitMessage(maxScrolls, direction))
+}
+
+/**
+ * The last look at the screen as text, `undefined` without one: every
+ * element with its place, size and texts. The texts count, as the rows of
+ * a list can stay at their places with other texts. `ref` is left out, it
+ * is only the position in the dump.
+ */
+function getLastLook (session: Session) {
+    return session.lastDump && JSON.stringify(session.lastDump.tree, (key, value) => key === 'ref' ? undefined : value)
 }
 
 /**
@@ -172,6 +194,7 @@ await elem.scrollIntoView({
  * The element is the one of a registered id, or else the one that the first
  * look searched for: WebdriverIO gives no id to an element that is not on
  * the screen.
+ * With `stopAtEnd` it also stops once a swipe did not move the list.
  * @return whether the element came onto the screen, `undefined` if mobilecli
  *         can not do it (an older version, a device without it) or the
  *         driver does not know the selector
@@ -181,7 +204,7 @@ await elem.scrollIntoView({
 async function scrollUntil (
     session: Session,
     element: ScrollElement,
-    { maxScrolls, direction, duration, percent, scrollableElement }: Required<Pick<ScrollIntoViewOptions, 'maxScrolls' | 'direction'>> & ScrollIntoViewOptions
+    { maxScrolls, direction, duration, percent, scrollableElement, stopAtEnd }: Required<Pick<ScrollIntoViewOptions, 'maxScrolls' | 'direction'>> & ScrollIntoViewOptions
 ): Promise<boolean | undefined> {
     const query = getQuery(session, element)
     if (!query || session.unsupportedMethods?.has(SCROLL_UNTIL)) {
@@ -207,6 +230,7 @@ async function scrollUntil (
                 percent: getPercent(percent || undefined),
                 ...(swipeDuration ? { duration: swipeDuration } : {}),
                 ...(area ? { area } : {}),
+                ...(stopAtEnd ? { stopAtEnd } : {}),
                 timeout
             }, timeout + SCROLL_UNTIL_CALL_MARGIN) as ScrollUntilResult
         } catch (error) {
@@ -224,6 +248,9 @@ async function scrollUntil (
         }
         if (result.found) {
             return true
+        }
+        if (stopAtEnd && result.endReached) {
+            return false
         }
         const made = result.timedOut ? result.scrolls : scrolls
         if (made === 0) {

@@ -340,17 +340,72 @@ describe('mobile: scroll of UiAutomator2', () => {
 })
 
 describe('mobile: scrollBackTo of UiAutomator2', () => {
-    it('swipes in the element of elementId until the element of elementToId is on the screen, showing what is further down', async () => {
+    const setUp = async (scrollUntil: ReturnType<typeof vi.fn>, type?: string) => {
         const session = createSession(ANDROID_DEVICE)
-        const scrollUntil = vi.fn(() => ({ found: true, scrolls: 1 }))
-        mockScreen(ANDROID_DEVICE, (moves) => androidList(moves), { scrollUntil })
+        mockScreen(ANDROID_DEVICE, (moves) => androidList(moves, {}, type), { scrollUntil })
         const elementId = await findElementId(session, 'accessibility id', 'list')
         const elementToId = session.elements.register({ using: 'accessibility id', value: 'logo', index: 0 })
+        return { session, elementId, elementToId }
+    }
+    const calls = (scrollUntil: ReturnType<typeof vi.fn>) => scrollUntil.mock.calls.map(([params]) => [params.direction, params.maxScrolls, params.stopAtEnd])
+
+    it('swipes back to the start of the list first, and stops at the element there, as UiScrollable.scrollIntoView', async () => {
+        const scrollUntil = vi.fn(() => ({ found: true, scrolls: 2 }))
+        const { session, elementId, elementToId } = await setUp(scrollUntil)
 
         await expect(mobileScrollBackTo(session, { elementId, elementToId })).resolves.toBeNull()
 
-        expect(scrollUntil).toHaveBeenCalledWith(expect.objectContaining({ value: 'logo', direction: 'up', maxScrolls: 30, area: { x: 0, y: 400, width: 1080, height: 1600 } }))
+        expect(scrollUntil).toHaveBeenCalledWith(expect.objectContaining({ value: 'logo', area: { x: 0, y: 400, width: 1080, height: 1600 } }))
+        expect(calls(scrollUntil)).toEqual([['down', 30, true]])
+    })
+
+    it('swipes forward from the start of the list, showing what is further down, for an element below the screen', async () => {
+        const scrollUntil = vi.fn()
+            .mockReturnValueOnce({ found: false, scrolls: 3, endReached: true })
+            .mockReturnValueOnce({ found: true, scrolls: 5 })
+        const { session, elementId, elementToId } = await setUp(scrollUntil)
+
+        await expect(mobileScrollBackTo(session, { elementId, elementToId })).resolves.toBeNull()
+
+        expect(calls(scrollUntil)).toEqual([['down', 30, true], ['up', 30, undefined]])
+    })
+
+    it('swipes right and then left in a HorizontalScrollView', async () => {
+        const scrollUntil = vi.fn()
+            .mockReturnValueOnce({ found: false, scrolls: 1, endReached: true })
+            .mockReturnValueOnce({ found: true, scrolls: 1 })
+        const { session, elementId, elementToId } = await setUp(scrollUntil, 'android.widget.HorizontalScrollView')
+
+        await mobileScrollBackTo(session, { elementId, elementToId })
+
+        expect(calls(scrollUntil)).toEqual([['right', 30, true], ['left', 30, undefined]])
+    })
+
+    it('fails with no such element when neither way brought the element onto the screen', async () => {
+        const scrollUntil = vi.fn()
+            .mockReturnValueOnce({ found: false, scrolls: 4, endReached: true })
+            .mockReturnValueOnce({ found: false, scrolls: 30, endReached: true })
+        const { session, elementId, elementToId } = await setUp(scrollUntil)
+
+        const error = await mobileScrollBackTo(session, { elementId, elementToId }).catch((error) => error)
+
+        expect(error.name).toBe('no such element')
+        expect(error.message).toBe('"mobile: scrollBackTo" did not bring the element onto the screen in 30 swipes back and 30 forward')
         await expect(mobileScrollBackTo(session, { elementId })).rejects.toThrow('"mobile: scrollBackTo" needs an elementId and an elementToId')
+    })
+
+    it('stops going back once a swipe does not change the screen, with a mobilecli without device.io.scrollUntil', async () => {
+        const session = createSession(ANDROID_DEVICE)
+        // the rows keep their places and show other texts, until the 2nd swipe
+        const fetchMock = mockScreen(ANDROID_DEVICE, (moves) => androidList(moves), { end: 2 })
+        const elementId = await findElementId(session, 'accessibility id', 'list')
+        const elementToId = session.elements.register({ using: 'accessibility id', value: 'logo', index: 0 })
+
+        await expect(mobileScrollBackTo(session, { elementId, elementToId })).rejects.toThrow('in 30 swipes back and 30 forward')
+
+        const swipes = getActions(fetchMock).filter(({ method }) => method !== 'scrollUntil')
+        // back: 2 swipes that move the list and 1 that does not; forward: all 30
+        expect(swipes).toHaveLength(33)
     })
 })
 
