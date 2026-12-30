@@ -1,8 +1,7 @@
 import cssValue from 'css-value'
 import rgb2hex from 'rgb2hex'
-import GraphemeSplitter from 'grapheme-splitter'
 import logger from '@wdio/logger'
-import isPlainObject from 'is-plain-obj'
+import { isPlainObject } from './isPlainObject.js'
 import { type remote, ELEMENT_KEY } from 'webdriver'
 import { UNICODE_CHARACTERS, WDIO_KIND, getBrowserObject, isLoadedElement, isStaleElementError } from '@wdio/utils'
 import type { ElementReference } from '@wdio/protocols'
@@ -218,7 +217,7 @@ export function checkUnicode(value: string) {
      * by the WebDriver protocol
      */
     if (!Object.prototype.hasOwnProperty.call(UNICODE_CHARACTERS, value)) {
-        return new GraphemeSplitter().splitGraphemes(value)
+        return Array.from(new Intl.Segmenter().segment(value), ({ segment }) => segment)
     }
 
     return [UNICODE_CHARACTERS[value as keyof typeof UNICODE_CHARACTERS]]

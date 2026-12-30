@@ -7,7 +7,6 @@ import log from 'loglevel'
 import type { ColorName } from 'chalk'
 import chalk from 'chalk'
 import prefix from 'loglevel-plugin-prefix'
-import ansiStrip from 'strip-ansi'
 import { mask, parseMaskingPatterns } from './utils.js'
 
 prefix.reg(log)
@@ -103,7 +102,7 @@ const wdioLoggerMethodFactory = (wdioLogger: LoggerInterface) => function (this:
             return arg
         }) as [string, string?, ...unknown[]]
 
-        const unmaskedLogText = ansiStrip(`${util.format.apply(this, args as [format: string, ...params: string[]])}\n`)
+        const unmaskedLogText = util.stripVTControlCharacters(`${util.format.apply(this, args as [format: string, ...params: string[]])}\n`)
         const maskedLogText = mask(unmaskedLogText, wdioLogger.maskingPatterns)
 
         if (logFile && logFile.writable) {

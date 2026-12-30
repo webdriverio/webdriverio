@@ -3,7 +3,6 @@ import path from 'node:path'
 import { fork, type ChildProcess } from 'node:child_process'
 import { constants } from 'node:os'
 import { EventEmitter } from 'node:events'
-import type { WritableStreamBuffer } from 'stream-buffers'
 import type { Workers } from '@wdio/types'
 import type { ReplConfig } from '@wdio/repl'
 
@@ -12,6 +11,7 @@ import logger from '@wdio/logger'
 import runnerTransformStream from './transformStream.js'
 import ReplQueue from './replQueue.js'
 import RunnerStream from './stdStream.js'
+import type WritableBuffer from './writableBuffer.js'
 import { INTERRUPT_COMMAND } from './constants.js'
 
 const log = logger('@wdio/local-runner')
@@ -189,8 +189,8 @@ export default class WorkerInstance extends EventEmitter implements Workers.Work
     specs: string[]
     execArgv: string[]
     retries: number
-    stdout: WritableStreamBuffer
-    stderr: WritableStreamBuffer
+    stdout: WritableBuffer
+    stderr: WritableBuffer
     childProcess?: ChildProcess
     sessionId?: string
     server?: Record<string, string>
@@ -227,8 +227,8 @@ export default class WorkerInstance extends EventEmitter implements Workers.Work
     constructor(
         config: WebdriverIO.Config,
         { cid, configFile, caps, specs, execArgv, retries }: Workers.WorkerRunPayload,
-        stdout: WritableStreamBuffer,
-        stderr: WritableStreamBuffer,
+        stdout: WritableBuffer,
+        stderr: WritableBuffer,
     ) {
         super()
         this.cid = cid

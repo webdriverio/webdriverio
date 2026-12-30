@@ -18,8 +18,11 @@ if (!process.env.NODE_ENV) {
      */
     if (process.argv[2] === 'session') {
         // like the rest of the CLI, but quiet: agents read the session's output
-        const { default: dotenv } = await import('dotenv')
-        dotenv.config({ quiet: true })
+        try {
+            process.loadEnvFile()
+        } catch {
+            // there is no `.env` file or it can't be read
+        }
         const { runSessionCli } = await import('@wdio/session/cli')
         process.exitCode = await runSessionCli(process.argv.slice(3))
         return

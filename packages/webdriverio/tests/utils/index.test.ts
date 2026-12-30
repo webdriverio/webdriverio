@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { ELEMENT_KEY, type local } from 'webdriver'
-import isPlainObject from 'is-plain-obj'
+import { isPlainObject } from '../../src/utils/isPlainObject.js'
 
 import {
     findElement,
@@ -10,8 +10,8 @@ import {
     createFunctionDeclarationFromString
 } from '../../src/utils/index.js'
 
-vi.mock('is-plain-obj', () => ({
-    default: vi.fn().mockReturnValue(false)
+vi.mock('../../src/utils/isPlainObject.js', () => ({
+    isPlainObject: vi.fn().mockReturnValue(false)
 }))
 
 /**
