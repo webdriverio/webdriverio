@@ -21,6 +21,7 @@ import { runProgram, getPackageVersion, detectPackageManager,
     replaceConfig,
     formatConfigFilePaths,
     specifyVersionIfNeeded,
+    getFrameworkPeerPackages,
 
 } from '../src/utils.js'
 import { parseAnswers } from '../src/cli/utils.js'
@@ -659,6 +660,56 @@ test.each([
     expect(vi.mocked(installPackages).mock.calls[0][1].filter((p: string) => p.startsWith('@wdio/globals'))).toHaveLength(1)
 })
 
+test('npmInstall adds the vitest peer dependency for the vitest framework', async () => {
+    vi.mocked(installPackages).mockClear()
+    await npmInstall({
+        rawAnswers: { services: [] },
+        packagesToInstall: ['@wdio/vitest-framework'],
+        npmInstall: true,
+        framework: 'vitest'
+    } as any, 'latest')
+    expect(vi.mocked(installPackages).mock.calls[0][1]).toContain('vitest')
+})
+
+describe('generateTestFiles for vitest', () => {
+    const vitestAnswers = (usePageObjects: boolean) => ({
+        runner: 'local',
+        framework: 'vitest',
+        usePageObjects,
+        isUsingTypeScript: true,
+        generateTestFiles: true,
+        destPageObjectRootPath: '/tests/page/objects/model',
+        destSpecRootPath: '/tests/specs'
+    })
+
+    it('renders the spec and the page object fixtures from the vitest examples', async () => {
+        vi.mocked(fs.readdir)
+            .mockResolvedValueOnce(listing(['/foo/bar/vitest/test.e2e.js.ejs', '/foo/bar/vitest/fixtures.js.ejs']))
+            .mockResolvedValueOnce(listing(['/foo/bar/loo/page.js.ejs']))
+
+        await generateTestFiles(vitestAnswers(true) as any)
+
+        expect(fs.readdir).toHaveBeenNthCalledWith(1, expect.stringContaining('vitest'), { recursive: true, withFileTypes: true })
+        expect(ejs.renderFile).toBeCalledWith(
+            expect.stringContaining('test.e2e.js.ejs'),
+            expect.objectContaining({ fixturesImport: '../fixtures', pageObjectsImport: './page/objects/model' }),
+            expect.any(Function)
+        )
+        const written = vi.mocked(fs.writeFile).mock.calls.map(([file]) => file)
+        expect(written).toContain(path.join('/tests/specs', 'test.e2e.ts'))
+        expect(written).toContain(path.join('/tests', 'fixtures.ts'))
+    })
+
+    it('leaves out the fixtures without page objects', async () => {
+        vi.mocked(fs.readdir).mockResolvedValueOnce(listing(['/foo/bar/vitest/test.e2e.js.ejs', '/foo/bar/vitest/fixtures.js.ejs']))
+
+        await generateTestFiles(vitestAnswers(false) as any)
+
+        expect(fs.readdir).toBeCalledTimes(1)
+        expect(vi.mocked(fs.writeFile).mock.calls.map(([file]) => file)).not.toContain(path.join('/tests', 'fixtures.ts'))
+    })
+})
+
 test.each(['vue', 'preact'])('npmInstall installs %s for its preset', async (preset) => {
     vi.mocked(installPackages).mockClear()
     await npmInstall({
@@ -894,5 +945,12 @@ describe('detectPackageManager', () => {
     ])('detects %j as %s', (userAgent, pm) => {
         vi.stubEnv('npm_config_user_agent', userAgent)
         expect(detectPackageManager()).toBe(pm)
+    })
+})
+
+describe('getFrameworkPeerPackages', () => {
+    it('returns the vitest peer for vitest and nothing for mocha', () => {
+        expect(getFrameworkPeerPackages('vitest')).toEqual(['vitest'])
+        expect(getFrameworkPeerPackages('mocha')).toEqual([])
     })
 })

@@ -11,7 +11,8 @@ export default class DevToolsService implements Services.ServiceInstance {
     private _command: CommandHandler[] = []
     private _browser?: WebdriverIO.Browser | WebdriverIO.MultiRemoteBrowser
 
-    constructor (private _options: DevtoolsConfig) {}
+    // WebdriverIO gives each service its options first; this service reads none of them now
+    constructor (_options: DevtoolsConfig) {}
 
     async before (
         caps: Capabilities.RequestedStandaloneCapabilities | Capabilities.RequestedMultiRemoteCapabilities,
@@ -115,7 +116,7 @@ export default class DevToolsService implements Services.ServiceInstance {
             }
 
             const session = await page.target().createCDPSession()
-            const cmd = new CommandHandler(session, page, this._options, browser)
+            const cmd = new CommandHandler(session, page, browser)
             await cmd._initCommand()
             this._command.push(cmd)
         }

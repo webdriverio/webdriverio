@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
+import { EventEmitter } from 'node:events'
 import type { ChildProcess } from 'node:child_process'
 import { WritableStreamBuffer } from 'stream-buffers'
 import { describe, expect, it, vi } from 'vitest'
@@ -213,6 +214,62 @@ describe('handleExit', () => {
         worker['_handleExit'](null, 'SIGKILL')
 
         expect(log.error).not.toBeCalled()
+    })
+})
+
+describe('outputClosed', () => {
+    it('is pending from the exit of the worker process until its output streams are closed', async () => {
+        const childProcess = Object.assign(new EventEmitter(), { kill: vi.fn(), stdout: null, stderr: null })
+        forkMock.mockReturnValueOnce(childProcess as never)
+        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        await worker.startProcess()
+        expect(worker.outputClosed).toBeUndefined()
+
+        childProcess.emit('exit', 0, null)
+        expect(worker.isBusy).toBe(false)
+        const onClosed = vi.fn()
+        const closed = worker.outputClosed!.then(onClosed)
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(onClosed).not.toHaveBeenCalled()
+
+        childProcess.emit('close', 0, null)
+        await closed
+        expect(worker.outputClosed).toBeUndefined()
+    })
+})
+
+describe('interrupt', () => {
+    it('should ask the worker to stop and keep the child process', () => {
+        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const childProcess = { connected: true, send: vi.fn(), kill: vi.fn() }
+        worker.childProcess = childProcess as unknown as ChildProcess
+
+        worker.interrupt()
+
+        expect(childProcess.send).toHaveBeenCalledWith(expect.objectContaining({ cid: '0-3', command: 'interrupt' }))
+        expect(childProcess.kill).not.toHaveBeenCalled()
+        // the worker can still be force killed if it doesn't exit
+        expect(worker.childProcess).toBe(childProcess)
+    })
+
+    it('should send SIGINT if the worker can not receive messages anymore', () => {
+        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const childProcess = { connected: false, send: vi.fn(), kill: vi.fn() }
+        worker.childProcess = childProcess as unknown as ChildProcess
+
+        worker.interrupt()
+
+        expect(childProcess.send).not.toHaveBeenCalled()
+        expect(childProcess.kill).toHaveBeenCalledWith('SIGINT')
+    })
+
+    it('should handle a missing or failing child process gracefully', () => {
+        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        worker.childProcess = undefined
+        expect(() => worker.interrupt()).not.toThrow()
+
+        worker.childProcess = { connected: true, send: vi.fn(() => { throw new Error('channel closed') }) } as unknown as ChildProcess
+        expect(() => worker.interrupt()).not.toThrow()
     })
 })
 

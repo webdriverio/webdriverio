@@ -26,7 +26,26 @@ const NPM_COMMAND = /^win/.test(process.platform) ? 'npm.cmd' : 'npm'
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url))
 
-process.on('SIGINT', () => printAndExit(undefined, 'SIGINT'))
+/**
+ * Scoped to `fn`: @wdio/cli imports this package in-process, so a listener that outlives an
+ * interactive prompt would pre-empt the launcher's graceful shutdown that ends the WebDriver sessions.
+ * Inquirer re-raises Ctrl+C as SIGINT on the process, and the prompt itself rejects with
+ * ExitPromptError, so both are mapped to the goodbye exit.
+ */
+export async function withSigintExit<T>(fn: () => Promise<T>): Promise<T> {
+    const onSigint = () => printAndExit(undefined, 'SIGINT')
+    process.on('SIGINT', onSigint)
+    try {
+        return await fn()
+    } catch (err) {
+        if ((err as Error)?.name === 'ExitPromptError') {
+            onSigint()
+        }
+        throw err
+    } finally {
+        process.removeListener('SIGINT', onSigint)
+    }
+}
 
 /**
  * to resolve properly during WDIO unit tests we need resolve the template root dir
@@ -104,7 +123,7 @@ export function convertPackageHashToObject(pkg: string, hash = '$--$'): Supporte
 export async function getAnswers(yes: boolean, flagAnswers: Partial<Questionnair> = {}): Promise<Questionnair> {
     const answers = yes
         ? await getDefaultAnswers(flagAnswers)
-        : await promptAnswers(flagAnswers)
+        : await withSigintExit(() => promptAnswers(flagAnswers))
     assertAnswerFlagsApply(flagAnswers, answers)
     return answers
 }
@@ -516,6 +535,13 @@ const APPIUM_DRIVERS = {
 } as const
 
 /**
+ * the packages a framework's adapter needs next to it in the project
+ */
+export function getFrameworkPeerPackages(framework: string) {
+    return framework === 'vitest' ? ['vitest'] : []
+}
+
+/**
  * run npm install only if required by the user
  */
 export async function npmInstall(parsedAnswers: ParsedAnswers, npmTag: string) {
@@ -584,6 +610,8 @@ export async function npmInstall(parsedAnswers: ParsedAnswers, npmTag: string) {
     if (parsedAnswers.framework === 'jasmine' && parsedAnswers.isUsingTypeScript) {
         parsedAnswers.packagesToInstall.push('@types/jasmine')
     }
+
+    parsedAnswers.packagesToInstall.push(...getFrameworkPeerPackages(parsedAnswers.framework))
 
     /**
      * add TypeScript dependencies; the generated tests import @wdio/globals in JavaScript too
@@ -740,12 +768,12 @@ export async function runAppiumInstaller(parsedAnswers: ParsedAnswers, yes = fal
         )
     }
 
-    const answer = await inquirer.prompt({
+    const answer = await withSigintExit(() => inquirer.prompt({
         name: 'continueWithAppiumSetup',
         message: 'Continue with Appium setup using appium-installer (https://github.com/AppiumTestDistribution/appium-installer)?',
         type: 'confirm',
         default: true
-    })
+    }))
 
     if (!answer.continueWithAppiumSetup) {
         return console.log(
@@ -923,29 +951,49 @@ async function generateSerenityExamples(answers: ParsedAnswers): Promise<void> {
 }
 /* c8 ignore stop */
 
+const VITEST_FIXTURES_TEMPLATE = 'fixtures.js.ejs'
+
 async function generateLocalRunnerTestFiles(answers: ParsedAnswers) {
     const testFiles = answers.framework === 'cucumber'
         ? [path.join(TEMPLATE_ROOT_DIR, 'cucumber')]
-        : [path.join(TEMPLATE_ROOT_DIR, 'mochaJasmine')]
+        : [path.join(TEMPLATE_ROOT_DIR, answers.framework === 'vitest' ? 'vitest' : 'mochaJasmine')]
 
     if (answers.usePageObjects) {
         testFiles.push(path.join(TEMPLATE_ROOT_DIR, 'pageobjects'))
     }
 
+    const fixturesDir = path.dirname(answers.destSpecRootPath)
+    const toModuleId = (relativePath: string) => {
+        const posixPath = relativePath.replaceAll(path.sep, '/')
+        return posixPath.startsWith('.') ? posixPath : `./${posixPath}`
+    }
+    const templateData = answers.framework === 'vitest'
+        ? {
+            answers,
+            // vitest's CJS entry throws on require(), so its examples are ESM even in CJS projects
+            _: new EjsHelpers({ useEsm: true, useTypeScript: answers.isUsingTypeScript }),
+            fixturesImport: toModuleId(path.relative(answers.destSpecRootPath, path.join(fixturesDir, 'fixtures'))),
+            pageObjectsImport: toModuleId(path.relative(fixturesDir, answers.destPageObjectRootPath)),
+        }
+        : { answers }
+
     const files = (await Promise.all(testFiles.map(readDir)))
         .flat()
         .filter((file) => file.endsWith('.ejs') || file.endsWith('.feature'))
+        .filter((file) => answers.usePageObjects || !file.endsWith(VITEST_FIXTURES_TEMPLATE))
 
     await Promise.all(files.map(async (file) => {
-        const renderedTpl = await renderFile(file, { answers })
+        const renderedTpl = await renderFile(file, templateData)
         const isJSX = answers.preset && TSX_BASED_FRAMEWORKS.includes(answers.preset)
         const fileEnding = (answers.isUsingTypeScript ? '.ts' : '.js') + (isJSX ? 'x' : '')
         const destPath = (
             file.endsWith('page.js.ejs')
                 ? path.join(answers.destPageObjectRootPath, path.basename(file))
-                : file.includes('step_definition')
-                    ? path.join(answers.destStepRootPath, path.basename(file))
-                    : path.join(answers.destSpecRootPath, path.basename(file))
+                : file.endsWith(VITEST_FIXTURES_TEMPLATE)
+                    ? path.join(fixturesDir, path.basename(file))
+                    : file.includes('step_definition')
+                        ? path.join(answers.destStepRootPath, path.basename(file))
+                        : path.join(answers.destSpecRootPath, path.basename(file))
         ).replace(/\.ejs$/, '').replace(/\.js$/, fileEnding)
 
         await fs.mkdir(path.dirname(destPath), { recursive: true })

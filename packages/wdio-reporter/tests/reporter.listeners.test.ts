@@ -1,4 +1,4 @@
-import { describe, expect, vi, it, afterEach, beforeEach } from 'vitest'
+import { describe, expect, vi, it, afterEach, beforeEach, onTestFinished } from 'vitest'
 
 import WDIOReporter from '../src/index.js'
 import tmp from 'tmp'
@@ -1230,5 +1230,64 @@ describe('WDIOReporter process listeners', () => {
 
         expect(() => r.emit('runner:end', { failures: 0, retries: 0 })).toThrow()
         expect(counts()).toEqual(before)
+    })
+})
+
+describe('an onRunnerEnd that returns a promise', () => {
+    // where @wdio/runner finds the promise, see `waitForSync` in packages/wdio-runner/src/reporter.ts
+    const RUNNER_END_WORK = Symbol.for('wdio.reporter.runnerEndWork')
+    const runnerEndWork = (reporter: WDIOReporter) => (reporter as unknown as Record<symbol, Promise<void> | undefined>)[RUNNER_END_WORK]
+    const end = (reporter: WDIOReporter) => {
+        reporter.emit('runner:start', { cid: '0-0', capabilities: {}, specs: ['/foo/bar.js'] } as any)
+        reporter.emit('runner:end', { failures: 0, retries: 0 })
+    }
+
+    it('has the property for the runner, with no promise for an onRunnerEnd that returns nothing', () => {
+        const reporter = new WDIOReporter({ logFile: tmp.fileSync().name })
+        expect(RUNNER_END_WORK in reporter).toBe(true)
+        end(reporter)
+        expect(runnerEndWork(reporter)).toBeUndefined()
+    })
+
+    it('keeps the promise until it settles', async () => {
+        let finish!: () => void
+        class AsyncReporter extends WDIOReporter {
+            async onRunnerEnd () {
+                await new Promise<void>((resolve) => { finish = resolve })
+            }
+        }
+        const reporter = new AsyncReporter({ logFile: tmp.fileSync().name })
+        end(reporter)
+
+        const work = runnerEndWork(reporter)
+        expect(work).toBeInstanceOf(Promise)
+        const onDone = vi.fn()
+        void work!.then(onDone)
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(onDone).not.toHaveBeenCalled()
+
+        finish()
+        await work
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(runnerEndWork(reporter)).toBeUndefined()
+    })
+
+    it('settles when onRunnerEnd rejects and leaves the rejection unhandled as before', async () => {
+        const error = new Error('could not write the report')
+        class FailingReporter extends WDIOReporter {
+            async onRunnerEnd () {
+                throw error
+            }
+        }
+        const onUnhandled = vi.fn()
+        process.on('unhandledRejection', onUnhandled)
+        onTestFinished(() => { process.off('unhandledRejection', onUnhandled) })
+
+        const reporter = new FailingReporter({ logFile: tmp.fileSync().name })
+        end(reporter)
+        await expect(runnerEndWork(reporter)).resolves.toBeUndefined()
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(onUnhandled).toHaveBeenCalledWith(error, expect.any(Promise))
+        expect(runnerEndWork(reporter)).toBeUndefined()
     })
 })

@@ -12,6 +12,7 @@ import logger from '@wdio/logger'
 import runnerTransformStream from './transformStream.js'
 import ReplQueue from './replQueue.js'
 import RunnerStream from './stdStream.js'
+import { INTERRUPT_COMMAND } from './constants.js'
 
 const log = logger('@wdio/local-runner')
 const replQueue = new ReplQueue()
@@ -199,6 +200,14 @@ export default class WorkerInstance extends EventEmitter implements Workers.Work
     isMultiRemote?: boolean
 
     isBusy = false
+    /**
+     * Set from the exit of the worker process until its stdout and stderr are read to their
+     * end. The process can exit with output still in its pipes, so a launcher that exits
+     * right after the last worker waits for this first.
+     */
+    outputClosed?: Promise<void>
+    /** resolves when Node has read stdout and stderr of a worker process to their end */
+    #outputEnd = new WeakMap<ChildProcess, Promise<void>>()
     isKilled = false
     isReady: Promise<boolean>
     isSetup: Promise<boolean>
@@ -298,6 +307,10 @@ export default class WorkerInstance extends EventEmitter implements Workers.Work
         childProcess.on('message', this._handleMessage.bind(this))
         childProcess.on('error', this._handleError.bind(this))
         childProcess.on('exit', this._handleExit.bind(this))
+        // Node emits `close` after `exit`, once the stdio streams of the process have ended
+        this.#outputEnd.set(childProcess, new Promise<void>((resolve) => {
+            childProcess.on('close', () => resolve())
+        }))
 
         /* istanbul ignore if */
         if (!process.env.WDIO_UNIT_TESTS) {
@@ -451,10 +464,44 @@ export default class WorkerInstance extends EventEmitter implements Workers.Work
             log.debug(`Runner ${cid} finished with exit code ${resolvedExitCode}`)
         }
 
+        const outputEnd = childProcess && this.#outputEnd.get(childProcess)
+        if (outputEnd) {
+            const outputClosed = this.outputClosed = outputEnd.then(() => {
+                if (this.outputClosed === outputClosed) {
+                    this.outputClosed = undefined
+                }
+            })
+        }
+
         this.emit('exit', { cid, exitCode: resolvedExitCode, specs, retries, signal })
 
         if (childProcess) {
             childProcess.kill('SIGTERM')
+        }
+    }
+
+    /**
+     * Ask the worker to stop the way it does on ctrl+c: it gets `SHUTDOWN_TIMEOUT` ms to
+     * finish reporting and then exits with code 130. The request is sent as a message, as
+     * a signal ends the process at once on Windows. Unlike `kill` this keeps the reference
+     * to the child process, so a worker that doesn't react can still be force killed.
+     */
+    interrupt(): void {
+        const { cid, childProcess, configFile, capabilities, specs, retries } = this
+        if (!childProcess) {
+            log.debug(`Worker ${cid} has no child process to interrupt`)
+            return
+        }
+
+        log.info(`Interrupting worker ${cid}`)
+        try {
+            if (childProcess.connected) {
+                childProcess.send(<Workers.WorkerCommand>{ cid, command: INTERRUPT_COMMAND, configFile, args: {}, caps: capabilities, specs, retries })
+            } else {
+                childProcess.kill('SIGINT')
+            }
+        } catch (err) {
+            log.warn(`Failed to interrupt worker ${cid}:`, err)
         }
     }
 
