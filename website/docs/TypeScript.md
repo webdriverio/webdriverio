@@ -32,7 +32,7 @@ NODE_OPTIONS="--conditions=development" npx wdio run ./wdio.conf.ts
 
 On Windows, set the variable with `$env:NODE_OPTIONS = "--conditions=development"` in PowerShell before running the command, or use a tool like [`cross-env`](https://www.npmjs.com/package/cross-env). To enable more than one condition, repeat the flag, e.g. `--conditions=development --conditions=custom`. If you already set `NODE_OPTIONS`, append the flag to the existing value instead of replacing it.
 
-Setting the variable in the environment applies the condition to the `wdio.conf.ts` file, everything it imports, and all worker processes. If only your test files need the condition, you can set it through `runnerEnv` in your config instead:
+Setting the variable in the environment applies the condition to the `wdio.conf.ts` file, everything it imports, and all worker processes. If only your test files need the condition and you use Mocha, Jasmine or Cucumber, you can set it through `runnerEnv` in your config instead:
 
 ```ts title="wdio.conf.ts"
 export const config: WebdriverIO.Config = {
@@ -43,7 +43,7 @@ export const config: WebdriverIO.Config = {
 }
 ```
 
-Note that `runnerEnv` only affects worker processes. It has no effect on the config file or its imports, since WebdriverIO has to load the config before it can read `runnerEnv`.
+Note that `runnerEnv` only affects worker processes. It has no effect on the config file or its imports, since WebdriverIO has to load the config before it can read `runnerEnv`. It also doesn't work with the [Vitest framework](vitest-framework): Vitest starts its own workers and only receives `runnerEnv` after they are running, which is too late for Node.js to apply the flag. In both cases set `NODE_OPTIONS` when starting `wdio` as shown above.
 
 See the Node.js documentation on [resolving user conditions](https://nodejs.org/api/packages.html#resolving-user-conditions) for how conditions select package exports.
 
