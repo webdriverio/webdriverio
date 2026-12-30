@@ -30,7 +30,7 @@ Pass the condition through `NODE_OPTIONS` instead:
 NODE_OPTIONS="--conditions=development" npx wdio run ./wdio.conf.ts
 ```
 
-On Windows, set the variable with `$env:NODE_OPTIONS = "--conditions=development"` in PowerShell before running the command, or use a tool like [`cross-env`](https://www.npmjs.com/package/cross-env). To enable more than one condition, repeat the flag, e.g. `--conditions=development --conditions=custom`.
+On Windows, set the variable with `$env:NODE_OPTIONS = "--conditions=development"` in PowerShell before running the command, or use a tool like [`cross-env`](https://www.npmjs.com/package/cross-env). To enable more than one condition, repeat the flag, e.g. `--conditions=development --conditions=custom`. If you already set `NODE_OPTIONS`, append the flag to the existing value instead of replacing it.
 
 Setting the variable in the environment applies the condition to the `wdio.conf.ts` file, everything it imports, and all worker processes. If only your test files need the condition, you can set it through `runnerEnv` in your config instead:
 
