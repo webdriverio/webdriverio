@@ -11,7 +11,7 @@ import { downloadFromGitHub, getRootDir } from '@wdio/repo-utils'
  */
 export const MOBILECLI_DOCS_CONFIG = {
     githubRepo: 'webdriverio/driver',
-    docsSha: '1989b6ef5ad19ddb599e3760cbe1bb0c036f257a',
+    docsSha: '5b42ec463244ad070cd0129672dd2b4ef90ca039',
     docsSourceDir: 'packages/mobilecli-driver/docs',
     websiteDocsPath: ['website', 'docs', 'mobile-testing'],
     publishedUrl: '/docs/mobile-testing/mobilecli',
