@@ -55,6 +55,14 @@ updates:
     - dependency-name: "react-dom"
       update-types: ["version-update:semver-major"]
   groups:
+    # The langchain packages need each other's new versions (peer ranges), so a
+    # patch or minor group alone fails. Dependabot uses the first group that
+    # matches, so this group stays first.
+    langchain:
+      patterns:
+        - "langchain"
+        - "@langchain/*"
+        - "deepagents"
     patch-deps-updates-main:
       update-types:
         - "patch"
