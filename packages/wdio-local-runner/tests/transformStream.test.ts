@@ -35,3 +35,29 @@ test('should ignore debugger messages', async () => {
     const output = await read(runnerTransformStream('0-5', input))
     expect(output).toEqual('[0-5] suite started\n')
 })
+
+test('should keep a multi-byte character that is split across chunks', async () => {
+    const bytes = Buffer.from('smile 😀 done\nnext ü\n')
+    const emoji = bytes.indexOf(Buffer.from('😀'))
+    const umlaut = bytes.indexOf(Buffer.from('ü'))
+    const input = Readable.from([
+        bytes.subarray(0, emoji + 2),
+        bytes.subarray(emoji + 2, umlaut + 1),
+        bytes.subarray(umlaut + 1)
+    ])
+    const output = await read(runnerTransformStream('0-5', input))
+    expect(output).toEqual('[0-5] smile 😀 done\n[0-5] next ü\n')
+})
+
+test('should handle a line break that is split across chunks', async () => {
+    const input = Readable.from([Buffer.from('line 1\r'), Buffer.from('\nline 2\r\n'), Buffer.from('\r\nline 4')])
+    const output = await read(runnerTransformStream('0-5', input))
+    expect(output).toEqual('[0-5] line 1\n[0-5] line 2\n[0-5] \n[0-5] line 4\n')
+})
+
+test('should collect the lines in the aggregator', async () => {
+    const aggregator: string[] = []
+    const input = Readable.from([Buffer.from('line 1\nline'), Buffer.from(' 2\n')])
+    await read(runnerTransformStream('0-5', input, aggregator))
+    expect(aggregator).toEqual(['[0-5] line 1\n', '[0-5] line 2\n'])
+})

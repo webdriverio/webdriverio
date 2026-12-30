@@ -2,6 +2,7 @@ import cssValue from 'css-value'
 import rgb2hex from 'rgb2hex'
 import logger from '@wdio/logger'
 import { isPlainObject } from './isPlainObject.js'
+import { splitGraphemes } from './graphemes.js'
 import { type remote, ELEMENT_KEY } from 'webdriver'
 import { UNICODE_CHARACTERS, WDIO_KIND, getBrowserObject, isLoadedElement, isStaleElementError } from '@wdio/utils'
 import type { ElementReference } from '@wdio/protocols'
@@ -217,7 +218,7 @@ export function checkUnicode(value: string) {
      * by the WebDriver protocol
      */
     if (!Object.prototype.hasOwnProperty.call(UNICODE_CHARACTERS, value)) {
-        return Array.from(new Intl.Segmenter().segment(value), ({ segment }) => segment)
+        return splitGraphemes(value)
     }
 
     return [UNICODE_CHARACTERS[value as keyof typeof UNICODE_CHARACTERS]]
