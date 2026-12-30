@@ -1,4 +1,5 @@
 import { ELEMENT_KEY } from 'webdriver'
+import { sleep } from '@wdio/utils'
 import type { ElementReference } from '@wdio/protocols'
 
 import { getParallelContextStore } from '../../session/context.js'
@@ -29,4 +30,27 @@ export async function locateRelativeXPath(
     return result.nodes
         .filter((node) => Boolean(node.sharedId))
         .map((node) => ({ [ELEMENT_KEY]: node.sharedId as string }))
+}
+
+// Chrome returns `f.UNKNOWN.` sharedIds while a new page loads; Classic fails on them: https://issues.chromium.org/issues/601433069
+const UNKNOWN_CONTEXT_PREFIX = 'f.UNKNOWN.'
+const UNKNOWN_CONTEXT_INTERVAL = 100
+const UNKNOWN_CONTEXT_TIMEOUT = 3000
+
+/**
+ * Locate again while a returned sharedId has no context, up to 3 seconds.
+ */
+export async function locateNodesInKnownContext<T extends { nodes: { sharedId?: string }[] }>(
+    locate: () => Promise<T>
+): Promise<T> {
+    const start = Date.now()
+    let result = await locate()
+    while (
+        result.nodes.some((node) => node.sharedId?.startsWith(UNKNOWN_CONTEXT_PREFIX)) &&
+        Date.now() - start < UNKNOWN_CONTEXT_TIMEOUT
+    ) {
+        await sleep(UNKNOWN_CONTEXT_INTERVAL)
+        result = await locate()
+    }
+    return result
 }
