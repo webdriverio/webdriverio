@@ -60,7 +60,7 @@
     "packageName": "@wdio/mobilecli-service",
     "title": "Mobilecli",
     "location": "packages/mobilecli-service/README.md",
-    "branch": "mobilecli/01-driver",
+    "branch": "feat/mobilecli-driver",
     "githubUrl": "https://github.com/webdriverio/driver",
     "npmUrl": "https://www.npmjs.com/package/@wdio/mobilecli-service"
   },
