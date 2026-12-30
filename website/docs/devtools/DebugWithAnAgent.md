@@ -146,7 +146,7 @@ A typical investigation reads:
 ### Where the trace can come from
 
 - **A zip.** Any trace a DevTools adapter wrote, or a `trace.zip` in the same format from another test tool.
-- **A run's output folder.** When the folder holds artifacts manifests (`devtools-artifacts-<sessionId>.json`), the agent picks the test by its uid and spec file, and opens its final attempt unless you ask for an earlier one. Opened without a test, the folder lists its tests, failed ones first. A folder without a manifest, which is what the Python adapter writes, opens its only zip, or lists its zips when it holds several.
+- **A run's output folder.** When the folder holds artifacts manifests (`devtools-artifacts-<sessionId>.json`), the agent picks the test by its uid and spec file, and opens its final attempt unless you ask for an earlier one. Opened without a test, the folder lists its tests, failed ones first. A folder without a manifest, which is what Selenium for Python writes, opens its only zip, or lists its zips when it holds several.
 - **An https URL.** A trace stored in CI or a bucket, fetched only from hosts you list in `WDIO_MCP_TRACE_HOSTS`. The download is held in memory and never written to disk.
 
 ### From an OpenTelemetry span
