@@ -49,7 +49,7 @@ describe('login', function () {
 })
 ```
 
-The adapter needs Node.js 22.23.4+, 24.22.1+ or 26.12.1+ and `selenium-webdriver` 4.8 or later. The Jest, Cucumber and plain-script setups are on the [Selenium DevTools](/docs/devtools/selenium#setup) page.
+The adapter needs Node.js 22.23.4+, 24.22.1+ or 26.15.1+ and `selenium-webdriver` 4.8 or later. The Jest, Cucumber and plain-script setups are on the [Selenium DevTools](/docs/devtools/selenium#setup) page.
 
 </TabItem>
 <TabItem value="python" label="Python">
@@ -87,7 +87,7 @@ def test_login(driver):
     assert "You logged into a secure area" in flash.text
 ```
 
-The adapter needs Python 3.10+, `selenium>=4.44`, and Node.js 22.23.4+, 24.22.1+ or 26.12.1+ on `PATH`, because the dashboard backend is a Node application. The plain-script setup is on the [Selenium DevTools](/docs/devtools/selenium#setup) page.
+The adapter needs Python 3.10+, `selenium>=4.44`, and Node.js 22.23.4+, 24.22.1+ or 26.15.1+ on `PATH`, because the dashboard backend is a Node application. The plain-script setup is on the [Selenium DevTools](/docs/devtools/selenium#setup) page.
 
 </TabItem>
 </Tabs>
