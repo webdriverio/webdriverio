@@ -53,7 +53,7 @@ All of these work the same in the [trace player](/docs/devtools/trace-player).
 - **[Metadata](/docs/devtools/wdio/metadata)** — Session capabilities, environment, and timing per browser session
 - **[TestLens](/docs/devtools/wdio/testlens)** — Navigate to source code with intelligent code navigation
 - **[Multi-Framework Support](/docs/devtools/wdio/multi-framework-support)** — Works with Mocha, Jasmine, and Cucumber
-- **Rerun on save**: With the switch in the tree's toolbar on, saving a test file reruns what was last rerun, or all the file's suites when none of them was. When the save renamed that test, its whole suite reruns. After **Run 3 failed**, saving a helper reruns the tests that still fail, and saving a test file only those of them in that file. The **Parallel** switch applies here too
+- **Watch**: Once you rerun a test, each save of its file, or of a file beside the run's sources, runs it again. Saving another test file runs all of that file's suites instead, and when the save renamed the test, its whole suite reruns. After **Run 3 failed**, saving a helper reruns the tests that still fail, and saving a test file only those of them in that file. Until you rerun something, a save starts nothing. The **Parallel** switch applies here too. Turn Watch off with `watch: false` in the config; do so when you run WebdriverIO with its own `--watch`, or a save can run twice
 - **Result in the browser tab**: The tab's title shows the run's progress and its result, and the icon carries a small mark for it, so it can stay in the background
 - **[Session Screencast](/docs/devtools/wdio/screencast)** — Automatic video recording of browser sessions
 

@@ -24,6 +24,7 @@ Pass options the way each adapter takes them:
 | `warmReruns` | `boolean` | `true` | Run the dashboard's reruns in a browser session kept open for each spec file. WebdriverIO, live mode only: Mocha and Jasmine with one capability on the local runner. See [Interactive Test Rerunning](/docs/devtools/wdio/interactive-test-rerunning). |
 | `recordOrder` | `boolean` | `false` | Record the order in which each page saw its `fetch`/XHR answers, timers, animation frames and input events, and where each test command fell in it (one extra page call per command), kept with a preserved test and in trace files. Replay network then replays in that order. In Python it is `record_order`. [Recording the order of page events](/docs/devtools/wdio/preserve-and-rerun#recording-the-order-of-page-events) |
 | `parallel` | `number` | `3` | Live mode: how many suites the dashboard runs at once with its Parallel switch on. `1` hides the switch. With WebdriverIO the default is never more than the config's `maxInstances`. In Python it is `devtools_parallel` |
+| `watch` | `boolean` | `true` | Live mode: run what the dashboard reran last again each time a source file is saved. In Python it is `devtools_watch` |
 
 ## Masking options
 
