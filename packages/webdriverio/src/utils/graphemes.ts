@@ -1,11 +1,27 @@
-let segmenter: Intl.Segmenter | undefined
+/**
+ * `Intl.Segmenter` is newer than what the browser bundle is compiled for. It is missing in
+ * Firefox before v125, which the browser runner supports. It is therefore typed here and only
+ * used if the environment has it.
+ */
+interface GraphemeSegmenter {
+    segment (input: string): Iterable<{ segment: string }>
+}
+type GraphemeSegmenterConstructor = new () => GraphemeSegmenter
+
+let segmenter: GraphemeSegmenter | undefined
+
+function getSegmenterConstructor () {
+    const intl = typeof Intl !== 'undefined'
+        ? Intl as { Segmenter?: GraphemeSegmenterConstructor }
+        : undefined
+    return typeof intl?.Segmenter === 'function' ? intl.Segmenter : undefined
+}
 
 /**
- * `Intl.Segmenter` is not available in every environment WebdriverIO runs in, e.g. in
- * Firefox before v125 when running through the browser runner
+ * check if the environment is able to split a string into its graphemes
  */
 export function canSegmentGraphemes () {
-    return typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    return Boolean(getSegmenterConstructor())
 }
 
 /**
@@ -15,9 +31,10 @@ export function canSegmentGraphemes () {
  * @return        list of graphemes, or of code points if the environment can't segment graphemes
  */
 export function splitGraphemes (value: string): string[] {
-    if (!canSegmentGraphemes()) {
+    const Segmenter = getSegmenterConstructor()
+    if (!Segmenter) {
         return Array.from(value)
     }
-    segmenter ??= new Intl.Segmenter()
+    segmenter ??= new Segmenter()
     return Array.from(segmenter.segment(value), ({ segment }) => segment)
 }
