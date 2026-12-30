@@ -119,6 +119,13 @@
         "mustInclude": ["mode: 'trace'"]
     },
     {
+        "id": "debug-with-agent",
+        "task": "Let a coding agent find why a test failed by querying its trace through the MCP server",
+        "query": "mcp agent debug failed test trace",
+        "pages": ["/docs/devtools/debug-with-an-agent"],
+        "mustInclude": ["trace_open", "WDIO_MCP_TRACE_ROOTS"]
+    },
+    {
         "id": "debug-ci-failure",
         "task": "Find out why a WebdriverIO test fails only in CI",
         "query": "test fails only in CI debug",

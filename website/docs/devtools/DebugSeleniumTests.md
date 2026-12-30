@@ -257,7 +257,7 @@ pytest --devtools-trace-granularity test --devtools-trace-policy on tests/
 
 ## Hand a failure to a coding agent
 
-Every trace contains `transcript.md`, a Markdown summary of the test's commands with their selectors, values and errors. Point your agent at the failed test's trace and ask it to read `transcript.md` first, or click **Copy** on the player's **Transcript** tab to paste the transcript and the failing errors into a chat.
+Every trace contains `transcript.md`, a Markdown summary of the test's commands with their selectors, values and errors. Point your agent at the failed test's trace and ask it to read `transcript.md` first, or click **Copy** on the player's **Transcript** tab to paste the transcript and the failing errors into a chat. To let the agent query the trace a piece at a time instead, with passwords and credential headers masked, give it the trace tools of the WebdriverIO MCP server: see [Debug with a Coding Agent](/docs/devtools/debug-with-an-agent).
 
 ## Troubleshooting
 
