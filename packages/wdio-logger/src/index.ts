@@ -90,6 +90,8 @@ function cacheLogLine (line: string) {
     // always keep the newest line, also when it alone is longer than the limit
     while (logCacheLength > MAX_LOG_CACHE_LENGTH && logCacheStart < logCache.length - 1) {
         logCacheLength -= logCache[logCacheStart].length
+        // let go of the dropped line now, the array itself is only shortened below
+        logCache[logCacheStart] = ''
         logCacheStart++
     }
     // release the dropped lines once they are the bigger part of the array
