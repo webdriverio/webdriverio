@@ -19,6 +19,7 @@ When you run your tests, the DevTools UI automatically opens in an external brow
 
 - **[Interactive Test Rerunning & Visualization](/docs/devtools/wdio/interactive-test-rerunning)** — Real-time browser previews with test rerunning
 - **[Preserve & Rerun (Compare)](/docs/devtools/wdio/preserve-and-rerun)** — Snapshot a failing test, rerun it, and diff the two runs side-by-side
+- **[An AI on the run (`mcp: true`)](/docs/devtools/debug-with-an-agent#follow-a-live-run)**: an AI such as Claude Code or Cursor reads the run while it happens and can rerun, preserve and compare a failed test, through `npx -y -p @wdio/devtools-backend devtools-mcp`
 - **[Console Logs](/docs/devtools/wdio/console-logs)** — Capture and inspect browser console output
 - **[Network Logs](/docs/devtools/wdio/network-logs)** — Monitor API calls and network activity
 - **[Metadata](/docs/devtools/wdio/metadata)** — Session capabilities, environment, and timing per browser session

@@ -17,6 +17,7 @@ Pass options the way each adapter takes them:
 | Option | Type / values | Default | Notes |
 |---|---|---|---|
 | `mode` | `'live' \| 'trace'` | `'live'` | `'live'` opens the DevTools UI dashboard; `'trace'` skips it and writes a portable artifact. The two are mutually exclusive. |
+| `mcp` | `boolean` | `false` | Live mode: let an AI client use the dashboard over MCP, through `npx -y -p @wdio/devtools-backend devtools-mcp` or at `http://localhost:<port>/mcp` (see [Follow a live run](/docs/devtools/debug-with-an-agent#follow-a-live-run)). Needs a loopback `hostname`; only a caller on this machine is answered. |
 | `port` | `number` | `3000` (a free port is used if it is taken) | Port the DevTools UI / backend binds to. Live mode only. |
 | `hostname` | `string` | `'localhost'` | Hostname the server binds to. Live mode only. |
 | `screencast` | `ScreencastOptions` | `{ enabled: false }` | Continuous session video (`.webm`). Live mode only — for trace mode use `video`. Includes `maxBufferFrames` (default `2000`), the cap on frames held in memory. See [Screencast](/docs/devtools/wdio/screencast). |
