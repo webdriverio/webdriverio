@@ -161,7 +161,7 @@ WebdriverIO هو إطار عمل لأتمتة الاختبارات، لاختب�
 - [@wdio/repo-utils](https://github.com/webdriverio/webdriverio/tree/main/infra/utils) - دوال مساعدة مشتركة وبيانات وصفية للبروتوكولات تستخدمها حزم البنية التحتية الأخرى
 - [@wdio/bidi-codegen](https://github.com/webdriverio/webdriverio/tree/main/infra/bidiCodegen) - توليد أنواع TypeScript وتعريفات بروتوكول WebDriver Bidi من مواصفة W3C CDDL
 - [@wdio/docs](https://github.com/webdriverio/webdriverio/tree/main/infra/docs) - توليد موقع الوثائق
-- [@wdio/release](https://github.com/webdriverio/webdriverio/tree/main/infra/release) - توليد سجل التغييرات وإصدارات GitHub والوسوم المشروحة والنسخ الاحتياطية لطلبات السحب
+- [@wdio/release](https://github.com/webdriverio/webdriverio/tree/main/infra/release) - توليد سجل التغييرات وإصدارات GitHub والوسوم المشروحة ونقل التغييرات إلى فروع الإصدارات السابقة
 - [@wdio/create-package](https://github.com/webdriverio/webdriverio/tree/main/infra/createPackage) - هيكلة حزمة جديدة من نوع مُبلِّغ أو خدمة أو مشغّل أو إطار عمل
 - [@wdio/depcheck](https://github.com/webdriverio/webdriverio/tree/main/infra/depcheck) - فحص الحزم الفرعية بحثًا عن اعتماديات مفقودة
 
