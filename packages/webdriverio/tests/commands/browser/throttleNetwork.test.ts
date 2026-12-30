@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { expect, test, beforeEach, vi } from 'vitest'
+import { describe, expect, test, beforeEach, vi } from 'vitest'
 import puppeteer from 'puppeteer-core'
 
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -125,13 +125,7 @@ test('should apply throttling to registered service workers', async () => {
     })
 })
 
-test('should send later conditions on the same sessions so that they replace the earlier ones', async () => {
-    const browser = await remote({
-        capabilities: {
-            browserName: 'devtools'
-        }
-    })
-
+describe('sessions', () => {
     const createTarget = (type: string) => {
         const sessions: { send: ReturnType<typeof vi.fn> }[] = []
         return {
@@ -144,23 +138,60 @@ test('should send later conditions on the same sessions so that they replace the
             })
         }
     }
-    const pageTarget = createTarget('page')
-    const serviceWorkerTarget = createTarget('service_worker')
-    const puppeteerMock = new (puppeteer as any).PuppeteerMock()
-    puppeteerMock.pages = vi.fn().mockResolvedValue([{ target: () => pageTarget }])
-    puppeteerMock.targets = vi.fn().mockReturnValue([pageTarget, serviceWorkerTarget])
-    vi.mocked(puppeteer.connect).mockResolvedValue(puppeteerMock)
 
-    await browser.throttleNetwork('offline')
-    await browser.throttleNetwork('online')
-
-    for (const { sessions } of [pageTarget, serviceWorkerTarget]) {
-        expect(sessions).toHaveLength(1)
-        const conditions = sessions[0].send.mock.calls
-            .filter(([method]) => method === 'Network.emulateNetworkConditions')
-            .map(([, params]) => params.offline)
-        expect(conditions).toEqual([true, false])
+    const startBrowser = async (pageTarget: object, serviceWorkerTarget: object) => {
+        const puppeteerMock = new (puppeteer as any).PuppeteerMock()
+        puppeteerMock.pages = vi.fn().mockResolvedValue([{ target: () => pageTarget }])
+        puppeteerMock.targets = vi.fn().mockReturnValue([pageTarget, serviceWorkerTarget])
+        vi.mocked(puppeteer.connect).mockResolvedValue(puppeteerMock)
+        return remote({
+            capabilities: {
+                browserName: 'devtools'
+            }
+        })
     }
+
+    const getOfflineValues = (session: { send: ReturnType<typeof vi.fn> }) => session.send.mock.calls
+        .filter(([method]) => method === 'Network.emulateNetworkConditions')
+        .map(([, params]) => params.offline)
+
+    test('should send later conditions on the same sessions so that they replace the earlier ones', async () => {
+        const targets = [createTarget('page'), createTarget('service_worker')] as const
+        const browser = await startBrowser(...targets)
+
+        await browser.throttleNetwork('offline')
+        await browser.throttleNetwork('online')
+
+        for (const { sessions } of targets) {
+            expect(sessions).toHaveLength(1)
+            expect(getOfflineValues(sessions[0])).toEqual([true, false])
+        }
+    })
+
+    test('should share the sessions between calls at the same time', async () => {
+        const targets = [createTarget('page'), createTarget('service_worker')] as const
+        const browser = await startBrowser(...targets)
+
+        await Promise.all([browser.throttleNetwork('offline'), browser.throttleNetwork('offline')])
+        await browser.throttleNetwork('online')
+
+        for (const { sessions } of targets) {
+            expect(sessions).toHaveLength(1)
+            expect(getOfflineValues(sessions[0])).toEqual([true, true, false])
+        }
+    })
+
+    test('should open a new session if an earlier one could not be created', async () => {
+        const pageTarget = createTarget('page')
+        pageTarget.createCDPSession.mockRejectedValueOnce(new Error('ups'))
+        const browser = await startBrowser(pageTarget, createTarget('service_worker'))
+
+        await expect(browser.throttleNetwork('offline')).rejects.toThrow('ups')
+        await browser.throttleNetwork('offline')
+
+        expect(pageTarget.sessions).toHaveLength(1)
+        expect(getOfflineValues(pageTarget.sessions[0])).toEqual([true])
+    })
 })
 
 test('should not touch sessions of non service worker targets', async () => {

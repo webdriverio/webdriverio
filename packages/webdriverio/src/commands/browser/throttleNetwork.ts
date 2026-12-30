@@ -60,8 +60,9 @@ const log = logger('webdriverio:throttleNetwork')
  * Network conditions stay active for as long as the CDP session that set them.
  * Conditions sent on a second session don't replace them, so the browser would
  * stay offline or slow. Keep one session per target and send every change on it.
+ * The promise is stored so that calls at the same time share the session too.
  */
-const throttleSessions = new WeakMap<Target, CDPSession>()
+const throttleSessions = new WeakMap<Target, Promise<CDPSession>>()
 
 const NETWORK_PRESETS = {
     'offline': {
@@ -129,12 +130,15 @@ const NETWORK_PRESETS = {
 const NETWORK_PRESET_TYPES = Object.keys(NETWORK_PRESETS)
 
 async function getThrottleSession (target: Target): Promise<CDPSession> {
-    let session = throttleSessions.get(target)
-    if (!session) {
-        session = await target.createCDPSession()
-        throttleSessions.set(target, session)
+    const session = throttleSessions.get(target) ?? target.createCDPSession()
+    throttleSessions.set(target, session)
+    try {
+        return await session
+    } catch (err) {
+        // let the next call try again
+        throttleSessions.delete(target)
+        throw err
     }
-    return session
 }
 
 export async function throttleNetwork (
