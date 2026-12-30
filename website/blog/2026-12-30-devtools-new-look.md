@@ -56,7 +56,7 @@ A trace from CI opens in the same layout, on the action that failed. The timelin
 
 - **`Cmd`/`Ctrl` + `K`** searches the run: tests, actions, requests and console lines.
 - **Try a selector** on the recorded page and see what it matches, without running the test again.
-- **Rerun on save** runs the test again each time you save its file.
+- **Watch** repeats your last rerun each time you save the file, with nothing to turn on.
 - **The keyboard** gets you everywhere: `↑` and `↓` go from test to test, `F` jumps to the failure, and `?` lists the rest.
 - **A light and a dark theme**, both with readable contrast.
 
