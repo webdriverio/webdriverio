@@ -43,7 +43,7 @@
     "@wdio/types": "workspace:*",
     "aria-query": "^5.3.2",
     "decamelize": "^7.0.0",
-    "deepmerge-ts": "^8.0.0",
+    "deepmerge-ts": "^9.0.0",
     "edgedriver": "^8.0.0",
     "electron-to-chromium": "^1.5.439",
     "geckodriver": "^8.0.0",
