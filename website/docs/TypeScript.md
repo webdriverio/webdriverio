@@ -20,6 +20,32 @@ If you need to set a different path for `tsconfig.json` please set the TSCONFIG_
 
 Alternatively, you can use the [environment variable](https://tsx.is/dev-api/node-cli#custom-tsconfig-json-path) for `tsx`.
 
+#### Custom Export Conditions
+
+If a package uses a custom condition in its `package.json` `exports` or `imports`, for example a monorepo that uses a `development` condition to load TypeScript source instead of built JavaScript, you need to enable that condition in Node.js when starting WebdriverIO. Setting `compilerOptions.customConditions` in your `tsconfig.json` is not enough: it only configures TypeScript's type resolution and [`tsx` does not pick it up](https://github.com/privatenumber/tsx/issues/574) at runtime.
+
+Pass the condition through `NODE_OPTIONS` instead:
+
+```bash
+NODE_OPTIONS="--conditions=development" npx wdio run ./wdio.conf.ts
+```
+
+On Windows, set the variable with `$env:NODE_OPTIONS = "--conditions=development"` in PowerShell before running the command, or use a tool like [`cross-env`](https://www.npmjs.com/package/cross-env). To enable more than one condition, repeat the flag, e.g. `--conditions=development --conditions=custom`.
+
+Setting the variable in the environment applies the condition to the `wdio.conf.ts` file, everything it imports, and all worker processes. If only your test files need the condition, you can set it through `runnerEnv` in your config instead:
+
+```ts title="wdio.conf.ts"
+export const config: WebdriverIO.Config = {
+    // ...
+    runnerEnv: {
+        NODE_OPTIONS: '--conditions=development'
+    }
+}
+```
+
+Note that `runnerEnv` only affects worker processes. It has no effect on the config file or its imports, since WebdriverIO has to load the config before it can read `runnerEnv`.
+
+See the Node.js documentation on [resolving user conditions](https://nodejs.org/api/packages.html#resolving-user-conditions) for how conditions select package exports.
 
 #### Type Checking
 
