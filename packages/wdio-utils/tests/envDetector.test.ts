@@ -513,15 +513,15 @@ describe('sessionEnvironmentDetector', () => {
     it('should detect Android mobile app without upload with BrowserStack Service', function () {
         const capabilities = {
             'bstack:options':
-            {
-                platformName: 'Android',
-                platformVersion: '4.4',
-                deviceName: 'LGVS450PP2a16334',
-                appPackage: 'com.example',
-                appActivity: 'com.example.gui.LauncherActivity',
-                noReset: true,
-                appWaitActivity: 'com.example.gui.LauncherActivity'
-            }
+                {
+                    platformName: 'Android',
+                    platformVersion: '4.4',
+                    deviceName: 'LGVS450PP2a16334',
+                    appPackage: 'com.example',
+                    appActivity: 'com.example.gui.LauncherActivity',
+                    noReset: true,
+                    appWaitActivity: 'com.example.gui.LauncherActivity'
+                }
         }
         const requestedCapabilities = { browserName: '' }
         const { isMobile, isIOS, isAndroid } = sessionEnvironmentDetector({ capabilities, requestedCapabilities })

@@ -14,7 +14,7 @@ import inquirer from 'inquirer'
 import ejs from 'ejs'
 import type { SpawnOptions } from 'node:child_process'
 
-import spawn from 'cross-spawn'
+import { spawn } from 'cross-spawn'
 
 import { COMMUNITY_PACKAGES_WITH_TS_SUPPORT, DEPENDENCIES_INSTALLATION_MESSAGE, pkg, SUPPORTED_PACKAGE_MANAGERS, QUESTIONNAIRE, TESTING_LIBRARY_PACKAGES, usesSerenity } from './constants.js'
 import type { ParsedAnswers, ProjectProps, Questionnair, SupportedPackage } from './types.js'
