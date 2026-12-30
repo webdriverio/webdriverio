@@ -125,6 +125,44 @@ test('should apply throttling to registered service workers', async () => {
     })
 })
 
+test('should send later conditions on the same sessions so that they replace the earlier ones', async () => {
+    const browser = await remote({
+        capabilities: {
+            browserName: 'devtools'
+        }
+    })
+
+    const createTarget = (type: string) => {
+        const sessions: { send: ReturnType<typeof vi.fn> }[] = []
+        return {
+            sessions,
+            type: vi.fn().mockReturnValue(type),
+            createCDPSession: vi.fn().mockImplementation(async () => {
+                const session = { send: vi.fn() }
+                sessions.push(session)
+                return session
+            })
+        }
+    }
+    const pageTarget = createTarget('page')
+    const serviceWorkerTarget = createTarget('service_worker')
+    const puppeteerMock = new (puppeteer as any).PuppeteerMock()
+    puppeteerMock.pages = vi.fn().mockResolvedValue([{ target: () => pageTarget }])
+    puppeteerMock.targets = vi.fn().mockReturnValue([pageTarget, serviceWorkerTarget])
+    vi.mocked(puppeteer.connect).mockResolvedValue(puppeteerMock)
+
+    await browser.throttleNetwork('offline')
+    await browser.throttleNetwork('online')
+
+    for (const { sessions } of [pageTarget, serviceWorkerTarget]) {
+        expect(sessions).toHaveLength(1)
+        const conditions = sessions[0].send.mock.calls
+            .filter(([method]) => method === 'Network.emulateNetworkConditions')
+            .map(([, params]) => params.offline)
+        expect(conditions).toEqual([true, false])
+    }
+})
+
 test('should not touch sessions of non service worker targets', async () => {
     const browser = await remote({
         capabilities: {
