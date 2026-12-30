@@ -740,7 +740,7 @@ The page-side collector is registered at document start through BiDi (`script.ad
 </TabItem>
 <TabItem value="python" label="Python">
 
-There are no prototypes to patch, so the Python adapter wraps the one method every command flows through, plus selenium's wait loop:
+There are no prototypes to patch, so Selenium for Python wraps the one method every command flows through, plus selenium's wait loop:
 
 - **`WebDriver.execute()`** - the single chokepoint every command flows through. Element methods delegate to it too (`self._parent.execute`), so `click`, `send_keys` and `text` are captured by the same wrapper without touching the element classes.
 - **`WebDriverWait.until()` / `until_not()`** - a wait is a client-side loop that `execute` sees only as its polls, so it is patched too: it becomes one row named after what it waited for, with the commands its condition issued nested under it, and a timed-out wait is a failed row carrying the `TimeoutException`. See [Waits](/docs/devtools/wdio/trace-mode#waits).
@@ -756,7 +756,7 @@ The **DOM mutation stream** comes from the same browser-side collector as JavaSc
 
 ## Mobile (Appium)
 
-Appium sessions are captured in live and trace mode, in both languages. A mobile-browser session is captured like a desktop one; a native app gets commands, screenshots and element data from the platform's XML tree, with no DOM: in trace mode each action's element list and accessibility tree are built from the app's page source, read beside its screenshot, which on iOS is most of the capture's cost. The Python adapter sends the page source to the dashboard backend, which builds them when it writes the trace. This adapter decides from the startup capabilities, so a hybrid app's webview half is captured as if it were still native (only the WebdriverIO service follows context switches).
+Appium sessions are captured in live and trace mode, in both languages. A mobile-browser session is captured like a desktop one; a native app gets commands, screenshots and element data from the platform's XML tree, with no DOM: in trace mode each action's element list and accessibility tree are built from the app's page source, read beside its screenshot, which on iOS is most of the capture's cost. Selenium for Python sends the page source to the dashboard backend, which builds them when it writes the trace. This adapter decides from the startup capabilities, so a hybrid app's webview half is captured as if it were still native (only the WebdriverIO service follows context switches).
 
 Try it with `pnpm demo:selenium:mobile` (JavaScript) or `pnpm demo:python:mobile` (Python), run from the root of a built checkout of the devtools repo (setup steps in [Running an example](/docs/devtools/mobile#running-an-example)). `DEVTOOLS_MOBILE_PLATFORM=ios` runs the iOS spec, and `DEVTOOLS_MOBILE=web` drives the device's own browser. Prerequisites are in [`examples/MOBILE.md`](https://github.com/webdriverio/devtools/blob/main/examples/MOBILE.md); see the [Mobile Testing page](/docs/devtools/mobile) for the full mobile reference. A native app's network is captured when the session sets `appium:intercept: true` and Appium runs the appium-interceptor plugin; see [Native app network](/docs/devtools/mobile#native-app-network).
 
