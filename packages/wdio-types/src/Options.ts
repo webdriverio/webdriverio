@@ -168,7 +168,8 @@ export type SauceRegions = 'us' | 'eu' | 'us-west-1' | 'us-east-4' | 'eu-central
 
 export interface WebdriverIO extends WebDriver, Pick<Hooks, 'onReload' | 'beforeCommand' | 'afterCommand'> {
     /**
-     * Define the underlying driver package that executes the WebDriver commands.
+     * Define the driver package that runs the commands: `webdriver` for WebDriver Bidi,
+     * WebDriver and Appium, or `@wdio/mobilecli-driver` for the Mobilecli engine.
      * @default 'webdriver'
      */
     automationProtocol?: string

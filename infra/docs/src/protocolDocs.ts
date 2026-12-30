@@ -9,6 +9,8 @@ import {
     PROTOCOL_API_DESCRIPTION
 } from '@wdio/repo-utils/protocols'
 
+import { getProtocolCommandSupport, type MobilecliSupport } from './mobilecliDocs.js'
+
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url))
 const TEMPLATE_PATH = path.join(__dirname, 'templates')
 
@@ -21,6 +23,11 @@ const eta = new Eta({
 
 export interface ProtocolDocsOptions {
     websiteDir?: string
+    /**
+     * the support list of the Mobilecli engine, for the line about it in
+     * the Support section of a command
+     */
+    mobilecli?: MobilecliSupport
 }
 
 /**
@@ -68,6 +75,7 @@ export function generateProtocolDocs (sidebars: any, options: ProtocolDocsOption
                 description.throwsTags = [] // tbd
                 description.exampleReferences = description.exampleReferences || []
                 description.isMobile = MOBILE_PROTOCOLS.includes(protocolName)
+                description.mobilecli = getProtocolCommandSupport(options.mobilecli, protocolName, description.command)
                 description.customEditUrl = `${repoUrl}/edit/main/packages/wdio-protocols/src/protocols/${protocolName}.ts`
 
                 let protocolNote
