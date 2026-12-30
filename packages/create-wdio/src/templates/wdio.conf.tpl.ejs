@@ -396,10 +396,10 @@ if (answers.isUsingTypeScript) {
     /**
      * Gets executed after all workers got shut down and the process is about to exit. An error
      * thrown in the onComplete hook will result in the test run failing.
-     * @param {object} exitCode 0 - success, 1 - fail
-     * @param {object} config wdio configuration object
-     * @param {Array.<Object>} capabilities list of capabilities details
-     * @param {<Object>} results object containing test results
+     * @param {number} exitCode 0 for success or 1 for failure
+     * @param {object} config WebdriverIO configuration
+     * @param {object|Array} capabilities capabilities for the run
+     * @param {object} results spec job counts (finished, passed, failed and retries)
      */
     // onComplete: function(exitCode, config, capabilities, results) {
     // },
