@@ -85,6 +85,20 @@ describe('utils', () => {
         expect(typeof mobileChromePrototype.installApp.value).toBe('function')
         expect(typeof mobileChromePrototype.getNetworkConnection.value).toBe('function')
 
+        /**
+         * Appium sessions that are not mobile, e.g. with an Appium browser driver,
+         * have the Appium commands too
+         */
+        const appiumPrototype = getPrototype({
+            isChromium, isMobile, isAppium: true, isSauce, isSeleniumStandalone, isIOS, isAndroid
+        })
+        expect(typeof appiumPrototype.performActions.value).toBe('function')
+        expect(typeof appiumPrototype.getAppiumCommands.value).toBe('function')
+        expect(typeof appiumPrototype.getSettings.value).toBe('function')
+        expect(typeof appiumPrototype.sendCommand).toBe('undefined')
+        expect(typeof webdriverPrototype.getAppiumCommands).toBe('undefined')
+        expect(typeof webdriverPrototype.getSettings).toBe('undefined')
+
         const saucePrototype = getPrototype({
             isChromium, isMobile, isSauce: true, isSeleniumStandalone, isIOS, isAndroid
         })

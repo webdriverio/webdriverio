@@ -6,6 +6,8 @@ description: "Add the DevTools debugging UI to a Nightwatch test suite without c
 
 Nightwatch adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools), for debugging Nightwatch.js tests without changing them: a live dashboard and replayable trace files with each step's screenshot, plus the DOM, network requests and console in browsers, or the element tree in native Appium apps.
 
+To find out why a test fails, on your machine or only in CI, follow [Debug Nightwatch Tests](/docs/devtools/debug-nightwatch-tests). This page is the reference for every setup and option.
+
 ## Installation
 
 ```bash

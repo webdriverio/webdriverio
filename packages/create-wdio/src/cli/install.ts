@@ -10,7 +10,8 @@ import {
     addServiceDeps,
     convertPackageHashToObject,
     formatConfigFilePaths,
-    detectPackageManager
+    detectPackageManager,
+    getFrameworkPeerPackages
 } from '../utils.js'
 import { installPackages } from '../install.js'
 import { missingConfigurationPrompt } from './config.js'
@@ -112,7 +113,8 @@ export async function handler(argv: InstallCommandArguments) {
     }
 
     const selectedPackage = supportedInstallations[type].find(({ short }) => short === name) as SupportedPackage
-    const pkgsToInstall = selectedPackage ? [selectedPackage.package] : []
+    const frameworkPeers = type === 'framework' ? getFrameworkPeerPackages(name) : []
+    const pkgsToInstall = selectedPackage ? [selectedPackage.package, ...frameworkPeers] : []
 
     addServiceDeps(selectedPackage ? [selectedPackage] : [], pkgsToInstall, true)
 

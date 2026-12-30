@@ -1,11 +1,50 @@
 import path from 'node:path'
+import { Writable, finished } from 'node:stream'
 import logger from '@wdio/logger'
 import DotReporter from '@wdio/dot-reporter'
 import { initializePlugin } from '@wdio/utils'
 import type { Options, Capabilities, Reporters } from '@wdio/types'
 
+import { sendToParent, hasUnsentParentMessages, parentMessagesSent } from './ipc.js'
+
 const log = logger('@wdio/runner')
 const mochaAllHooks = ['"before all" hook', '"after all" hook']
+
+/**
+ * Where `@wdio/reporter` keeps the promise of an `onRunnerEnd` that is still running.
+ * A reporter has this property when its base class is a `@wdio/reporter` that tracks
+ * that promise. `Symbol.for`, so that it also works with another copy of that package.
+ */
+const RUNNER_END_WORK = Symbol.for('wdio.reporter.runnerEndWork')
+
+type ObservedReporter = Reporters.ReporterInstance & {
+    outputStream?: unknown
+    [RUNNER_END_WORK]?: Promise<void>
+}
+
+/**
+ * the stream of a reporter (its log file) while it holds output that is not written yet
+ */
+function getStreamWithOutput (reporter: ObservedReporter) {
+    const stream = reporter.outputStream
+    return stream instanceof Writable && stream.writableLength > 0 && !stream.destroyed
+        ? stream
+        : undefined
+}
+
+/**
+ * resolves when everything written to the stream so far was handed to the file system
+ */
+function streamFlushed (stream: Writable) {
+    return new Promise<void>((resolve) => {
+        if (stream.writableEnded) {
+            finished(stream, () => resolve())
+            return
+        }
+        // a stream runs its write callbacks in order, so this one runs after all earlier output
+        stream.write('', () => resolve())
+    })
+}
 
 /**
  * BaseReporter
@@ -15,6 +54,8 @@ const mochaAllHooks = ['"before all" hook', '"after all" hook']
 export default class BaseReporter {
     private _reporters: Reporters.ReporterInstance[] = []
     private listeners: ((ev: unknown) => void)[] = []
+    /** the write streams of `getWriteStreamObject`: their output goes to the launcher through `process.send` */
+    #launcherStreams = new WeakSet<object>()
     /** time of the last event, to see that the worker still makes progress */
     lastEventTime = 0
     /** title of the last test or hook that ended, to name where a late error comes from */
@@ -164,13 +205,15 @@ export default class BaseReporter {
      * return write stream object based on reporter name
      */
     getWriteStreamObject (reporter: string) {
-        return {
+        const stream = {
             write: /* istanbul ignore next */ (content: unknown) => this.#emitData({
                 origin: 'reporter',
                 name: reporter,
                 content
             })
         }
+        this.#launcherStreams.add(stream)
+        return stream
     }
 
     /**
@@ -178,7 +221,7 @@ export default class BaseReporter {
      */
     #emitData (payload: unknown) {
         if (typeof process.send === 'function') {
-            return process.send!(payload)
+            return sendToParent(payload)
         }
 
         this.listeners.forEach((fn) => fn(payload))
@@ -186,34 +229,110 @@ export default class BaseReporter {
     }
 
     /**
-     * wait for reporter to finish synchronization, e.g. when sending data asynchronous
-     * to a server (e.g. sumo reporter)
+     * `true` if the runner sees all output of the reporter: an `onRunnerEnd` that returns a
+     * promise, and a stream that is its log file or goes to the launcher. Otherwise, e.g. for a
+     * class that does not extend `@wdio/reporter`, extends a version that does not track
+     * `onRunnerEnd`, or replaced `outputStream`, the runner can only ask `isSynchronised`.
      */
-    waitForSync() {
+    #isObservable (reporter: ObservedReporter) {
+        return RUNNER_END_WORK in reporter && (
+            reporter.outputStream instanceof Writable ||
+            (typeof reporter.outputStream === 'object' && reporter.outputStream !== null && this.#launcherStreams.has(reporter.outputStream))
+        )
+    }
+
+    /**
+     * a promise for the output that is on its way (to a log file or to the launcher),
+     * or `undefined` if there is none
+     */
+    #pendingOutput (reporters: ObservedReporter[]) {
+        const pending: Promise<unknown>[] = []
+        for (const reporter of reporters) {
+            const stream = getStreamWithOutput(reporter)
+            if (stream) {
+                pending.push(streamFlushed(stream))
+            }
+            if (reporter[RUNNER_END_WORK]) {
+                pending.push(reporter[RUNNER_END_WORK])
+            }
+        }
+        if (hasUnsentParentMessages()) {
+            pending.push(parentMessagesSent())
+        }
+        return pending.length ? Promise.all(pending) : undefined
+    }
+
+    /**
+     * Wait until the worker can exit without losing a report: until every reporter is
+     * synchronised (e.g. when sending data asynchronous to a server like the sumo reporter),
+     * wrote its buffered output to its log file, and until the launcher got the reporter
+     * output and other worker messages. `process.exit()` waits for none of these.
+     *
+     * Resolves at once when nothing is pending. A reporter that the runner can not observe
+     * (see `#isObservable`) gets one `reporterSyncInterval` first, as every reporter did
+     * before, because that wait was all the time it had for work it does not report.
+     */
+    async waitForSync () {
         const startTime = Date.now()
-        return new Promise((resolve, reject) => {
-            const interval = setInterval(() => {
-                const unsyncedReporter = this._reporters
-                    .filter((reporter) => !reporter.isSynchronised)
-                    .map((reporter) => reporter.constructor.name)
+        const reporters = this._reporters as ObservedReporter[]
+        const isTimedOut = () => (Date.now() - startTime) > this._config.reporterSyncTimeout!
+        let waitForInterval = reporters.some((reporter) => !this.#isObservable(reporter))
 
-                if ((Date.now() - startTime) > this._config.reporterSyncTimeout! && unsyncedReporter.length) {
-                    clearInterval(interval)
-                    return reject(new Error(`Some reporters are still unsynced: ${unsyncedReporter.join(', ')}`))
-                }
+        while (true) {
+            if (waitForInterval) {
+                await new Promise((resolve) => setTimeout(resolve, this._config.reporterSyncInterval))
+            }
+            waitForInterval = true
 
-                /**
-                 * no reporter are in need to sync anymore, continue
-                 */
-                if (!unsyncedReporter.length) {
-                    clearInterval(interval)
-                    return resolve(true)
-                }
+            const unsyncedReporter = reporters.filter((reporter) => !reporter.isSynchronised)
+            const writingReporter = reporters.filter((reporter) => (
+                !unsyncedReporter.includes(reporter) &&
+                Boolean(getStreamWithOutput(reporter) || reporter[RUNNER_END_WORK])
+            ))
 
+            if (isTimedOut() && (unsyncedReporter.length || writingReporter.length)) {
+                const names = [...unsyncedReporter, ...writingReporter].map((reporter) => reporter.constructor.name)
+                throw new Error(`Some reporters are still unsynced: ${names.join(', ')}`)
+            }
+
+            /**
+             * `isSynchronised` is a getter, so ask again after the interval
+             */
+            if (unsyncedReporter.length) {
                 log.info(`Wait for ${unsyncedReporter.length} reporter to synchronize`)
-                // wait otherwise
-            }, this._config.reporterSyncInterval)
-        })
+                continue
+            }
+
+            /**
+             * no reporter are in need to sync anymore, continue once their output is written
+             */
+            const output = this.#pendingOutput(reporters)
+            if (!output) {
+                return true
+            }
+            if (isTimedOut()) {
+                log.warn('Some messages to the launcher were not sent in time, the output of this worker can be incomplete')
+                return true
+            }
+
+            /**
+             * no interval here: continue as soon as the output is written, then check again
+             * as a reporter can write more in the meantime
+             */
+            let timer: NodeJS.Timeout | undefined
+            const timeLeft = this._config.reporterSyncTimeout! - (Date.now() - startTime)
+            await Promise.race([
+                output,
+                // without a timeout in the config there is no limit, as for `isSynchronised`
+                new Promise((resolve) => {
+                    if (Number.isFinite(timeLeft)) {
+                        timer = setTimeout(resolve, Math.max(timeLeft, 0) + 1)
+                    }
+                })
+            ])
+            clearTimeout(timer)
+            waitForInterval = false
+        }
     }
 
     /**
