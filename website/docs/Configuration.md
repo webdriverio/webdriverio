@@ -906,14 +906,27 @@ Parameters:
 
 ### onComplete
 
-Gets executed after all workers got shut down and the process is about to exit. An error thrown in the onComplete hook will result in the test run failing.
+Runs after all workers have shut down, just before the process exits. Throwing an error in this hook fails the run.
 
-Parameters:
+The configuration hook receives four arguments. The [launcher service hook](./CustomServices.md) receives only the first three.
 
-- `exitCode` (`number`): 0 - success, 1 - fail
-- `config` (`object`): WebdriverIO configuration object
-- `caps` (`object`): containing capabilities for session that will be spawn in the worker
-- `result` (`object`): results object containing test results
+- `exitCode` (`number`): 0 for success or 1 for failure
+- `config` (`object`): WebdriverIO configuration
+- `capabilities` (`object` or `array`): capabilities for the run
+- `results` (`object`): counts of spec jobs across the run
+
+A spec job runs one file or a group of files for one capability configuration. For example, three tests in two files count as two jobs when you run the files separately with one capability. Group the files together and they count as one job.
+
+| Field | What it counts |
+| --- | --- |
+| `finished` | Jobs that finished, including skipped jobs. |
+| `passed` | Jobs that passed on their final attempt. |
+| `failed` | Jobs that failed and will not be retried. |
+| `retries` | Failed attempts that triggered a [spec retry](#specfileretries). |
+
+If both jobs pass and one needed a retry, `results` is `{ finished: 2, passed: 2, failed: 0, retries: 1 }`.
+
+For individual outcomes, use [`afterTest`](#aftertest) with Mocha, Jasmine or Vitest, or [`afterScenario`](#afterscenario) with Cucumber.
 
 ### onReload
 
