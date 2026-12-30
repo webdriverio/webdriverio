@@ -139,11 +139,11 @@ The Python adapter (see the **Python** tabs on the [Selenium](/docs/devtools/sel
 
 ³⁷ Brings Safari to the front before each element click, type, clear and submit.
 
-³⁸ The Python adapter has no option for it and sends no format in its export request, so the backend writes a zip.
+³⁸ Selenium for Python has no option for it and sends no format in its export request, so the backend writes a zip.
 
 ³⁹ Nightwatch has no live Allure signal to turn the manifest on by itself, so it stays opt-in.
 
-⁴⁰ The Python adapter writes no artifacts manifest.
+⁴⁰ Selenium for Python writes no artifacts manifest.
 
 ⁴¹ Not wired into this adapter; push with the wdio-otel CLI after the run.
 
