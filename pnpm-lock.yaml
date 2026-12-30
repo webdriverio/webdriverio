@@ -10,7 +10,7 @@ overrides:
   nx>undici: 7.30.1
   '@electron/get>undici': ^7.30.1
 
-packageExtensionsChecksum: sha256-+sYB2jihCBLU0PuLRrKpcJ5RQOdjDrL2FnVp3mF0/j0=
+packageExtensionsChecksum: sha256-6X85pj95yeebvgxvzKc12ZY+kC2J9raRjWzYd2+iN6g=
 
 importers:
 
@@ -29074,6 +29074,7 @@ snapshots:
 
   recast@0.24.7(acorn@8.19.0):
     dependencies:
+      '@babel/parser': 7.29.8
       ast-types: 0.16.1
       esprima: 4.0.1
       source-map: 0.6.1
