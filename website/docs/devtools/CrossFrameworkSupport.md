@@ -53,7 +53,8 @@ Selenium for Python (see the **Python** tabs on the [Selenium](/docs/devtools/se
 | Errors tab opens by itself when a test fails | ✓ | ✓ | ✓ | ✓ |
 | Parallel workers in one dashboard | ✓ | ✓ ²² | ✓ ²³ | ✓ ²⁴ |
 | Run, Rerun and Run all from the dashboard | ◐ ²⁵ | ◐ ²⁵ | ◐ ²⁵ | ✓ |
-| Rerun when a test file is saved | ✓ | ✓ | ✓ | ✓ |
+| Run the failed tests, or all, several suites at once (`parallel`) | ✓ | ✓ | ✓ | ✓ |
+| Watch: a save runs the last rerun again (`watch`) | ✓ | ✓ | ✓ | ✓ |
 | Preserve & Rerun (compare a failed run with its rerun) | ✓ | ✓ | ✓ | ✓ |
 | An AI uses the live dashboard over MCP (`mcp: true`, `npx -y -p @wdio/devtools-backend devtools-mcp`) | ✓ | ✓ | ◐ ²⁶ | ✓ |
 | Reruns reuse an open browser session | ◐ ²⁷ | ✕ ²⁸ | ✕ ²⁸ | ✕ ²⁸ |

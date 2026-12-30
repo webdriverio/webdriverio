@@ -73,7 +73,7 @@ With the option on, each page numbers the events that reach it from outside, in 
 - a `setTimeout` or `setInterval` callback, and an animation frame;
 - a click, key press, input, change or form submit dispatched by the browser (events a page script creates itself are left out).
 
-Each test command is placed in that order too: before it runs, the adapter reads the page's position, which costs one page call per command. Every adapter records it: WebdriverIO, Selenium (JavaScript) and Nightwatch with `recordOrder: true`, and Selenium for Python with `record_order` (see [Selenium](/docs/devtools/selenium)). The order is kept with the test Preserve & Rerun preserves, and trace files carry it as `trace.order`. With the option off, the default, nothing is recorded and no extra calls are made.
+Each test command is placed in that order too: before it runs, the adapter reads the page's position, which costs one page call per command. Every adapter records it: WebdriverIO, Nightwatch and Selenium in JavaScript with `recordOrder: true`, and Selenium for Python with `record_order` (see [Selenium](/docs/devtools/selenium)). The order is kept with the test Preserve & Rerun preserves, and trace files carry it as `trace.order`. With the option off, the default, nothing is recorded and no extra calls are made.
 
 ### Replaying in the recorded order
 
