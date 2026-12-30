@@ -432,9 +432,17 @@ const button = await $(`-ios class chain:${selector}`)
 await button.click()
 ```
 
-### Android UiAutomator2 class chains
+### Android UiAutomator2 predicate strings and class chains
 
-With `appium-uiautomator2-driver` 10.1.0 and above, you can use the `-android class chain` locator strategy:
+With `appium-uiautomator2-driver` 10.2.0 and above, you can use the `-android predicate string` locator strategy:
+
+```js
+const selector = "enabled == true AND text CONTAINS 'OK'"
+const button = await $(`-android predicate string:${selector}`)
+await button.click()
+```
+
+And with `appium-uiautomator2-driver` 10.1.0 and above, the `-android class chain` locator strategy:
 
 ```js
 const selector = "**/android.widget.Button[`text == 'OK'`]"

@@ -365,6 +365,12 @@ describe('selector strategies helper', () => {
         expect(element.value).toBe('**/android.widget.Button[`text == \'OK\'`]')
     })
 
+    it('should find an element by predicate string strategy (android only)', () => {
+        const element = findStrategy('-android predicate string:enabled == true AND text CONTAINS \'OK\'')
+        expect(element.using).toBe('-android predicate string')
+        expect(element.value).toBe('enabled == true AND text CONTAINS \'OK\'')
+    })
+
     it('should find an element by accessibility id', () => {
         const element = findStrategy('~foo')
         expect(element.using).toBe('accessibility id')
