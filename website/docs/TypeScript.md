@@ -22,32 +22,30 @@ Alternatively, you can use the [environment variable](https://tsx.is/dev-api/nod
 
 #### Custom Export Conditions
 
-If a package uses a custom condition in its `package.json` `exports` or `imports`, enable that condition in Node before starting WebdriverIO. For example, a monorepo may use a `development` condition to load TypeScript source instead of built JavaScript. Setting `compilerOptions.customConditions` in `tsconfig.json` configures TypeScript's resolution; it does not enable the condition in Node at runtime.
+If a package uses a custom condition in its `package.json` `exports` or `imports`, for example a monorepo that uses a `development` condition to load TypeScript source instead of built JavaScript, you need to enable that condition in Node.js when starting WebdriverIO. Setting `compilerOptions.customConditions` in your `tsconfig.json` is not enough: it only configures TypeScript's type resolution and [`tsx` does not pick it up](https://github.com/privatenumber/tsx/issues/574) at runtime.
 
-On macOS or Linux:
+Pass the condition through `NODE_OPTIONS` instead:
 
 ```bash
-NODE_OPTIONS="${NODE_OPTIONS:-} --conditions=development" npx wdio run ./wdio.conf.ts
+NODE_OPTIONS="--conditions=development" npx wdio run ./wdio.conf.ts
 ```
 
-On Windows with PowerShell:
+On Windows, set the variable with `$env:NODE_OPTIONS = "--conditions=development"` in PowerShell before running the command, or use a tool like [`cross-env`](https://www.npmjs.com/package/cross-env). To enable more than one condition, repeat the flag, e.g. `--conditions=development --conditions=custom`.
 
-```powershell
-$previousNodeOptions = $env:NODE_OPTIONS
-try {
-    $env:NODE_OPTIONS = "$previousNodeOptions --conditions=development"
-    npx wdio run ./wdio.conf.ts
-} finally {
-    $env:NODE_OPTIONS = $previousNodeOptions
+Setting the variable in the environment applies the condition to the `wdio.conf.ts` file, everything it imports, and all worker processes. If only your test files need the condition, you can set it through `runnerEnv` in your config instead:
+
+```ts title="wdio.conf.ts"
+export const config: WebdriverIO.Config = {
+    // ...
+    runnerEnv: {
+        NODE_OPTIONS: '--conditions=development'
+    }
 }
 ```
 
-Replace `development` with the condition used by your package. Both examples preserve existing `NODE_OPTIONS` flags. To enable more than one condition, repeat the flag, for example `--conditions=development --conditions=custom`.
+Note that `runnerEnv` only affects worker processes. It has no effect on the config file or its imports, since WebdriverIO has to load the config before it can read `runnerEnv`.
 
-Set `NODE_OPTIONS` in the environment that starts the command when the condition is needed by `wdio.conf.ts` or one of its imports. Setting it through `runnerEnv` is too late for those imports because WebdriverIO must load the configuration before it can read `runnerEnv`. The environment-level setting also reaches child worker processes.
-
-See Node's [custom conditions documentation](https://nodejs.org/api/packages.html#resolving-user-conditions) for how conditions select package exports.
-
+See the Node.js documentation on [resolving user conditions](https://nodejs.org/api/packages.html#resolving-user-conditions) for how conditions select package exports.
 
 #### Type Checking
 
