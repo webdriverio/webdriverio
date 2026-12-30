@@ -28,8 +28,6 @@ const log = logger('@wdio/appium-service:selector-optimizer')
 export default class SelectorPerformanceService implements Services.ServiceInstance {
     // Service configuration
     private _enabled: boolean = false
-    private _enableCliReport: boolean = false
-    private _enableMarkdownReport: boolean = false
     private _reportDirectory?: string
     private _pageObjectPaths: string[] = []
     // Some internal consts
@@ -66,8 +64,6 @@ export default class SelectorPerformanceService implements Services.ServiceInsta
             }
             this._enabled = true
             this._pageObjectPaths = trackConfig.pageObjectPaths
-            this._enableCliReport = trackConfig.enableCliReport === true
-            this._enableMarkdownReport = trackConfig.enableMarkdownReport === true
             this._reportDirectory = determineReportDirectory(
                 trackConfig.reportPath,
                 this._config,

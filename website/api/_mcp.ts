@@ -1,6 +1,7 @@
 /**
  * WebdriverIO docs MCP server, served at https://webdriver.io/mcp (see the
- * rewrite in `vercel.json`).
+ * rewrite in `vercel.json`). Vercel deploys the bundle `api/mcp.mjs` that
+ * `scripts/bundle-mcp.mjs` builds from this file.
  *
  * Stateless Streamable HTTP transport: every request creates a new server,
  * so the function scales to zero and needs no session store. The docs corpus

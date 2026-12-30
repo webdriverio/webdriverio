@@ -1,11 +1,9 @@
-import os from 'node:os'
 import url from 'node:url'
 import path from 'node:path'
 
 import { actModel, cacheDir } from './model.js'
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url))
-const isLinux = os.platform() === 'linux'
 
 export const config: WebdriverIO.Config = {
     specs: [path.join(__dirname, '*.e2e.ts')],
@@ -16,15 +14,8 @@ export const config: WebdriverIO.Config = {
     maxInstances: 4,
     capabilities: [{
         browserName: 'chrome',
-        /**
-         * The runner images still have Chrome 157, which hangs BiDi in a
-         * `window.open` tab (https://issues.chromium.org/issues/571161446).
-         * On 2026-12-01, if the runner Chrome is 158+, remove `browserVersion` and `no-sandbox`.
-         */
-        browserVersion: 'stable',
         webSocketUrl: true,
-        // a downloaded Chrome has no AppArmor profile for its sandbox on Ubuntu
-        'goog:chromeOptions': { args: ['headless', 'disable-gpu', ...(isLinux ? ['no-sandbox'] : [])] }
+        'goog:chromeOptions': { args: ['headless', 'disable-gpu'] }
     }, {
         browserName: 'firefox',
         webSocketUrl: true,

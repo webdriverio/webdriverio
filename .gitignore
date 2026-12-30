@@ -85,6 +85,7 @@ e2e/screenshot.pdf
 
 website/translated_docs
 website/build/
+website/api/mcp.mjs
 website/sidebars.json
 website/yarn.lock
 website/sidebars.json
@@ -111,6 +112,7 @@ website/docs/_*.md
 wallaby.conf.js
 tags
 tests/.retry_succeeded
+tests/.vitest-*
 tests/benchmark/results/
 .agents/verify-artifacts/
 tests/benchmark/.tmp/

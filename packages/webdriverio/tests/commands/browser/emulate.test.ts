@@ -26,9 +26,10 @@ const browser = await remote({
 
 const CONTEXTS = ['ctx-1']
 
-function bidiBrowser () {
+function bidiBrowser (session: { isChromium?: boolean, capabilities?: WebdriverIO.Capabilities } = {}) {
     const fakeScope = {
         isBidi: true,
+        ...session,
         emulationSetGeolocationOverride: vi.fn(),
         emulationSetUserAgentOverride: vi.fn(),
         emulationSetMediaFeaturesOverride: vi.fn(),
@@ -407,6 +408,36 @@ describe('emulate', () => {
 
         await expect(fakeScope.emulate('device', 'iPhone 8')).rejects.toThrow(/invalid argument/)
         expect(fakeScope.emulationSetUserAgentOverride).toHaveBeenLastCalledWith({ userAgent: null, contexts: CONTEXTS })
+    })
+
+    it.each([
+        ['the isChromium flag', { isChromium: true }],
+        ['only the browser name', { isChromium: false, capabilities: { browserName: 'chrome' } }]
+    ])('should not set viewport meta for a mobile device in Chromium, detected by %s', async (_, session) => {
+        const fakeScope = bidiBrowser(session)
+        const restore = await fakeScope.emulate('device', 'iPhone X')
+        expect(fakeScope.browsingContextSetViewport).toHaveBeenLastCalledWith({
+            context: 'ctx-1',
+            viewport: { width: 375, height: 812 },
+            devicePixelRatio: 3
+        })
+        expect(fakeScope.emulationSetTouchOverride).toHaveBeenLastCalledWith({ maxTouchPoints: 1, contexts: CONTEXTS })
+        expect(fakeScope.emulationSetTextLayoutModeOverride).toHaveBeenLastCalledWith({ textLayoutMode: 'mobile', contexts: CONTEXTS })
+
+        await restore()
+        expect(fakeScope.emulationSetViewportMetaOverride).not.toBeCalled()
+    })
+
+    it('should keep a viewport meta override set by its own scope in Chromium', async () => {
+        const fakeScope = bidiBrowser({ isChromium: true })
+        await fakeScope.emulate('viewportMeta', true)
+        const restore = await fakeScope.emulate('device', 'iPhone X')
+        await restore()
+        expect(fakeScope.emulationSetViewportMetaOverride).toHaveBeenCalledTimes(1)
+        expect(fakeScope.emulationSetViewportMetaOverride).toBeCalledWith({ viewportMeta: true, contexts: CONTEXTS })
+
+        await fakeScope.emulate('device', 'Desktop Chrome')
+        expect(fakeScope.emulationSetViewportMetaOverride).toHaveBeenLastCalledWith({ viewportMeta: null, contexts: CONTEXTS })
     })
 
     it('should keep a newer override when an older restore runs', async () => {

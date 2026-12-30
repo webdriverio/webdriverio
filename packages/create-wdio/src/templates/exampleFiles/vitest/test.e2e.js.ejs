@@ -1,0 +1,29 @@
+<%- _.import(answers.usePageObjects ? 'describe' : 'describe, test', 'vitest') %>
+<%- answers.usePageObjects ? _.import('test', fixturesImport) : '' %>
+
+describe('My Login application', () => {
+    test('should login with valid credentials', async (<%- answers.usePageObjects ? '{ loginPage, securePage }' : '' %>) => {
+<% if (answers.usePageObjects) { -%>
+        await loginPage.open()
+
+        await loginPage.login('tomsmith', 'SuperSecretPassword!')
+        await expect(securePage.flashAlert).toBeExisting()
+        await expect(securePage.flashAlert).toHaveText(
+            expect.stringContaining('You logged into a secure area!'))<%-
+        answers.includeVisualTesting ? `
+        await expect(securePage.flashAlert).toMatchElementSnapshot('flashAlert')` : '' %>
+<% } else { -%>
+        await browser.url(`https://the-internet.herokuapp.com/login`)
+
+        await $('#username').setValue('tomsmith')
+        await $('#password').setValue('SuperSecretPassword!')
+        await $('button[type="submit"]').click()
+
+        await expect($('#flash')).toBeExisting()
+        await expect($('#flash')).toHaveText(
+            expect.stringContaining('You logged into a secure area!'))<%-
+        answers.includeVisualTesting ? `
+        await expect($('#flash')).toMatchElementSnapshot('flashAlert')` : '' %>
+<% } -%>
+    })
+})
