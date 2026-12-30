@@ -205,6 +205,8 @@ For a device, WebdriverIO:
 - sets `maxTouchPoints` to `1` when the descriptor has touch, and clears touch otherwise
 - sets mobile text layout and the viewport meta tag when the descriptor is mobile, and clears them otherwise
 
+In Chrome and Edge a mobile device does not set the viewport meta tag. With that override Chromium lays out `position: fixed` elements in a box four times as large as the viewport. If your page needs its viewport meta tag, for example `width=1024`, call `browser.emulate('viewportMeta', true)` as well. Fixed elements are then too large again.
+
 It does not invent a screen size or an orientation from the device name. Viewport is not `screen.width`. Use the `screen` and `orientation` scopes for those.
 
 The viewport change is sent to the top-level context that was current when `emulate` was called. Restoring the device resizes that context, including after a switch to another window.

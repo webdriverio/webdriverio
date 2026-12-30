@@ -1259,7 +1259,7 @@ A reload is no longer required for the BiDi scopes.
 - `userAgent` is the browser user-agent override, not a patched `navigator.userAgent` property.
 - `geolocation` uses the browser geolocation stack. A page can still need `browser.setPermissions({ name: 'geolocation' }, 'granted')`. `{ error: 'positionUnavailable' }` reports that error instead of coordinates.
 - `colorScheme` and `media` share one media-feature map. The later call replaces the whole map, and restoring either scope clears it.
-- `device` sets the user agent, viewport, touch, mobile text layout and viewport meta from the device descriptor. It does not change `screen` or `orientation`.
+- `device` sets the user agent, viewport, touch, mobile text layout and viewport meta from the device descriptor. Chrome and Edge do not get viewport meta, see [Device](/docs/emulation#device). It does not change `screen` or `orientation`.
 
 New scopes are `media`, `locale`, `timezone`, `touch`, `orientation`, `screen`, `viewportMeta`, `textLayout`, `scripting`, `scrollbar` and `forcedColors`. A browser that does not implement a command rejects the call with its own error (`unknown command` or `unsupported operation`). WebdriverIO does not fall back to a preload script or to CDP. If `device` is rejected part way through, the previous user agent, viewport, touch, text layout and viewport meta are put back.
 
