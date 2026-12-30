@@ -246,7 +246,7 @@ Each attempt writes its own folder, with a `-retry1` suffix on the retry, so you
 </TabItem>
 <TabItem value="python" label="Python">
 
-The Python adapter does not know which attempt of a test it is recording, so the retry-aware policies behave like `retain-on-failure`: a test that failed and then passed on a retry is not kept. To catch a flake in CI, keep every test's trace on the runs where you hunt it:
+Selenium for Python does not know which attempt of a test it is recording, so the retry-aware policies behave like `retain-on-failure`: a test that failed and then passed on a retry is not kept. To catch a flake in CI, keep every test's trace on the runs where you hunt it:
 
 ```sh
 pytest --devtools-trace-granularity test --devtools-trace-policy on tests/

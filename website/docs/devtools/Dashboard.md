@@ -26,7 +26,8 @@ The tests are on the left, the page they drive on a stage in the middle, and eve
 
 - **The bar over the page** names the test on screen and how it went. `↑` and `↓` go from test to test, `F` to the failure. In a live run it also holds **Stop**, and after it **Run again** and, for a failed test, **Rerun and compare**.
 - **The panels** (`P` shows and hides them) stay open beside the page. The button at the foot of the rail widens them, and **Compare** takes the width by itself. Drag the line beside them, or beside the list of tests, to size them.
-- **Run the 3 failed again** appears under the list of tests when more than one failed, and runs just those, one after the other.
+- **Run 3 failed** at the foot of the list of tests runs just the tests that failed. While tests run it is **Stop**, and **Run all** once everything passed.
+- **Parallel**, the switch below it, decides whether the failed suites run at once, up to `parallel` of them (3 unless the config says otherwise), or one after the other. Suites from the same file count too. There is no switch where only one suite can run at a time: with `parallel: 1`, or on a phone when `parallel` is not set.
 - **Playback** under the page is a bar with a part for each test, and **Follow** goes along with the newest action. In a trace it is the timeline.
 - **Keyboard**: the list of tests is one stop for `Tab`; `↑` and `↓` move between its rows, `→` and `←` open and close one, and `Enter` picks it. `?` lists the shortcuts of the view you are in, and single-letter shortcuts can be turned off there.
 
@@ -51,13 +52,13 @@ All of these work the same in the [trace player](/docs/devtools/trace-player).
 - **[Metadata](/docs/devtools/wdio/metadata)** — Session capabilities, environment, and timing per browser session
 - **[TestLens](/docs/devtools/wdio/testlens)** — Navigate to source code with intelligent code navigation
 - **[Multi-Framework Support](/docs/devtools/wdio/multi-framework-support)** — Works with Mocha, Jasmine, and Cucumber
-- **Rerun on save**: With the switch in the tree's toolbar on, saving a test file reruns what was last rerun, or the file's suite when nothing was and the file has one. When the save renamed that test, its whole suite reruns
+- **Rerun on save**: With the switch in the tree's toolbar on, saving a test file reruns what was last rerun, or all the file's suites when none of them was. When the save renamed that test, its whole suite reruns. After **Run 3 failed**, saving a helper reruns the tests that still fail, and saving a test file only those of them in that file. The **Parallel** switch applies here too
 - **Result in the browser tab**: The tab's title shows the run's progress and its result, and the icon carries a small mark for it, so it can stay in the background
 - **[Session Screencast](/docs/devtools/wdio/screencast)** — Automatic video recording of browser sessions
 
 ## Password masking
 
-The page a run replays never shows what was typed into a password field, in live and trace mode alike, on all four adapters. The collector replaces the value of every `<input type="password">` with `••••`, a fixed placeholder that hides its length, before it leaves the browser: in the DOM anchor, the field-state records and every `value` attribute mutation, keystroke by keystroke. A field a show-password toggle turned into a text input stays masked. An empty field stays empty, and every other field (text, email, search, textareas, editable regions) is recorded as typed.
+The page a run replays never shows what was typed into a password field, in live and trace mode alike, with WebdriverIO, Nightwatch and Selenium. The collector replaces the value of every `<input type="password">` with `••••`, a fixed placeholder that hides its length, before it leaves the browser: in the DOM anchor, the field-state records and every `value` attribute mutation, keystroke by keystroke. A field a show-password toggle turned into a text input stays masked. An empty field stays empty, and every other field (text, email, search, textareas, editable regions) is recorded as typed.
 
 The same switch redacts the typed password from rows, network, console and the trace, without listing it: see [Secret redaction](#secret-redaction). The row that typed it reads `setValue("#password", "••••")`.
 
@@ -68,7 +69,7 @@ The same switch redacts the typed password from rows, network, console and the t
 | `maskInputs` | `boolean` | `true` | Mask password fields in the replayed page, and redact what was typed into them and credential header and cookie values from what the adapter sends and writes. `false` records them as typed (a password's live value still stays out of the DOM anchor). |
 | `maskSelectors` | `string[]` | `[]` | CSS selectors whose matches have their text and value masked in the replayed page too. |
 
-The Python adapter takes the same options as `enable(mask_inputs=..., mask_selectors=[...])`, `--devtools-no-mask-inputs` / `--devtools-mask-selector`, the `devtools_mask_inputs` / `devtools_mask_selectors` ini keys, or `DEVTOOLS_MASK_INPUTS=0` / `DEVTOOLS_MASK_SELECTORS=".a,.b"`.
+Selenium for Python takes the same options as `enable(mask_inputs=..., mask_selectors=[...])`, `--devtools-no-mask-inputs` / `--devtools-mask-selector`, the `devtools_mask_inputs` / `devtools_mask_selectors` ini keys, or `DEVTOOLS_MASK_INPUTS=0` / `DEVTOOLS_MASK_SELECTORS=".a,.b"`.
 
 **Not covered** by the page masking: text the page displays by itself, unless a `maskSelectors` entry covers it (under a selector, attributes other than `value`, `aria-label`, `title`, `alt` and `placeholder`, such as `data-*` or `href`, replay as written); a field the page creates as `type="password"` and turns into a text field before the collector reads it; a policy changed by Selenium's `configure()` after a driver was built, which applies from the next session; and native apps, which have no DOM. What redaction leaves is listed below.
 
@@ -86,13 +87,13 @@ secrets: ['SuperSecretPassword!', { env: 'LOGIN_PASSWORD' }]
 
 A string is the value itself. `{ env: 'NAME' }` reads the value from that environment variable when the adapter starts, so a committed config names the variable rather than carrying the value. A listed value is redacted from the start of the run, not only once it is typed. Selenium's `DevTools.configure()` re-reads `secrets` and keeps the passwords already learned, unless it sets `maskInputs: false`.
 
-Both kinds are matched the same way: a value inside a longer string is replaced, and so are its JSON-escaped, URL-encoded, form-encoded and XML-escaped forms (`SuperSecretPassword!` in a login POST body is `SuperSecretPassword%21`, and `token&1234` in a native app's page source is `token&amp;1234`), a W3C Send Keys payload spelled one character per item (redacted as the text it spells, so the array takes the placeholder's four items), and a value typed with special keys such as Shift pressed between its parts (`sendKeys('Super', Key.SHIFT, 'Secret')`), whose row is replaced whole. A prefix of a value is never replaced: a typed password's keystrokes sit in its own field, whose value the page collector already masks keystroke by keystroke, so an attribute such as `type="password"`, an `id`, a username or a URL that starts the same way is kept. A value shorter than 4 characters after trimming is never redacted, since replacing it would rewrite unrelated text across the trace; a listed one is skipped, as is a variable that is not set, and one warning gives the count of skipped entries, never a value or a variable name. Redaction runs in the adapter on the copy that is sent or written, so the test and the driver still see the real value; the live dashboard, a trace zip or `ndjson-directory` and the Python adapter's archive (built by the backend from what the adapter sent) are all covered. A per-spec or per-test archive written before a later test typed a password is rewritten without it when the run's traces are finalized, since every slice carries the whole spec source. A frame with nothing to redact is not copied: the walk only allocates the containers on the path to a value it changes.
+Both kinds are matched the same way: a value inside a longer string is replaced, and so are its JSON-escaped, URL-encoded, form-encoded and XML-escaped forms (`SuperSecretPassword!` in a login POST body is `SuperSecretPassword%21`, and `token&1234` in a native app's page source is `token&amp;1234`), a W3C Send Keys payload spelled one character per item (redacted as the text it spells, so the array takes the placeholder's four items), and a value typed with special keys such as Shift pressed between its parts (`sendKeys('Super', Key.SHIFT, 'Secret')`), whose row is replaced whole. A prefix of a value is never replaced: a typed password's keystrokes sit in its own field, whose value the page collector already masks keystroke by keystroke, so an attribute such as `type="password"`, an `id`, a username or a URL that starts the same way is kept. A value shorter than 4 characters after trimming is never redacted, since replacing it would rewrite unrelated text across the trace; a listed one is skipped, as is a variable that is not set, and one warning gives the count of skipped entries, never a value or a variable name. Redaction runs in the adapter on the copy that is sent or written, so the test and the driver still see the real value; the live dashboard, a trace zip or `ndjson-directory` and Selenium for Python's archive (built by the backend from what the adapter sent) are all covered. A per-spec or per-test archive written before a later test typed a password is rewritten without it when the run's traces are finalized, since every slice carries the whole spec source. A frame with nothing to redact is not copied: the walk only allocates the containers on the path to a value it changes.
 
 | Option | Values | Default | Description |
 |---|---|---|---|
 | `secrets` | `Array<string \| { env: string }>` | `[]` | Values replaced by `••••` in everything the dashboard and the trace receive, on top of what `maskInputs` redacts. |
 
-The Python adapter takes `enable(secrets=["...", {"env": "LOGIN_PASSWORD"}])`, `--devtools-secret VALUE` and `--devtools-secret-env NAME` (both repeatable), the `devtools_secret_envs` ini key (variable names, one per line) or `DEVTOOLS_SECRET_ENVS=LOGIN_PASSWORD,API_TOKEN`. A `--devtools-secret` value is dropped from the Run-all and rerun commands the dashboard holds, so a rerun spawned from the dashboard does not redact it: use `--devtools-secret-env`, which a rerun inherits through the environment, when reruns matter. The JavaScript adapters send their Run-all and rerun commands in the run's metadata, which is redacted like every frame, so a secret on their command line reaches Run-all and Rerun as `••••`: pass it through an environment variable instead.
+Selenium for Python takes `enable(secrets=["...", {"env": "LOGIN_PASSWORD"}])`, `--devtools-secret VALUE` and `--devtools-secret-env NAME` (both repeatable), the `devtools_secret_envs` ini key (variable names, one per line) or `DEVTOOLS_SECRET_ENVS=LOGIN_PASSWORD,API_TOKEN`. A `--devtools-secret` value is dropped from the Run-all and rerun commands the dashboard holds, so a rerun spawned from the dashboard does not redact it: use `--devtools-secret-env`, which a rerun inherits through the environment, when reruns matter. The JavaScript adapters send their Run-all and rerun commands in the run's metadata, which is redacted like every frame, so a secret on their command line reaches Run-all and Rerun as `••••`: pass it through an environment variable instead.
 
 **Not covered:**
 
@@ -114,7 +115,7 @@ The `port`, `hostname`, and `devtoolsCapabilities` options control the DevTools 
 
 ## Running the backend on its own
 
-The adapters start the dashboard server in-process, so you normally never touch it. It also ships as a standalone binary, which is what you want when the dashboard should outlive a single run - or when the tests are not JavaScript, as with the Python adapter (see the [Selenium](/docs/devtools/selenium) page).
+The adapters start the dashboard server in-process, so you normally never touch it. It also ships as a standalone binary, which is what you want when the dashboard should outlive a single run - or when the tests are not JavaScript, as with Selenium for Python (see the [Selenium](/docs/devtools/selenium) page).
 
 ```bash
 npx @wdio/devtools-backend
@@ -135,6 +136,6 @@ Both `--port 8080` and `--port=8080` forms are accepted. `--port` is a *preferen
 devtools-backend listening at http://localhost:3000
 ```
 
-The Python adapter attaches to an already-listening server when `DEVTOOLS_PORT` is set, instead of starting a second one. The JavaScript adapters start their backend in-process; use their `port` option to choose the port.
+Selenium for Python attaches to an already-listening server when `DEVTOOLS_PORT` is set, instead of starting a second one. The JavaScript adapters start their backend in-process; use their `port` option to choose the port.
 
 A second binary, `show-trace`, opens a trace archive in the offline player; the same player also runs as a web page at [trace.webdriver.io](https://trace.webdriver.io). See [Trace Player](/docs/devtools/trace-player).
