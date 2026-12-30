@@ -4,9 +4,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import logger from '@wdio/logger'
 import { CommandRuntimeOptions } from 'webdriver'
 
-import { addElementCommands, getProtocolCommands, getShownArgs } from '../../src/commands/index.js'
+import { addApiCommands, getProtocolCommands, getShownArgs } from '../../src/commands/index.js'
 import type { Session } from '../../src/types.js'
-import { IOS_DEVICE, getRequests } from '../__fixtures__/server.js'
+import { ANDROID_DEVICE, IOS_DEVICE, getRequests, mockServer } from '../__fixtures__/server.js'
 import { createSession, findElementId, getMethods, mockInput } from '../__fixtures__/session.js'
 
 vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdio/logger')))
@@ -33,8 +33,8 @@ describe('getProtocolCommands', () => {
     it('has the browser and the element commands of the driver', () => {
         for (const name of [
             'deleteSession', 'findElement', 'findElements', 'getPageSource', 'getTimeouts', 'getWindowHandle', 'hideKeyboard',
-            'isKeyboardShown', 'setTimeouts', 'elementClear', 'elementClick', 'elementSendKeys', 'getElementAttribute',
-            'getElementProperty', 'getElementText', 'isElementDisplayed', 'isElementEnabled'
+            'isKeyboardShown', 'performActions', 'releaseActions', 'setTimeouts', 'elementClear', 'elementClick', 'elementSendKeys',
+            'getElementAttribute', 'getElementProperty', 'getElementRect', 'getElementText', 'isElementDisplayed', 'isElementEnabled'
         ]) {
             expect(client[name]).toEqual(expect.any(Function))
         }
@@ -50,8 +50,8 @@ describe('getProtocolCommands', () => {
             .rejects.toThrow('The command "navigateTo" is not supported by @wdio/mobilecli-driver')
         await expect(client.getAppiumContexts())
             .rejects.toThrow('The command "getAppiumContexts" is not supported by @wdio/mobilecli-driver')
-        await expect(client.executeScript('mobile: tap', [{ x: 1, y: 2 }]))
-            .rejects.toThrow('The command "executeScript" is not supported by @wdio/mobilecli-driver')
+        await expect(client.executeScript('mobile: siriCommand', [{ text: 'Hello' }]))
+            .rejects.toThrow('The command "executeScript" with the script "mobile: siriCommand" is not supported by @wdio/mobilecli-driver')
     })
 
     it('waits as long as WebdriverIO says with waitforTimeout and waitforInterval', async () => {
@@ -143,15 +143,82 @@ describe('getShownArgs', () => {
     })
 })
 
-describe('addElementCommands', () => {
-    const getCommands = (session = createSession()) => {
-        const client = { overwriteCommand: vi.fn() }
-        expect(addElementCommands(client, session)).toBe(client)
-        return Object.fromEntries(client.overwriteCommand.mock.calls.map(([name, command, options]) => {
-            expect(options).toEqual({ attachToElement: true })
-            return [name, command]
-        }))
+describe('addApiCommands', () => {
+    /**
+     * the commands that the driver replaces, of an element or of the browser
+     */
+    const getReplaced = (session: Session, attachToElement: boolean) => {
+        const client = { overwriteCommand: vi.fn(), swipe: vi.fn(), keys: vi.fn() }
+        expect(addApiCommands(client, session)).toBe(client)
+        return Object.fromEntries(client.overwriteCommand.mock.calls
+            .filter(([, , options]) => options.attachToElement === attachToElement)
+            .map(([name, command]) => [name, command]))
     }
+    const getCommands = (session = createSession()) => getReplaced(session, true)
+    const getBrowserCommands = (session = createSession()) => getReplaced(session, false)
+
+    it('changes swipe() and keys() of the browser and no other command of the browser', () => {
+        expect(Object.keys(getBrowserCommands())).toEqual(['swipe', 'keys'])
+    })
+
+    it('makes keys() of the browser device.io.text and device.io.keys, and not the key actions of WebdriverIO', async () => {
+        const session = createSession(ANDROID_DEVICE)
+        const fetchMock = mockServer({ 'device.io.text': () => ({ status: 'ok' }), 'device.io.keys': () => ({ status: 'ok' }) })
+        const original = vi.fn()
+
+        await getBrowserCommands(session).keys.call({ emit: vi.fn(), options: { hostname: 'example.com' } }, original, ['hi', 'Enter'])
+
+        expect(getRequests(fetchMock)).toEqual([
+            { method: 'device.io.text', params: { deviceId: ANDROID_DEVICE.id, text: 'hi' } },
+            { method: 'device.io.keys', params: { deviceId: ANDROID_DEVICE.id, keys: ['return'] } }
+        ])
+        expect(original).not.toHaveBeenCalled()
+    })
+
+    it('does not change swipe() of a client that does not have it, as one of the webdriver package', () => {
+        const client = { overwriteCommand: vi.fn() }
+        addApiCommands(client, createSession())
+        expect(client.overwriteCommand.mock.calls.map(([name]) => name)).toEqual(['tap', 'setValue', 'scrollIntoView', 'pinch', 'zoom', 'doubleClick'])
+    })
+
+    it('makes swipe() of the browser one device.io.swipe and not the actions of WebdriverIO', async () => {
+        const session = createSession(ANDROID_DEVICE)
+        const fetchMock = mockServer({ 'device.io.swipe': () => ({ status: 'ok' }), 'device.dump.ui': () => ({ elements: [] }) })
+        const original = vi.fn()
+
+        await getBrowserCommands(session).swipe.call({ emit: vi.fn() }, original, { from: { x: 10, y: 20 }, to: { x: 30, y: 40 } })
+
+        expect(getRequests(fetchMock)[0]).toEqual({ method: 'device.io.swipe', params: { deviceId: ANDROID_DEVICE.id, x1: 10, y1: 20, x2: 30, y2: 40 } })
+        expect(original).not.toHaveBeenCalled()
+    })
+
+    it('runs swipe() and keys() of the browser as a command of the session: logged, with the timeout of now', async () => {
+        const session = createSession(ANDROID_DEVICE)
+        session.timeouts.implicit = 0
+        mockServer({ 'device.io.swipe': () => ({ status: 'ok' }), 'device.dump.ui': () => ({ elements: [] }), 'device.io.text': () => ({ status: 'ok' }) })
+        const browser = { emit: vi.fn(), options: { hostname: 'example.com' } }
+        const commands = getBrowserCommands(session)
+
+        await commands.swipe.call(browser, vi.fn(), { from: { x: 10, y: 20 }, to: { x: 30, y: 40 } })
+        expect(session.wait.timeout).toBe(0)
+        await commands.keys.call(browser, vi.fn(), 'hi')
+
+        expect(browser.emit.mock.calls.map(([event, { command }]) => `${event} ${command}`))
+            .toEqual(['command swipe', 'result swipe', 'command keys', 'result keys'])
+    })
+
+    it('does not run swipe() or keys() of the browser after the session has ended', async () => {
+        const session = createSession(ANDROID_DEVICE)
+        const fetchMock = mockServer({})
+        session.ended = true
+        const commands = getBrowserCommands(session)
+        const browser = { emit: vi.fn() }
+
+        await expect(commands.swipe.call(browser, vi.fn(), { from: { x: 10, y: 20 }, to: { x: 30, y: 40 } }))
+            .rejects.toThrow('Can not run "swipe": the session session-1 has ended')
+        await expect(commands.keys.call(browser, vi.fn(), 'hi')).rejects.toThrow('Can not run "keys": the session session-1 has ended')
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
 
     /**
      * an element of WebdriverIO, for the commands that the driver replaces
@@ -163,16 +230,77 @@ describe('addElementCommands', () => {
         waitForExist: vi.fn()
     })
 
-    it('changes tap() and setValue() of an element and no other command', () => {
-        expect(Object.keys(getCommands())).toEqual(['tap', 'setValue'])
+    it('changes tap(), setValue(), scrollIntoView(), pinch(), zoom() and doubleClick() of an element and no other command', () => {
+        expect(Object.keys(getCommands())).toEqual(['tap', 'setValue', 'scrollIntoView', 'pinch', 'zoom', 'doubleClick'])
     })
 
-    it('makes tap() of an element the same as click()', async () => {
+    it('makes pinch() and zoom() of an element one device.io.gesture, run as a command of the session', async () => {
+        const session = createSession()
+        const fetchMock = mockServer({
+            'device.dump.ui': () => ({ elements: [{ ref: '@e1', type: 'Map', identifier: 'map', rect: { x: 0, y: 200, width: 402, height: 400 } }] }),
+            'device.info': () => ({ device: IOS_DEVICE }),
+            'device.io.gesture': () => ({ status: 'ok' })
+        })
+        const element = createElement(await findElementId(session, 'accessibility id', 'map'))
+        const original = vi.fn()
+
+        await getCommands(session).pinch.call(element, original)
+        await getCommands(session).zoom.call(element, original, { scale: 1 })
+
+        // a pinch holds the fingers still before they lift: 5 actions each, a zoom 4
+        expect(getRequests(fetchMock).filter(({ method }) => method === 'device.io.gesture').map(({ params }) => (params.actions as unknown[]).length)).toEqual([10, 8])
+        expect(element.emit.mock.calls.map(([name, event]) => [name, event.command])).toEqual([
+            ['command', 'pinch'],
+            ['result', 'pinch'],
+            ['command', 'zoom'],
+            ['result', 'zoom']
+        ])
+        expect(original).not.toHaveBeenCalled()
+    })
+
+    it('does not run pinch() or zoom() after the session has ended', async () => {
+        const session = createSession()
+        session.ended = true
         const element = createElement('element-1')
 
-        await getCommands().tap.call(element, vi.fn())
+        await expect(getCommands(session).pinch.call(element, vi.fn())).rejects.toThrow('Can not run "pinch"')
+        await expect(getCommands(session).zoom.call(element, vi.fn())).rejects.toThrow('Can not run "zoom"')
+    })
+
+    it('makes tap() of an element that WebdriverIO found the same as click()', async () => {
+        const element = createElement('element-1')
+        const original = vi.fn()
+
+        await getCommands().tap.call(element, original)
 
         expect(element.click).toHaveBeenCalledWith()
+        expect(original).not.toHaveBeenCalled()
+    })
+
+    it('makes tap() of an element that is not on the screen scroll to it first, with the options', async () => {
+        const element = { ...createElement(), scrollIntoView: vi.fn() }
+
+        await getCommands().tap.call(element, vi.fn(), { direction: 'left', maxScrolls: 2 })
+
+        expect(element.scrollIntoView).toHaveBeenCalledWith({ direction: 'left', maxScrolls: 2 })
+        expect(element.click).toHaveBeenCalledWith()
+    })
+
+    it('makes doubleClick() of an element one device.io.doubletap, run as a command of the session', async () => {
+        const session = createSession()
+        const fetchMock = mockServer({
+            'device.dump.ui': () => ({ elements: [{ ref: '@e1', type: 'Button', identifier: 'button', rect: { x: 100, y: 200, width: 80, height: 40 } }] }),
+            'device.info': () => ({ device: IOS_DEVICE }),
+            'device.io.doubletap': () => ({ message: 'Double tapped' })
+        })
+        const element = createElement(await findElementId(session, 'accessibility id', 'button'))
+        const original = vi.fn()
+
+        await getCommands(session).doubleClick.call(element, original)
+
+        expect(getRequests(fetchMock).filter(({ method }) => method === 'device.io.doubletap').map(({ params: { x, y } }) => ({ x, y }))).toEqual([{ x: 140, y: 220 }])
+        expect(element.emit.mock.calls.map(([name, event]) => [name, event.command])).toEqual([['command', 'doubleClick'], ['result', 'doubleClick']])
+        expect(original).not.toHaveBeenCalled()
     })
 
     it('makes setValue() of an element one fill', async () => {

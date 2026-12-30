@@ -1,10 +1,13 @@
-import { act, focusForFill, isPickerWheel, textParams, turnPickerWheel, waitForActionable } from '../../screen.js'
+import { waitForReachable } from './reachable.js'
+import { act, focusForFill, isPickerWheel, textParams, turnPickerWheel } from '../../screen.js'
 import type { Session, TextOptions } from '../../types.js'
 
 /**
  * `setValue()`: replace what is in the field with the text, in one call.
  * Wait until the element is visible, enabled and not moving, tap it for the
- * focus if it does not have it, then fill the field that has the focus.
+ * focus if it does not have it, then fill the field that has the focus. On
+ * iOS a field that is scrolled away is swiped onto the screen first, as
+ * XCTest does before it types, see `waitForReachable`.
  *
  * It is not a WebDriver command and not a command of the session: a test
  * can not call it. WebdriverIO sends `setValue()` as `elementClear` and
@@ -21,7 +24,7 @@ import type { Session, TextOptions } from '../../types.js'
  *                  logged
  */
 export async function setElementValue (session: Session, elementId: string, text: string, options?: TextOptions) {
-    const node = await waitForActionable(session, elementId)
+    const node = await waitForReachable(session, elementId)
     if (isPickerWheel(node)) {
         await turnPickerWheel(session, node, String(text), options)
         return null

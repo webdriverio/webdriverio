@@ -3,8 +3,8 @@ import { ELEMENT_KEY } from 'webdriver'
 
 import { PACKAGE_NAME, SUPPORTED_STRATEGIES } from './constants.js'
 import { ElementError, type Observation } from './elements.js'
-import { findNodes, isNodeEnabled, isNodeVisible, toTreeSelector, type DumpResult, type TreeNode } from './tree.js'
-import type { Session, TextOptions } from './types.js'
+import { findNodes, isNodeEnabled, isNodeOnScreen, isNodeVisible, toTreeSelector, type DumpResult, type TreeNode } from './tree.js'
+import type { DeviceInfo, DeviceInfoResult, Session, TextOptions } from './types.js'
 
 const log = logger(PACKAGE_NAME)
 
@@ -26,7 +26,7 @@ const log = logger(PACKAGE_NAME)
  * what the find saw.
  */
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * the UI tree of what is on the screen now
@@ -96,6 +96,7 @@ export async function findElementReferences (session: Session, requestedUsing: s
     }
 
     const { using, value } = selector
+    session.elements.rememberSearch(using, value)
     const key = JSON.stringify([using, value])
     const platform = session.device.platform
     const { screenFreshTime, maxSearchesPerScreen, stabilityWindow } = session.settings
@@ -161,7 +162,141 @@ export async function readNode (session: Session, elementId: string): Promise<Tr
     return seen.node
 }
 
-type Check = 'visible' | 'actionable'
+/**
+ * The part of an element that is on the screen in the last look, without
+ * a new one, `undefined` if no part of it is on the screen or the look
+ * does not have it. Only right after a wait for an element, whose last
+ * look showed a screen that holds still. Without a last look, a new one.
+ * @throws `no such element` if the id is not of this session
+ */
+export async function getInViewInLastLook (session: Session, elementId: string): Promise<TreeNode['rect'] | undefined> {
+    let node: TreeNode | null
+    if (session.lastDump) {
+        try {
+            node = session.elements.resolve(elementId, session.lastDump.tree, session.device.platform)
+        } catch (error) {
+            if (error instanceof ElementError && error.name === 'stale element reference') {
+                return undefined
+            }
+            throw error
+        }
+    } else {
+        node = await getNode(session, elementId)
+    }
+    return node && isNodeVisible(node) ? getInViewRect(session, node.rect) : undefined
+}
+
+/**
+ * The size of the screen as the device is held now. `session.device` has
+ * the size of `device.info` at the start of the session, and the driver
+ * keeps it there: it only changes when the device turns, and a turn shows
+ * in the UI tree. After a turn the screen is wider or taller than before,
+ * and so is the element at the top of the tree, the app or the screen
+ * itself. A dialog or a part of the screen never is.
+ * - With a last look at the screen that shows no turn: the size that the
+ *   driver has, without a call. A wait for an element looks at the screen
+ *   before every gesture, so a gesture on an element costs no call.
+ * - Without a last look, as after an action (the driver forgets the screen
+ *   then), or after a turn: `device.info` again, and the driver keeps the
+ *   new size.
+ * A turn from outside the driver (the app, adb, simctl) between the last
+ * look and a command that does not look itself is not seen.
+ */
+export async function getScreenSize (session: Session): Promise<NonNullable<DeviceInfo['screenSize']>> {
+    const known = session.device.screenSize
+    if (known && session.lastDump && !hasTurned(session.lastDump.tree, known)) {
+        return known
+    }
+    const { device } = await session.rpc.call<DeviceInfoResult>('device.info', { deviceId: session.device.id })
+    if (device.screenSize) {
+        session.device = { ...session.device, screenSize: { ...known, ...device.screenSize } }
+    }
+    return session.device.screenSize ?? { width: Infinity, height: Infinity }
+}
+
+/**
+ * Whether an element at the top of the UI tree is wider or taller than the
+ * screen of that size: then the device turned. A pixel more is rounding.
+ */
+function hasTurned (tree: TreeNode[], { width, height }: NonNullable<DeviceInfo['screenSize']>) {
+    return tree.some(({ rect }) => rect.width > width + 1 || rect.height > height + 1)
+}
+
+/**
+ * the place and size of every element, to see whether the screen moves
+ */
+function getLayout (nodes: TreeNode[]): string {
+    const rects: string[] = []
+    const visit = ({ rect, children }: TreeNode) => {
+        rects.push(`${rect.x},${rect.y},${rect.width},${rect.height}`)
+        children?.forEach(visit)
+    }
+    nodes.forEach(visit)
+    return rects.join(' ')
+}
+
+/**
+ * how long `waitForStillScreen` waits at most, for a screen with an
+ * animation that never stops
+ */
+export const STILL_SCREEN_TIMEOUT = 2000
+
+/**
+ * How long every element has to stay at its place. Two looks right after
+ * each other are not enough: a carousel holds still for about 100 ms after
+ * the finger lifts, and then moves on to its next card.
+ */
+export const STILL_SCREEN_WINDOW = 300
+
+/**
+ * Wait until the screen does not move anymore: the looks at the screen show
+ * every element at the same place for `STILL_SCREEN_WINDOW` ms. On iOS
+ * `device.io.swipe` returns while the content still scrolls on. The last
+ * look is kept, so the find of the next command can use it.
+ *
+ * On Android one look is enough: `device.dump.ui` itself waits until the
+ * UI was quiet for 500 ms (`waitForIdle` in `UiTreeSerializer.java` of
+ * mobilecli). Without it a command that does not look at the screen, such
+ * as a screenshot or a tap at a place, would come while the content still
+ * moves: `device.io.swipe` returns when the finger lifts, and a carousel
+ * snaps to its card after that. The look is kept for the next command.
+ */
+export async function waitForStillScreen (session: Session) {
+    if (session.device.platform === 'android') {
+        await dumpUI(session)
+        return
+    }
+    const deadline = Date.now() + STILL_SCREEN_TIMEOUT
+    let layout = getLayout((await dumpUI(session)).elements)
+    let stillSince = Date.now()
+
+    while (Date.now() < deadline) {
+        await sleep(session.settings.stabilityDelay)
+        const next = getLayout((await dumpUI(session)).elements)
+        if (next !== layout) {
+            layout = next
+            stillSince = Date.now()
+        } else if (Date.now() - stillSince >= STILL_SCREEN_WINDOW) {
+            return
+        }
+    }
+}
+
+type Check = 'visible' | 'onScreen' | 'actionable' | 'inView'
+
+/**
+ * whether a check needs the element to be enabled and not moving
+ */
+const isActionCheck = (check: Check) => check === 'actionable' || check === 'inView'
+
+/**
+ * an element that passed a check, with the part of it that is on the
+ * screen for `inView`
+ */
+interface Found {
+    node: TreeNode
+    inView?: TreeNode['rect']
+}
 
 /**
  * Why an element that Appium finds may not be in the UI tree of mobilecli,
@@ -180,7 +315,7 @@ function getReason (node: TreeNode | undefined, check: Check) {
     if (!isNodeVisible(node)) {
         return 'element found but not visible'
     }
-    if (check === 'actionable' && !isNodeEnabled(node)) {
+    if (isActionCheck(check) && !isNodeEnabled(node)) {
         return 'element found but not enabled'
     }
 }
@@ -189,17 +324,25 @@ function getReason (node: TreeNode | undefined, check: Check) {
  * Wait until an element passes a check.
  * - `visible`, for a command that reads from the element. It is
  *   `locator.resolveVisible()` of Mobilewright.
+ * - `onScreen`, for a command that reads where the element is: it is
+ *   visible, and at least a part of it is on the screen, see `isOnScreen`.
  * - `actionable`, for a command that uses the element: it is visible,
  *   enabled, and at the same place in two looks at the screen, so it is not
  *   moving. It is `locator.resolveActionable()` of Mobilewright.
+ * - `inView`, for a finger that goes to the element: `actionable`, and at
+ *   least a part of it is on the screen, which it gives. On iOS the UI tree
+ *   also has the elements that are scrolled away, and a finger that goes
+ *   there would touch outside the screen.
  *
  * Mobilewright looks at the screen itself, twice for `actionable`. The
  * driver counts the looks of WebdriverIO: it found the element right before
  * the command (one look), or it waited for the element and then found it
  * (two looks). So a command mostly needs one more look or none.
+ * The place on the screen is looked at once the element does not move, so
+ * a look that is followed by another one costs no call for it.
  * @return the element as it is on the screen
  */
-async function waitFor (session: Session, elementId: string, check: Check): Promise<TreeNode> {
+async function waitFor (session: Session, elementId: string, check: Check): Promise<Found> {
     const { timeout, interval } = session.wait
     const { screenFreshTime, stabilityDelay } = session.settings
     const deadline = Date.now() + timeout
@@ -207,42 +350,155 @@ async function waitFor (session: Session, elementId: string, check: Check): Prom
 
     while (true) {
         seen = seen || await look(session, elementId)
-        const reason = getReason(seen?.node, check)
+        let reason = getReason(seen?.node, check)
 
         if (seen && !reason) {
             /**
              * an element that keeps moving is used where it is when the
              * time is up, the same as in Mobilewright
              */
-            if (check === 'visible' || seen.stable || Date.now() >= deadline) {
-                return seen.node
+            if (isActionCheck(check) && !seen.stable && Date.now() < deadline) {
+                await sleep(stabilityDelay)
+                seen = null
+                continue
             }
-            await sleep(stabilityDelay)
-        } else {
-            if (Date.now() >= deadline) {
-                const { using, value } = session.elements.getQuery(elementId)
-                const hint = seen ? '' : `. ${NOT_IN_TREE_HINT}`
-                const error = new Error(`Element with the selector "${value}" (${using}): ${reason} after ${timeout}ms${hint}`)
-                /**
-                 * Not a WebDriver error name on purpose: for `stale element
-                 * reference` and `element not interactable` WebdriverIO
-                 * waits a second time.
-                 */
-                error.name = 'MobilecliTimeoutError'
-                throw error
+            const found = await getFound(session, seen.node, check)
+            if (found) {
+                return found
             }
-            await sleep(interval)
+            reason = 'element found but not on the screen'
         }
+        if (Date.now() >= deadline) {
+            const { using, value } = session.elements.getQuery(elementId)
+            const hint = seen ? '' : `. ${NOT_IN_TREE_HINT}`
+            const error = new Error(`Element with the selector "${value}" (${using}): ${reason} after ${timeout}ms${hint}`)
+            /**
+             * Not a WebDriver error name on purpose: for `stale element
+             * reference` and `element not interactable` WebdriverIO
+             * waits a second time.
+             */
+            error.name = 'MobilecliTimeoutError'
+            throw error
+        }
+        await sleep(interval)
         seen = null
     }
 }
 
-export function waitForVisible (session: Session, elementId: string) {
-    return waitFor(session, elementId, 'visible')
+/**
+ * The element of a check that it passed, `undefined` if it is not on the
+ * screen for `onScreen` or `inView`.
+ * - `onScreen` uses `isOnScreen`.
+ * - `inView` reads the part on the screen with `getInViewRect`, which also
+ *   says whether there is one: one look at the size of the screen at most.
+ *   On Android, and without the size of the screen, `isOnScreen` counts an
+ *   element as on the screen, so the whole element is the part when
+ *   `getInViewRect` finds none.
+ */
+async function getFound (session: Session, node: TreeNode, check: Check): Promise<Found | undefined> {
+    if (check === 'onScreen') {
+        return await isOnScreen(session, node) ? { node } : undefined
+    }
+    if (check !== 'inView') {
+        return { node }
+    }
+    const inView = await getInViewRect(session, node.rect)
+    if (inView) {
+        return { node, inView }
+    }
+    return session.device.platform === 'android' || !session.device.screenSize ? { node, inView: node.rect } : undefined
 }
 
-export function waitForActionable (session: Session, elementId: string) {
-    return waitFor(session, elementId, 'actionable')
+export async function waitForVisible (session: Session, elementId: string) {
+    return (await waitFor(session, elementId, 'visible')).node
+}
+
+export async function waitForOnScreen (session: Session, elementId: string) {
+    return (await waitFor(session, elementId, 'onScreen')).node
+}
+
+export async function waitForActionable (session: Session, elementId: string) {
+    return (await waitFor(session, elementId, 'actionable')).node
+}
+
+/**
+ * Wait until a finger can go to an element: it is visible, enabled, not
+ * moving, and a part of it is on the screen, see `waitFor`.
+ * @return the element, and the part of it that is on the screen
+ */
+export async function waitForInView (session: Session, elementId: string) {
+    const { node, inView } = await waitFor(session, elementId, 'inView')
+    return { node, inView: inView! }
+}
+
+/**
+ * Whether at least a part of an element is on the screen. On iOS the UI
+ * tree also has the elements that are scrolled away, so the driver looks
+ * whether the element is on the screen, as XCUITest does. On Android these
+ * elements are not in the tree.
+ */
+export async function isOnScreen (session: Session, node: TreeNode) {
+    const size = session.device.screenSize
+    if (session.device.platform === 'android' || !size) {
+        return true
+    }
+    /**
+     * most elements are on the screen in portrait and in landscape, which
+     * saves a call
+     */
+    const shortest = Math.min(size.width, size.height)
+    return isNodeOnScreen(node, { width: shortest, height: shortest }) || isNodeOnScreen(node, await getScreenSize(session))
+}
+
+/**
+ * Whether an element is scrolled away on iOS: visible in the UI tree, but
+ * not on the screen. On Android such an element is not in the tree.
+ * An element on the screen of the size that the driver has, as most are, is
+ * on the screen. Only for one outside it the driver checks the size of the
+ * screen as it is now, as the device may have turned since, see
+ * `getScreenSize`. So an element that only a turn took off the screen counts
+ * as on the screen.
+ */
+export async function isScrolledAway (session: Session, node: TreeNode) {
+    const size = session.device.screenSize
+    if (session.device.platform !== 'ios' || !size || !isNodeVisible(node) || isNodeOnScreen(node, size)) {
+        return false
+    }
+    return !await isOnScreen(session, node)
+}
+
+/**
+ * The middle of the part of an element that is on the screen, from
+ * `waitForInView`: the "in-view center point" of WebDriver. A finger that
+ * moves to an element that is partly scrolled away goes to the part that
+ * can be seen.
+ */
+export function getCenter ({ x, y, width, height }: TreeNode['rect']) {
+    return { x: Math.floor(x + width / 2), y: Math.floor(y + height / 2) }
+}
+
+/**
+ * The part of an element that is on the screen, `undefined` if no part of
+ * it is.
+ */
+export async function getInViewRect (session: Session, { x, y, width, height }: TreeNode['rect']): Promise<TreeNode['rect'] | undefined> {
+    const size = session.device.screenSize
+    /**
+     * most elements are on the screen in portrait and in landscape, which
+     * saves a call
+     */
+    const shortest = size ? Math.min(size.width, size.height) : 0
+    const inSquare = x >= 0 && y >= 0 && x + width <= shortest && y + height <= shortest
+    const screen = inSquare ? { width: shortest, height: shortest } : await getScreenSize(session)
+    const left = Math.max(0, x)
+    const right = Math.min(screen.width, x + width)
+    const top = Math.max(0, y)
+    const bottom = Math.min(screen.height, y + height)
+
+    if (left >= right || top >= bottom) {
+        return undefined
+    }
+    return { x: left, y: top, width: right - left, height: bottom - top }
 }
 
 /**
@@ -277,14 +533,6 @@ export async function turnPickerWheel (session: Session, { rect }: TreeNode, val
         y: Math.round(rect.y + rect.height / 2),
         value
     }, undefined, { mask: options?.mask === true })
-}
-
-/**
- * Wait until an element can be used and tap it. It is
- * `locator._resolveAndTap()` of Mobilewright.
- */
-export async function tapElement (session: Session, elementId: string) {
-    await tapNode(session, await waitForActionable(session, elementId))
 }
 
 /**

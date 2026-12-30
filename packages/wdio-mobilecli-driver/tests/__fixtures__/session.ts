@@ -1,3 +1,5 @@
+import { vi } from 'vitest'
+
 import { DEFAULT_SETTINGS } from '../../src/constants.js'
 import { ElementRegistry } from '../../src/elements.js'
 import { RpcClient } from '../../src/rpc.js'
@@ -103,4 +105,37 @@ export function mockInput ({ focused = false, focusAfter }: { focused?: boolean,
         'device.io.fill': () => undefined,
         'device.io.text': () => undefined
     })
+}
+
+/**
+ * A form that scrolls, with the email field at `fieldY` until mobilecli
+ * scrolled it onto the screen at y 600. The field gets the focus when it
+ * is tapped. With `found: false` the swipes do not find it.
+ */
+export function mockScrolledForm (fieldY: number, { found = true } = {}) {
+    const state = { scrolled: false, focused: false }
+    const scrollUntil = vi.fn(() => {
+        state.scrolled = found
+        return { found, scrolls: found ? 1 : 10 }
+    })
+    const fetchMock = mockServer({
+        'device.dump.ui': () => ({
+            elements: [{
+                type: 'ScrollView', identifier: 'form', label: 'form', rect: { x: 0, y: 0, width: 402, height: 784 },
+                children: [{
+                    type: 'TextField', identifier: 'input-email', label: 'input-email',
+                    rect: { x: 20, y: state.scrolled ? 600 : fieldY, width: 362, height: 40 },
+                    ...(state.focused ? { focused: true } : {})
+                }]
+            }]
+        }),
+        'device.info': () => ({ device: IOS_DEVICE }),
+        'device.io.tap': () => {
+            state.focused = true
+        },
+        'device.io.fill': () => undefined,
+        'device.io.text': () => undefined,
+        'device.io.scrollUntil': scrollUntil
+    })
+    return { fetchMock, scrollUntil }
 }

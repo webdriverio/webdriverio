@@ -69,3 +69,32 @@ export function getWaitOptions (session: Pick<Session, 'settings' | 'timeouts'>,
             (typeof waitforInterval === 'number' ? waitforInterval : DEFAULT_WAIT_INTERVAL)
     }
 }
+
+interface FrameworkSettings {
+    framework?: string
+    mochaOpts?: { timeout?: unknown }
+    jasmineOpts?: { defaultTimeoutInterval?: unknown }
+    cucumberOpts?: { timeout?: unknown }
+}
+
+/**
+ * How long one test may take, from the config of its framework, which the
+ * test runner gives the driver: `mochaOpts.timeout`,
+ * `jasmineOpts.defaultTimeoutInterval` or `cucumberOpts.timeout` (of a
+ * step), 10 s each by default in WebdriverIO. A command that can take
+ * long stops before it, so that it fails with its own error, not with the
+ * timeout of the framework while it goes on with the next test.
+ * `this.timeout()` in a Mocha test is not seen.
+ * @param options  the options of the WebdriverIO session
+ * @return `undefined` without a framework, for a timeout that is off (0)
+ *         or not a number of ms (`'2s'` of Mocha)
+ */
+export function getTestTimeout (options: object = {}): number | undefined {
+    const { framework, mochaOpts, jasmineOpts, cucumberOpts } = options as FrameworkSettings
+    const timeout = framework === 'mocha'
+        ? mochaOpts?.timeout
+        : framework === 'jasmine'
+            ? jasmineOpts?.defaultTimeoutInterval
+            : framework === 'cucumber' ? cucumberOpts?.timeout : undefined
+    return typeof timeout === 'number' && timeout > 0 ? timeout : undefined
+}

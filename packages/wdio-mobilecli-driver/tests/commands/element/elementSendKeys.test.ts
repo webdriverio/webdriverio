@@ -5,7 +5,7 @@ import logger from '@wdio/logger'
 
 import { elementSendKeys } from '../../../src/commands/element/elementSendKeys.js'
 import { IOS_DEVICE, getRequests, mockServer } from '../../__fixtures__/server.js'
-import { NO_WAIT, createSession, findElementId, getMethods, mockInput } from '../../__fixtures__/session.js'
+import { NO_WAIT, createSession, findElementId, getMethods, mockInput, mockScrolledForm } from '../../__fixtures__/session.js'
 import type { TreeNode } from '../../../src/tree.js'
 
 vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdio/logger')))
@@ -138,5 +138,44 @@ describe('elementSendKeys', () => {
         expect(logged).toContain('**MASKED**')
         expect(logged).not.toContain('secret')
         expect(getRequests(fetchMock).at(-1)?.params).toEqual(expect.objectContaining({ value: 'secret' }))
+    })
+})
+
+describe('elementSendKeys of a field that is scrolled away on iOS', () => {
+    function setUp (fieldY: number, options?: { found?: boolean }) {
+        return { ...mockScrolledForm(fieldY, options), session: createSession() }
+    }
+
+    it('types into a field in the lower half of the screen without a look at the size of the screen', async () => {
+        const { fetchMock, scrollUntil, session } = setUp(600)
+        const field = await findElementId(session, 'accessibility id', 'input-email', { justNow: true })
+        fetchMock.mockClear()
+
+        await elementSendKeys(session, field, 'Hello')
+
+        expect(getMethods(fetchMock)).toEqual(['dump.ui', 'io.tap', 'dump.ui', 'io.text'])
+        expect(scrollUntil).not.toHaveBeenCalled()
+    })
+
+    it('swipes the field onto the screen first, in its nearest parent that scrolls, as XCTest does, and taps it there', async () => {
+        const { fetchMock, scrollUntil, session } = setUp(1200)
+        const field = await findElementId(session, 'accessibility id', 'input-email')
+
+        await elementSendKeys(session, field, 'Hello')
+
+        expect(scrollUntil).toHaveBeenCalledWith(expect.objectContaining({ value: 'input-email', maxScrolls: 10, area: { x: 0, y: 0, width: 402, height: 784 } }))
+        const actions = getRequests(fetchMock).filter(({ method }) => method === 'device.io.tap' || method === 'device.io.text')
+        expect(actions).toEqual([
+            { method: 'device.io.tap', params: { deviceId: IOS_DEVICE.id, x: 201, y: 620 } },
+            { method: 'device.io.text', params: { deviceId: IOS_DEVICE.id, text: 'Hello' } }
+        ])
+    })
+
+    it('fails without a text when 10 swipes do not bring the field onto the screen', async () => {
+        const { fetchMock, session } = setUp(1200, { found: false })
+        const field = await findElementId(session, 'accessibility id', 'input-email')
+
+        await expect(elementSendKeys(session, field, 'Hello')).rejects.toThrow('Element with the selector "input-email" (accessibility id): element found but not on the screen, and 10 swipes did not bring it there')
+        expect(getMethods(fetchMock)).not.toContain('io.text')
     })
 })

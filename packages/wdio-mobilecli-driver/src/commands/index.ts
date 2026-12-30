@@ -8,6 +8,7 @@ import { getWaitOptions } from '../settings.js'
 import type { Session } from '../types.js'
 
 import { deleteSession } from './browser/deleteSession.js'
+import { executeScript } from './browser/executeScript.js'
 import { findElement } from './browser/findElement.js'
 import { findElements } from './browser/findElements.js'
 import { getPageSource } from './browser/getPageSource.js'
@@ -15,16 +16,24 @@ import { getTimeouts } from './browser/getTimeouts.js'
 import { hideKeyboard } from './browser/hideKeyboard.js'
 import { isKeyboardShown } from './browser/isKeyboardShown.js'
 import { getWindowHandle } from './browser/getWindowHandle.js'
+import { performActions } from './browser/performActions.js'
+import { releaseActions } from './browser/releaseActions.js'
 import { setTimeouts } from './browser/setTimeouts.js'
 import { elementClear } from './element/elementClear.js'
 import { elementClick } from './element/elementClick.js'
 import { elementSendKeys } from './element/elementSendKeys.js'
 import { getElementAttribute } from './element/getElementAttribute.js'
 import { getElementProperty } from './element/getElementProperty.js'
+import { getElementRect } from './element/getElementRect.js'
 import { getElementText } from './element/getElementText.js'
 import { isElementDisplayed } from './element/isElementDisplayed.js'
 import { isElementEnabled } from './element/isElementEnabled.js'
 import { setElementValue } from './element/setElementValue.js'
+import { keys } from './mobile/keys.js'
+import { pinch, zoom, type PinchAndZoomOptions } from './mobile/pinch.js'
+import { scrollIntoView, type ScrollIntoViewOptions } from './mobile/scrollIntoView.js'
+import { swipe, type SwipeOptions } from './mobile/swipe.js'
+import { doubleClickElement, tapElement, type TapOptions } from './mobile/tap.js'
 
 const log = logger(PACKAGE_NAME)
 
@@ -43,35 +52,67 @@ interface ApiElement extends Client {
     elementId: string
     click (): Promise<void>
     waitForExist (): Promise<unknown>
+    isDisplayed (): Promise<boolean>
 }
 
 type ApiCommand = (this: ApiElement, original: unknown, ...args: unknown[]) => Promise<unknown>
+
+type BrowserApiCommand = (this: Client, original: unknown, ...args: never[]) => Promise<unknown>
 
 /**
  * a client that WebdriverIO commands can be changed on
  */
 interface CommandClient {
-    overwriteCommand (name: string, func: ApiCommand, options: { attachToElement: boolean }): void
+    overwriteCommand (name: string, func: ApiCommand | BrowserApiCommand, options: { attachToElement: boolean }): void
 }
 
 /**
- * Commands of the WebdriverIO API that the driver gives its own meaning,
- * because WebdriverIO sends them in a way that is made for Appium. Only
- * these two: a command that is replaced does not get the wait of
- * WebdriverIO for an element that is not on the screen yet, so every other
- * command stays the one of WebdriverIO.
- * - `$(selector).tap()` is `$(selector).click()`: mobilecli only has a tap.
- *   WebdriverIO sends its own `tap()` as an Appium script (`mobile: tap`).
+ * Commands of an element of the WebdriverIO API that the driver gives its own meaning,
+ * because WebdriverIO sends them in a way that is made for Appium, or
+ * slower than it needs to. Only these: a command that is replaced
+ * does not get the wait of WebdriverIO for an element that is not on the
+ * screen yet, so every other command stays the one of WebdriverIO.
+ * - `$(selector).tap()` scrolls to an element that is not on the screen,
+ *   as WebdriverIO does, and then is `$(selector).click()`, see
+ *   `tapElement`. WebdriverIO sends its own `tap()` as an Appium script
+ *   (`mobile: tap`, `mobile: clickGesture`). `browser.tap({ x, y })`
+ *   stays the one of WebdriverIO: its script runs with mobilecli, see
+ *   `executeScript`.
  * - `$(selector).setValue(text)` is one `setElementValue`, in place of
  *   `elementClear` and `elementSendKeys`. It is not a command of the
  *   session, so a test can not call it on its own.
+ * - `$(selector).scrollIntoView()` swipes until the element is displayed,
+ *   as WebdriverIO does in a native app, without its pause of 1000 ms at
+ *   the end, and on iOS in the direction of the element, see
+ *   `scrollIntoView`. WebdriverIO does not wait for a missing
+ *   element before this command either.
+ * - `$(selector).doubleClick()` is one `device.io.doubletap`, see
+ *   `doubleClickElement`. WebdriverIO sends it as pointer actions.
+ * - `$(selector).pinch()` and `$(selector).zoom()` are one two-finger
+ *   `device.io.gesture`, see `pinchElement`. WebdriverIO sends them as an
+ *   Appium script (`mobile: pinch`, `mobile: pinchCloseGesture`,
+ *   `mobile: pinchOpenGesture`).
  */
 export function getApiCommands (session: Session): Record<string, ApiCommand> {
     const fill = wrapCommand(session, 'setElementValue', setElementValue)
+    /**
+     * through `wrapCommand`, as the commands of the session: it takes the
+     * timeout that `browser.setTimeout()` set, fails once the session has
+     * ended, and logs the command
+     */
+    const pinchCommand = wrapCommand(session, 'pinch', function (this: Client, session: Session, options?: PinchAndZoomOptions) {
+        return pinch(session, this as unknown as ApiElement, options)
+    })
+    const zoomCommand = wrapCommand(session, 'zoom', function (this: Client, session: Session, options?: PinchAndZoomOptions) {
+        return zoom(session, this as unknown as ApiElement, options)
+    })
+    const doubleClickCommand = wrapCommand(session, 'doubleClick', function (this: Client, session: Session) {
+        return doubleClickElement(session, this as unknown as ApiElement)
+    })
 
     return {
-        tap () {
-            return this.click()
+        tap (_original, options?: TapOptions) {
+            return tapElement(session, this as unknown as Parameters<typeof tapElement>[1], options)
         },
         async setValue (_original, value, options?: { mask?: boolean }) {
             if (typeof value !== 'string' && typeof value !== 'number') {
@@ -94,13 +135,63 @@ export function getApiCommands (session: Session): Record<string, ApiCommand> {
                 args.push(new CommandRuntimeOptions(options))
             }
             return fill.apply(this, args)
+        },
+        scrollIntoView (_original, options?: ScrollIntoViewOptions | boolean) {
+            return scrollIntoView(session, this, options)
+        },
+        pinch (_original, options?: PinchAndZoomOptions) {
+            return pinchCommand.call(this, options)
+        },
+        zoom (_original, options?: PinchAndZoomOptions) {
+            return zoomCommand.call(this, options)
+        },
+        doubleClick () {
+            return doubleClickCommand.call(this)
         }
     }
 }
 
-export function addElementCommands<T> (client: T, session: Session): T {
+/**
+ * Commands of the browser of the WebdriverIO API that the driver does with
+ * a command of mobilecli, in place of the actions of the WebDriver protocol
+ * that WebdriverIO sends. `performActions` stays for `browser.action()`.
+ * - `browser.swipe()`, and with it `scrollIntoView()`, is one
+ *   `device.io.swipe`, see `swipe`.
+ */
+export function getBrowserApiCommands (session: Session): Record<string, BrowserApiCommand> {
+    /**
+     * through `wrapCommand`, as the commands of the session: it takes the
+     * timeout that `browser.setTimeout()` set, fails once the session has
+     * ended, and logs the command
+     */
+    const swipeCommand = wrapCommand(session, 'swipe', swipe)
+    const keysCommand = wrapCommand(session, 'keys', function (this: Client, session: Session, value: unknown) {
+        return keys(session, value, this)
+    })
+
+    return {
+        swipe (_original, options?: SwipeOptions) {
+            return swipeCommand.call(this, options)
+        },
+        keys (_original, value?: unknown) {
+            return keysCommand.call(this, value)
+        }
+    }
+}
+
+export function addApiCommands<T> (client: T, session: Session): T {
     for (const [name, command] of Object.entries(getApiCommands(session))) {
         (client as CommandClient).overwriteCommand(name, command, { attachToElement: true })
+    }
+    /**
+     * Only where WebdriverIO gave the client the command: a client of the
+     * `webdriver` package has no `swipe()`, and `overwriteCommand` fails for
+     * a command of the browser that is not there.
+     */
+    for (const [name, command] of Object.entries(getBrowserApiCommands(session))) {
+        if (typeof (client as Record<string, unknown>)[name] === 'function') {
+            (client as CommandClient).overwriteCommand(name, command, { attachToElement: false })
+        }
     }
     return client
 }
@@ -120,6 +211,7 @@ type Command = (session: Session, ...args: never[]) => Promise<unknown>
  */
 export const BROWSER_COMMANDS: Record<string, Command> = {
     deleteSession,
+    executeScript,
     findElement,
     findElements,
     getPageSource,
@@ -127,6 +219,8 @@ export const BROWSER_COMMANDS: Record<string, Command> = {
     getWindowHandle,
     hideKeyboard,
     isKeyboardShown,
+    performActions,
+    releaseActions,
     setTimeouts
 }
 
@@ -136,6 +230,7 @@ export const ELEMENT_COMMANDS: Record<string, Command> = {
     elementSendKeys,
     getElementAttribute,
     getElementProperty,
+    getElementRect,
     getElementText,
     isElementDisplayed,
     isElementEnabled
@@ -225,7 +320,7 @@ function wrapCommand (session: Session, name: string, command: Command) {
             session.wait = getWaitOptions(session, this.options)
             log.info('COMMAND', commandCallStructure(name, shownArgs))
             this.emit('command', event)
-            const value = await command(session, ...args as never[])
+            const value = await command.call(this, session, ...args as never[])
             log.info('RESULT', value)
             this.emit('result', { ...event, result: { value } })
             return value

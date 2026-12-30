@@ -26,12 +26,19 @@ describe('Login', () => {
 |---|---|---|
 | a locator | `$(selector)`, `$$(selector)` | `device.dump.ui`, the engine matches the selector in the UI tree |
 | `locator.tap()` | `$(selector).click()`, `$(selector).tap()` | `device.io.tap` |
+| `screen.tap(x, y)` | `browser.tap({ x, y })` | `device.io.tap` |
+| `locator.doubleTap()`, `screen.doubleTap(x, y)` | `$(selector).doubleClick()` | `device.io.doubletap`, where Mobilewright sends two `device.io.tap` |
 | `locator.fill(text)` | `$(selector).setValue(text)` | `device.io.tap`, `device.io.fill` |
 | `locator.clear()` | `$(selector).clearValue()` | `device.io.tap`, `device.io.fill` with no text |
 | | `$(selector).addValue(text)` | `device.io.tap`, `device.io.text` |
 | | `$(selector).setValue(text)`, `addValue(text)` on an iOS picker wheel | `device.io.picker.set` |
+| `locator.swipe({ direction })`, `screen.swipe(direction)` | `browser.swipe({ direction, scrollableElement })` | `device.io.swipe` |
+| `locator.scrollIntoViewIfNeeded()` | `$(selector).scrollIntoView({ scrollableElement })` | `device.dump.ui`, `device.io.scrollUntil`, else `device.io.swipe` |
+| `screen.gesture()` | `browser.action('pointer')` | `device.io.gesture` |
+| `screen.gesture()` with two fingers that come together or go apart | `$(selector).pinch()`, `$(selector).zoom()` | `device.io.gesture` |
+| `locator.boundingBox()` | `$(selector).getLocation()` | `device.dump.ui` |
 | `locator.getText()`, `getValue()` | `$(selector).getText()`, `getValue()` | `device.dump.ui` |
-| `locator.isVisible()`, `isEnabled()` | `$(selector).isDisplayed()`, `isEnabled()` | `device.dump.ui` |
+| `locator.isVisible()`, `isEnabled()` | `$(selector).isDisplayed()`, `isEnabled()`. On iOS, `isDisplayed()` is `false` for an element that is scrolled off the screen, where `isVisible()` is `true` | `device.dump.ui` |
 | `locator.isChecked()`, `isSelected()`, `isFocused()` | `$(selector).getAttribute(name)` with `checked` (on iOS `value`, which is `'1'` or `'0'` for a switch), `selected` or `focused`, see [Read an attribute](/docs/mobile-testing/mobilecli/writing-tests#read-an-attribute) | `device.dump.ui` |
 | `screen.keyboard.hide()`, `isVisible()` | `browser.hideKeyboard()`, `isKeyboardShown()` | `device.io.keyboard.hide`, `device.io.keyboard.status` |
 | `screen.viewTree()` | `browser.getPageSource()` | `device.dump.ui` |
