@@ -54,7 +54,7 @@
   "dependencies": {
     "chalk": "^6.0.1",
     "commander": "^15.0.0",
-    "cross-spawn": "^7.0.3",
+    "cross-spawn": "^8.0.0",
     "ejs": "^7.0.1",
     "execa": "^10.1.0",
     "import-meta-resolve": "^4.1.0",
@@ -66,7 +66,6 @@
     "yargs": "^18.2.0"
   },
   "devDependencies": {
-    "@types/cross-spawn": "^6.0.6",
     "@types/ejs": "^3.1.5",
     "@types/fs-extra": "^11.0.4",
     "@types/normalize-package-data": "^2.4.4",
