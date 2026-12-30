@@ -1,9 +1,21 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
 import type { ActionArgsOf, AgentActionName } from '../src/actions/args.js'
-import type { AgentSession } from '../src/agent.js'
+import { createAgentSession, type AgentActionEvent, type AgentSession, type AgentSnapshot, type AgentSnapshotOptions } from '../src/agent.js'
 
 declare const agent: AgentSession
+declare const browser: WebdriverIO.Browser
+
+describe('onAction', () => {
+    it('receives typed action events', () => {
+        void createAgentSession(browser, {
+            onAction: (event) => {
+                expectTypeOf(event).toEqualTypeOf<AgentActionEvent>()
+                expectTypeOf(event.phase).toEqualTypeOf<'before' | 'after'>()
+            }
+        })
+    })
+})
 
 describe('action args types', () => {
     it('click requires target', () => {
@@ -23,6 +35,10 @@ describe('action args types', () => {
         expectTypeOf<{ interactive: true }>().toMatchTypeOf<ActionArgsOf<'snapshot'>>()
         expectTypeOf<ActionArgsOf<'snapshot'>['maxChars']>().toEqualTypeOf<number | undefined>()
         expectTypeOf<ActionArgsOf<'snapshot'>['fileOnly']>().toEqualTypeOf<boolean | undefined>()
+        expectTypeOf<AgentSnapshotOptions['maxChars']>().toEqualTypeOf<number | undefined>()
+        expectTypeOf<AgentSnapshotOptions['fileOnly']>().toEqualTypeOf<boolean | undefined>()
+        expectTypeOf<AgentSnapshot['file']>().toEqualTypeOf<string | undefined>()
+        void agent.snapshot({ fileOnly: true })
     })
 
     it('choices narrow the value', () => {

@@ -193,7 +193,7 @@ We are immensely grateful to our exclusive Premium Sponsor for their invaluable 
 ### 🥇 Gold Sponsor
 
 <p align="center">
-    <a href="https://www.lambdatest.com/"><img src="https://webdriver.io/img/sponsors/lambdatest_black.svg" width="300" alt="Lambdatest" /></a>
+    <a href="https://www.testmuai.com/"><img src="https://webdriver.io/img/sponsors/testmu_ai_black.svg" width="300" alt="TestMu AI (Formerly LambdaTest)" /></a>
 </p>
 
 ### 🥈 Silver Sponsor
@@ -210,6 +210,7 @@ We are immensely grateful to our exclusive Premium Sponsor for their invaluable 
     <a href="https://eslint.org/"><img src="https://eslint.org/assets/images/logo/eslint-logo-color.png" alt="Eslint" /></a>
     <a href="https://www.gridlastic.com/webdriverio.html"><img src="https://webdriver.io/img/sponsors/gridlastic.png" width="200" alt="Gridlastic" /></a>
     <a href="https://www.rapidproxy.io/?ref=webdriverio"><img src="https://webdriver.io/img/sponsors/rapidproxy.png" width="200" alt="Rapidproxy" /></a>
+    <a href="https://testrelic.ai/"><img src="https://webdriver.io/img/sponsors/testrelic.png" width="200" alt="Testrelic AI" /></a>
 </p>
 
 ## :page_facing_up: License

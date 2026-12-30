@@ -39,7 +39,11 @@ describe('wdio-runner', () => {
     beforeEach(() => {
         vi.mocked(_setGlobal).mockClear()
         vi.mocked(setDefaultOptions).mockClear()
-        process.send = vi.fn()
+        // as Node, which calls the callback when it wrote the message to the IPC channel
+        process.send = vi.fn((_message: unknown, _handle?: unknown, _options?: unknown, callback?: (err: Error | null) => void) => {
+            callback?.(null)
+            return true
+        }) as unknown as typeof process.send
     })
 
     describe('endSession', () => {
@@ -437,11 +441,12 @@ describe('wdio-runner', () => {
                 updateState: 'do it',
                 resolveSnapshotPath: 'resolve me'
             })
+            // sent with a callback, for the runner to wait until the launcher got it
             expect(process.send).toBeCalledWith({
                 origin: 'worker',
                 name: 'snapshot',
                 content: ['foobar']
-            })
+            }, undefined, undefined, expect.any(Function))
         })
 
         it('should set failures to 1 in case of error', async () => {
@@ -579,7 +584,7 @@ describe('wdio-runner', () => {
         })
 
         describe('error that no framework reports', () => {
-            const startWith = (frameworkRun: () => unknown, args: Record<string, unknown> = {}, browser: Record<string, unknown> = {}) => {
+            const startWith = (frameworkRun: () => unknown, args: Record<string, unknown> = {}, browser: Record<string, unknown> = {}, caps: Record<string, unknown> = {}) => {
                 const runner = new WDIORunner()
                 const config: any = { reporters: [], before: [], beforeSession: [], framework: 'late', runner: 'local' }
                 vi.spyOn(ConfigParser.prototype, 'getConfig').mockReturnValue(config)
@@ -595,7 +600,7 @@ describe('wdio-runner', () => {
                 const exits: number[] = []
                 runner.on('error', (err) => errors.push(err))
                 runner.on('exit', (code) => exits.push(code))
-                const done = runner.run({ args: { reporters: [], ...args }, cid: '0-0', retries: 0, caps: {}, specs: ['foobar'], configFile: '/foo/bar' })
+                const done = runner.run({ args: { reporters: [], ...args }, cid: '0-0', retries: 0, caps, specs: ['foobar'], configFile: '/foo/bar' })
                 return { runner, errors, exits, done }
             }
             const runWith = async (frameworkRun: () => unknown, args: Record<string, unknown> = {}) => {
@@ -845,6 +850,17 @@ describe('wdio-runner', () => {
                     expect(exits).toEqual([1])
                 })
 
+                it('fails the run for a rejection that Node reports right after the reporters are in sync', async () => {
+                    // Node reports an unhandled rejection, e.g. of an `onRunnerEnd` that rejects, after the promise callbacks that end `waitForSync`
+                    vi.spyOn(BaseReporter.prototype, 'waitForSync').mockImplementationOnce(async () => {
+                        process.nextTick(lateRejection)
+                        return true
+                    })
+                    const { exits, done } = startWith(() => 0)
+                    await done
+                    expect(exits).toEqual([1])
+                })
+
                 it('closes the session once for two uncaught exceptions', async () => {
                     const deleteSession = vi.fn(() => new Promise((resolve) => setTimeout(resolve, 50)))
                     const { exits } = startWith(() => {
@@ -921,6 +937,47 @@ describe('wdio-runner', () => {
                     await vi.advanceTimersByTimeAsync(60_000)
                     await vi.waitFor(() => expect(exits).toEqual([1]))
                     expect(deleteSession).not.toBeCalled()
+                })
+
+                it('reports the session again when a reloadSession during a watch run changed it', async () => {
+                    const started = startWith(() => {
+                        (started.runner['_browser'] as { sessionId: string }).sessionId = 'new'
+                        return 0
+                    }, { watch: true, sessionId: 's' }, { sessionId: 's', deleteSession: vi.fn().mockResolvedValue(undefined) })
+                    await started.done
+
+                    const sessionIds = vi.mocked(process.send!).mock.calls
+                        .map(([m]: any) => m)
+                        .filter((m: any) => m.name === 'sessionStarted')
+                        .map((m: any) => m.content.sessionId)
+                    expect(sessionIds).toEqual(['s', 'new'])
+                })
+
+                it('reports every multi-remote instance with its session after a reloadSession in a watch run', async () => {
+                    const instances: Record<string, { sessionId: string, options: object, capabilities: object }> = {
+                        foo: { sessionId: 'foo-1', options: {}, capabilities: {} },
+                        bar: { sessionId: 'bar-1', options: {}, capabilities: {} }
+                    }
+                    const started = startWith(() => {
+                        instances.foo.sessionId = 'foo-2'
+                        return 0
+                    }, { watch: true }, { instances: ['foo', 'bar'], getInstance: (name: string) => instances[name] }, { foo: { capabilities: {} }, bar: { capabilities: {} } })
+                    await started.done
+
+                    const messages = vi.mocked(process.send!).mock.calls
+                        .map(([m]: any) => m)
+                        .filter((m: any) => m.name === 'sessionStarted')
+                    expect(messages).toHaveLength(2)
+                    expect(messages[1].content.instances).toMatchObject({ foo: { sessionId: 'foo-2' }, bar: { sessionId: 'bar-1' } })
+                })
+
+                it('sends one sessionStarted for a run that is not in watch mode', async () => {
+                    // keeps the session open until the end, where a watch run would report it again
+                    const endSession = vi.spyOn(WDIORunner.prototype, 'endSession').mockResolvedValue(undefined)
+                    onTestFinished(() => { endSession.mockRestore() })
+                    const { done } = startWith(() => 0, {}, { sessionId: 's', deleteSession: vi.fn().mockResolvedValue(undefined) })
+                    await done
+                    expect(vi.mocked(process.send!).mock.calls.filter(([m]: any) => m.name === 'sessionStarted')).toHaveLength(1)
                 })
 
                 it('shows at most 10 late errors and then the number of the others', async () => {
@@ -1330,6 +1387,84 @@ describe('wdio-runner', () => {
             expect(await runner['_shutdown'](123, 123)).toBe(123)
             expect(runner['_reporter']!.waitForSync).toBeCalledTimes(1)
             expect(runner.emit).toBeCalledWith('exit', 1)
+        })
+
+        describe('worker log file', () => {
+            const reporterStub = (waitForSync = vi.fn().mockResolvedValue(true)) => ({ waitForSync, emit: vi.fn() }) as any
+            const tick = () => new Promise((resolve) => setImmediate(resolve))
+
+            afterEach(() => {
+                vi.mocked(logger.waitForBuffer).mockReset()
+                vi.useRealTimers()
+            })
+
+            it('emits exit only after the log file of the worker is written', async () => {
+                let written!: () => void
+                vi.mocked(logger.waitForBuffer).mockReturnValue(new Promise<void>((resolve) => { written = resolve }))
+                const runner = new WDIORunner()
+                runner['_reporter'] = reporterStub()
+                runner.emit = vi.fn()
+
+                const shutdown = runner['_shutdown'](0, 0)
+                for (let i = 0; i < 5; i++) {
+                    await tick()
+                }
+                expect(runner.emit).not.toBeCalled()
+
+                written()
+                await shutdown
+                expect(runner.emit).toBeCalledWith('exit', 0)
+            })
+
+            it('writes the log file also when the reporters are not in sync', async () => {
+                vi.spyOn(logger('wdio-runner'), 'error').mockImplementation(() => {})
+                const order: string[] = []
+                vi.mocked(logger.waitForBuffer).mockImplementation(async () => { order.push('log written') })
+                const runner = new WDIORunner()
+                runner['_reporter'] = reporterStub(vi.fn().mockRejectedValue(new Error('unsynced')))
+                runner.emit = vi.fn(() => { order.push('exit'); return true })
+
+                await runner['_shutdown'](0, 0)
+                expect(order).toEqual(['log written', 'exit'])
+            })
+
+            it('writes the log file when the worker ends without a reporter', async () => {
+                const order: string[] = []
+                vi.mocked(logger.waitForBuffer).mockImplementation(async () => { order.push('log written') })
+                const runner = new WDIORunner()
+                runner.emit = vi.fn((event: string) => {
+                    if (event === 'exit') {
+                        order.push('exit')
+                    }
+                    return true
+                }) as any
+                vi.spyOn(logger('wdio-runner'), 'error').mockImplementation(() => {})
+
+                // an uncaught exception during the tests ends the worker, here before a reporter exists
+                runner['_testsStarted'] = true
+                runner['_onLateError'](new Error('late'), 'uncaughtException')
+                expect(await runner['_endWorkerRun']).toBe(1)
+                expect(order).toEqual(['log written', 'exit'])
+            })
+
+            it('does not wait longer than 5s for a log file that is never written', async () => {
+                vi.mocked(logger.waitForBuffer).mockReturnValue(new Promise<void>(() => {}))
+                const runner = new WDIORunner()
+                runner['_reporter'] = reporterStub()
+                runner.emit = vi.fn()
+
+                vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+                const shutdown = runner['_shutdown'](0, 0)
+                // the shutdown reaches the log file after two turns of the event loop
+                for (let i = 0; i < 5; i++) {
+                    await tick()
+                }
+                await vi.advanceTimersByTimeAsync(4_999)
+                expect(runner.emit).not.toBeCalled()
+                await vi.advanceTimersByTimeAsync(1)
+                await shutdown
+                expect(runner.emit).toBeCalledWith('exit', 0)
+            })
         })
 
         it('should emit exit when reporter unsync', async () => {

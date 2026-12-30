@@ -120,6 +120,7 @@ export const SUPPORTED_PACKAGES = {
     ],
     framework: [
         { name: 'Mocha (https://mochajs.org/)', value: '@wdio/mocha-framework$--$mocha' },
+        { name: 'Vitest (https://vitest.dev/)', value: '@wdio/vitest-framework$--$vitest' },
         { name: 'Mocha with Serenity/JS (https://serenity-js.org/)', value: '@serenity-js/webdriverio$--$@serenity-js/webdriverio$--$mocha' },
         { name: 'Jasmine (https://jasmine.github.io/)', value: '@wdio/jasmine-framework$--$jasmine' },
         { name: 'Jasmine with Serenity/JS (https://serenity-js.org/)', value: '@serenity-js/webdriverio$--$@serenity-js/webdriverio$--$jasmine' },
@@ -712,16 +713,15 @@ export const QUESTIONNAIRE = [{
         if (isBrowserRunner(answers)) {
             return SUPPORTED_PACKAGES.framework.slice(0, 1)
         }
+        const purpose = getResolvedPurpose(answers)
         /**
-         * Serenity tests don't come with proper Electron, Tauri or Dioxus example files
+         * Serenity tests don't come with proper Electron, Tauri or Dioxus example files,
+         * and Vitest examples are only written for plain E2E tests
          */
-        if (['electron', 'tauri', 'dioxus'].includes(getResolvedPurpose(answers))) {
-            return SUPPORTED_PACKAGES.framework.filter(
-                ({ value }) => !value.startsWith('@serenity-js')
-            )
-        }
-
-        return SUPPORTED_PACKAGES.framework
+        return SUPPORTED_PACKAGES.framework.filter(({ value }) => (
+            !(['electron', 'tauri', 'dioxus'].includes(purpose) && value.startsWith('@serenity-js')) &&
+            (purpose === 'e2e' || !value.startsWith('@wdio/vitest-framework'))
+        ))
     }
 }, {
     type: 'confirm',
@@ -743,9 +743,6 @@ export const QUESTIONNAIRE = [{
     message: 'Do you want WebdriverIO to autogenerate some test files?',
     default: true,
     when: /* istanbul ignore next */ (answers: Questionnair) => {
-        /**
-         * we only have examples for Mocha and Jasmine
-         */
         if (['vscode', 'electron', 'tauri', 'dioxus', 'macos'].includes(getResolvedPurpose(answers)) && answers.framework.includes('cucumber')) {
             return false
         }
@@ -759,7 +756,7 @@ export const QUESTIONNAIRE = [{
         const pattern = isBrowserRunner(answers) ? 'src/**/*.test' : 'test/specs/**/*'
         return getDefaultFiles(answers, pattern)
     },
-    when: /* istanbul ignore next */ (answers: Questionnair) => answers.generateTestFiles && /(mocha|jasmine)/.test(answers.framework)
+    when: /* istanbul ignore next */ (answers: Questionnair) => answers.generateTestFiles && /(mocha|jasmine|vitest)/.test(answers.framework)
 }, {
     type: 'input',
     name: 'specs',
@@ -799,7 +796,7 @@ export const QUESTIONNAIRE = [{
     name: 'pages',
     message: 'Where are your page objects located?',
     default: /* istanbul ignore next */ (answers: Questionnair) => (
-        answers.framework.match(/(mocha|jasmine)/)
+        answers.framework.match(/(mocha|jasmine|vitest)/)
             ? getDefaultFiles(answers, 'test/pageobjects/**/*')
             : getDefaultFiles(answers, 'features/pageobjects/**/*')
     ),

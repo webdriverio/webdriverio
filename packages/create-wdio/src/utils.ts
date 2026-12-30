@@ -14,7 +14,7 @@ import inquirer from 'inquirer'
 import ejs from 'ejs'
 import type { SpawnOptions } from 'node:child_process'
 
-import spawn from 'cross-spawn'
+import { spawn } from 'cross-spawn'
 
 import { COMMUNITY_PACKAGES_WITH_TS_SUPPORT, DEPENDENCIES_INSTALLATION_MESSAGE, pkg, SUPPORTED_PACKAGE_MANAGERS, QUESTIONNAIRE, TESTING_LIBRARY_PACKAGES, usesSerenity } from './constants.js'
 import type { ParsedAnswers, ProjectProps, Questionnair, SupportedPackage } from './types.js'
@@ -26,7 +26,26 @@ const NPM_COMMAND = /^win/.test(process.platform) ? 'npm.cmd' : 'npm'
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url))
 
-process.on('SIGINT', () => printAndExit(undefined, 'SIGINT'))
+/**
+ * Scoped to `fn`: @wdio/cli imports this package in-process, so a listener that outlives an
+ * interactive prompt would pre-empt the launcher's graceful shutdown that ends the WebDriver sessions.
+ * Inquirer re-raises Ctrl+C as SIGINT on the process, and the prompt itself rejects with
+ * ExitPromptError, so both are mapped to the goodbye exit.
+ */
+export async function withSigintExit<T>(fn: () => Promise<T>): Promise<T> {
+    const onSigint = () => printAndExit(undefined, 'SIGINT')
+    process.on('SIGINT', onSigint)
+    try {
+        return await fn()
+    } catch (err) {
+        if ((err as Error)?.name === 'ExitPromptError') {
+            onSigint()
+        }
+        throw err
+    } finally {
+        process.removeListener('SIGINT', onSigint)
+    }
+}
 
 /**
  * to resolve properly during WDIO unit tests we need resolve the template root dir
@@ -43,6 +62,13 @@ const TEMPLATE_ROOT_DIR = process.env.WDIO_UNIT_TESTS
  */
 export function runProgram(command: string, args: string[], options: SpawnOptions, passUsageError = false) {
     const child = spawn(command, args, { stdio: 'inherit', ...options })
+    // a quiet command (piped output) keeps its output to show it when it fails
+    let output = ''
+    // decode as a stream: a character can be split across 2 chunks
+    child.stdout?.setEncoding('utf8')
+    child.stderr?.setEncoding('utf8')
+    child.stdout?.on('data', (data) => (output += data))
+    child.stderr?.on('data', (data) => (output += data))
     return new Promise<void>((resolve, rejects) => {
         let error: Error
         child.on('error', (e) => (error = e))
@@ -52,6 +78,9 @@ export function runProgram(command: string, args: string[], options: SpawnOption
                 return rejects(`Usage error calling: ${command} ${args.join(' ')}`)
             }
             if (code !== 0) {
+                if (output.trim()) {
+                    console.error(output.trim())
+                }
                 const errorMessage = (error && error.message) || `Error calling: ${command} ${args.join(' ')}`
                 printAndExit(errorMessage, signal)
                 return rejects(errorMessage)
@@ -94,7 +123,7 @@ export function convertPackageHashToObject(pkg: string, hash = '$--$'): Supporte
 export async function getAnswers(yes: boolean, flagAnswers: Partial<Questionnair> = {}): Promise<Questionnair> {
     const answers = yes
         ? await getDefaultAnswers(flagAnswers)
-        : await promptAnswers(flagAnswers)
+        : await withSigintExit(() => promptAnswers(flagAnswers))
     assertAnswerFlagsApply(flagAnswers, answers)
     return answers
 }
@@ -493,10 +522,28 @@ export async function setupTypeScript(parsedAnswers: ParsedAnswers) {
     console.log(chalk.green(chalk.bold('✔ Success!\n')))
 }
 
+const SEP = '\n- '
+
+/**
+ * The driver majors for the Appium major that `addServiceDeps` installs (`appium@^3`).
+ * Their next majors need Appium 4.
+ */
+const APPIUM_DRIVERS = {
+    mac2: 'appium-mac2-driver@^4',
+    uiautomator2: 'appium-uiautomator2-driver@^8',
+    xcuitest: 'appium-xcuitest-driver@^12'
+} as const
+
+/**
+ * the packages a framework's adapter needs next to it in the project
+ */
+export function getFrameworkPeerPackages(framework: string) {
+    return framework === 'vitest' ? ['vitest'] : []
+}
+
 /**
  * run npm install only if required by the user
  */
-const SEP = '\n- '
 export async function npmInstall(parsedAnswers: ParsedAnswers, npmTag: string) {
     const servicePackages = parsedAnswers.rawAnswers.services.map((service) => convertPackageHashToObject(service))
     const presetPackage = convertPackageHashToObject(parsedAnswers.rawAnswers.preset || '')
@@ -516,6 +563,13 @@ export async function npmInstall(parsedAnswers: ParsedAnswers, npmTag: string) {
      */
     if (presetPackage.short === 'solid') {
         parsedAnswers.packagesToInstall.push('solid-js')
+    }
+
+    /**
+     * the generated component imports its UI framework: pnpm does not link a peer dependency to the project
+     */
+    if (presetPackage.short === 'vue' || presetPackage.short === 'preact') {
+        parsedAnswers.packagesToInstall.push(presetPackage.short)
     }
 
     /**
@@ -557,8 +611,10 @@ export async function npmInstall(parsedAnswers: ParsedAnswers, npmTag: string) {
         parsedAnswers.packagesToInstall.push('@types/jasmine')
     }
 
+    parsedAnswers.packagesToInstall.push(...getFrameworkPeerPackages(parsedAnswers.framework))
+
     /**
-     * add TypeScript dependencies
+     * add TypeScript dependencies; the generated tests import @wdio/globals in JavaScript too
      */
     if (parsedAnswers.isUsingTypeScript) {
         parsedAnswers.packagesToInstall.push(
@@ -566,19 +622,21 @@ export async function npmInstall(parsedAnswers: ParsedAnswers, npmTag: string) {
             '@wdio/globals',
             'expect-webdriverio'
         )
+    } else {
+        parsedAnswers.packagesToInstall.push('@wdio/globals')
     }
 
     /**
      * add Appium mobile drivers if desired
      */
     if (parsedAnswers.purpose === 'macos') {
-        parsedAnswers.packagesToInstall.push('appium-mac2-driver')
+        parsedAnswers.packagesToInstall.push(APPIUM_DRIVERS.mac2)
     }
     if (parsedAnswers.mobileEnvironment === 'android') {
-        parsedAnswers.packagesToInstall.push('appium-uiautomator2-driver')
+        parsedAnswers.packagesToInstall.push(APPIUM_DRIVERS.uiautomator2)
     }
     if (parsedAnswers.mobileEnvironment === 'ios') {
-        parsedAnswers.packagesToInstall.push('appium-xcuitest-driver')
+        parsedAnswers.packagesToInstall.push(APPIUM_DRIVERS.xcuitest)
     }
 
     /**
@@ -599,10 +657,12 @@ export async function npmInstall(parsedAnswers: ParsedAnswers, npmTag: string) {
         if (success) {
             console.log(chalk.green(chalk.bold('✔ Success!\n')))
         }
-    } else {
-        const installationCommand = getInstallCommand(pm, parsedAnswers.packagesToInstall, true)
-        console.log(util.format(DEPENDENCIES_INSTALLATION_MESSAGE, installationCommand))
+        return success
     }
+
+    const installationCommand = getInstallCommand(pm, parsedAnswers.packagesToInstall, true)
+    console.log(util.format(DEPENDENCIES_INSTALLATION_MESSAGE, installationCommand))
+    return true
 }
 
 function getPreset(parsedAnswers: ParsedAnswers) {
@@ -708,12 +768,12 @@ export async function runAppiumInstaller(parsedAnswers: ParsedAnswers, yes = fal
         )
     }
 
-    const answer = await inquirer.prompt({
+    const answer = await withSigintExit(() => inquirer.prompt({
         name: 'continueWithAppiumSetup',
         message: 'Continue with Appium setup using appium-installer (https://github.com/AppiumTestDistribution/appium-installer)?',
         type: 'confirm',
         default: true
-    })
+    }))
 
     if (!answer.continueWithAppiumSetup) {
         return console.log(
@@ -891,29 +951,49 @@ async function generateSerenityExamples(answers: ParsedAnswers): Promise<void> {
 }
 /* c8 ignore stop */
 
+const VITEST_FIXTURES_TEMPLATE = 'fixtures.js.ejs'
+
 async function generateLocalRunnerTestFiles(answers: ParsedAnswers) {
     const testFiles = answers.framework === 'cucumber'
         ? [path.join(TEMPLATE_ROOT_DIR, 'cucumber')]
-        : [path.join(TEMPLATE_ROOT_DIR, 'mochaJasmine')]
+        : [path.join(TEMPLATE_ROOT_DIR, answers.framework === 'vitest' ? 'vitest' : 'mochaJasmine')]
 
     if (answers.usePageObjects) {
         testFiles.push(path.join(TEMPLATE_ROOT_DIR, 'pageobjects'))
     }
 
+    const fixturesDir = path.dirname(answers.destSpecRootPath)
+    const toModuleId = (relativePath: string) => {
+        const posixPath = relativePath.replaceAll(path.sep, '/')
+        return posixPath.startsWith('.') ? posixPath : `./${posixPath}`
+    }
+    const templateData = answers.framework === 'vitest'
+        ? {
+            answers,
+            // vitest's CJS entry throws on require(), so its examples are ESM even in CJS projects
+            _: new EjsHelpers({ useEsm: true, useTypeScript: answers.isUsingTypeScript }),
+            fixturesImport: toModuleId(path.relative(answers.destSpecRootPath, path.join(fixturesDir, 'fixtures'))),
+            pageObjectsImport: toModuleId(path.relative(fixturesDir, answers.destPageObjectRootPath)),
+        }
+        : { answers }
+
     const files = (await Promise.all(testFiles.map(readDir)))
         .flat()
         .filter((file) => file.endsWith('.ejs') || file.endsWith('.feature'))
+        .filter((file) => answers.usePageObjects || !file.endsWith(VITEST_FIXTURES_TEMPLATE))
 
     await Promise.all(files.map(async (file) => {
-        const renderedTpl = await renderFile(file, { answers })
+        const renderedTpl = await renderFile(file, templateData)
         const isJSX = answers.preset && TSX_BASED_FRAMEWORKS.includes(answers.preset)
         const fileEnding = (answers.isUsingTypeScript ? '.ts' : '.js') + (isJSX ? 'x' : '')
         const destPath = (
             file.endsWith('page.js.ejs')
                 ? path.join(answers.destPageObjectRootPath, path.basename(file))
-                : file.includes('step_definition')
-                    ? path.join(answers.destStepRootPath, path.basename(file))
-                    : path.join(answers.destSpecRootPath, path.basename(file))
+                : file.endsWith(VITEST_FIXTURES_TEMPLATE)
+                    ? path.join(fixturesDir, path.basename(file))
+                    : file.includes('step_definition')
+                        ? path.join(answers.destStepRootPath, path.basename(file))
+                        : path.join(answers.destSpecRootPath, path.basename(file))
         ).replace(/\.ejs$/, '').replace(/\.js$/, fileEnding)
 
         await fs.mkdir(path.dirname(destPath), { recursive: true })

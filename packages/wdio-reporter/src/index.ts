@@ -16,8 +16,17 @@ import { Unit } from './units.js'
 
 type CustomWriteStream = { write: (content: unknown) => boolean }
 
+/**
+ * Where the reporter keeps the promise of an `onRunnerEnd` that is still running, for
+ * `@wdio/runner` to wait for it before the worker exits. `Symbol.for`, so that the runner
+ * finds it without importing this package, also on another copy of it.
+ */
+const RUNNER_END_WORK = Symbol.for('wdio.reporter.runnerEndWork')
+
 export default class WDIOReporter extends EventEmitter {
     outputStream: WriteStream | CustomWriteStream
+    /** @internal */
+    [RUNNER_END_WORK]: Promise<void> | undefined = undefined
     failures = 0
     suites: Record<string, SuiteStats> = {}
     hooks: Record<string, HookStats> = {}
@@ -493,7 +502,7 @@ export default class WDIOReporter extends EventEmitter {
                     this.runnerStat.retries = runner.retries
                     this.runnerStat.error = runner.error
                     this.runnerStat.complete()
-                    this.#call(undefined, () => this.onRunnerEnd(this.runnerStat!))
+                    this.#call(undefined, () => this.#trackRunnerEnd(this.onRunnerEnd(this.runnerStat!)))
                 }
             } finally {
                 this.#removeProcessListeners()
@@ -654,6 +663,26 @@ export default class WDIOReporter extends EventEmitter {
             map.set(key, init(unit))
         }
         return map.get(key) as T
+    }
+
+    /**
+     * An `onRunnerEnd` that returns a promise (e.g. an `async` one that writes a file) is not
+     * done when it returns: keep the promise until it settles, so that the runner can wait for it.
+     */
+    #trackRunnerEnd(result: unknown) {
+        if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') {
+            return
+        }
+        const work = new Promise<void>((resolve) => {
+            // `finally` and no `catch`: a rejection stays unhandled, as when nothing waited for the promise
+            void Promise.resolve(result).finally(resolve)
+        })
+        this[RUNNER_END_WORK] = work
+        void work.then(() => {
+            if (this[RUNNER_END_WORK] === work) {
+                this[RUNNER_END_WORK] = undefined
+            }
+        })
     }
 
     #call(unit: Unit | undefined, hook: () => void) {

@@ -20,16 +20,16 @@ export const config =
             timeout: 15000
         },
         specs:
-        [
-            path.resolve(__dirname, 'mocha.test01.js'),
             [
-                path.resolve(__dirname, 'mocha.test02.js'),
-                path.resolve(__dirname, 'mocha.test03.js'),
-                path.resolve(__dirname, 'mocha.test04.js'),
+                path.resolve(__dirname, 'mocha.test01.js'),
+                [
+                    path.resolve(__dirname, 'mocha.test02.js'),
+                    path.resolve(__dirname, 'mocha.test03.js'),
+                    path.resolve(__dirname, 'mocha.test04.js'),
+                ],
+                [
+                    path.resolve(__dirname, 'mocha.test011.js')
+                ]
             ],
-            [
-                path.resolve(__dirname, 'mocha.test011.js')
-            ]
-        ],
         outputDir: outputDirPathAllPassed
     }

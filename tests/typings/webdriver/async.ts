@@ -29,6 +29,11 @@ import { expectType } from 'tsd'
     const rect = await client.getWindowRect()
     expectType<number>(rect.height)
 
+    expectType<string>(await client.installAddOn('UEsDBA==', true))
+    expectType<string>(await client.installAddOn('UEsDBA==', true, false))
+    // @ts-expect-error allowPrivateBrowsing must be a boolean
+    await client.installAddOn('UEsDBA==', true, 'true')
+
     const newClient = WebDriver.attachToSession({
         sessionId: client.sessionId
     })

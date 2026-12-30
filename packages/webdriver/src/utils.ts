@@ -321,15 +321,19 @@ export function isSuccessfulResponse (statusCode?: number, body?: unknown) {
 /**
  * creates the base prototype for the webdriver monad
  */
-export function getPrototype ({ isChromium, isFirefox, isMobile, isSauce, isSeleniumStandalone }: Partial<SessionFlags>) {
+export function getPrototype ({ isChromium, isFirefox, isMobile, isAppium, isSauce, isSeleniumStandalone }: Partial<SessionFlags>) {
     const prototype: Record<string, PropertyDescriptor> = {}
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const ProtocolCommands = deepmerge<any>(
         /**
-         * if mobile also apply Appium protocol (geolocation, orientation,
-         * context, settings, and other endpoints current Appium 3 drivers still expose)
+         * if the session is driven by Appium also apply Appium protocol (geolocation,
+         * orientation, context, settings, and other endpoints current Appium 3 drivers
+         * still expose). WebdriverIO does not know which Appium driver supports which
+         * command, a driver answers with an error for the ones it does not implement.
+         * `isMobile` is kept for callers that attach with flags of their own and don't
+         * know `isAppium` yet.
          */
-        isMobile
+        isAppium || isMobile
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             ? deepmerge<any>(AppiumProtocol as Protocol, WebDriverProtocol as Protocol) as Protocol
             : WebDriverProtocol,
@@ -373,9 +377,14 @@ export function getPrototype ({ isChromium, isFirefox, isMobile, isSauce, isSele
  * @param  {Object} options   driver instance or option object containing these flags
  * @return {Object}           prototype object
  */
-export function getEnvironmentVars({ isMobile, isIOS, isAndroid, isFirefox, isSauce, isSeleniumStandalone, isChromium, isWindowsApp, isMacApp }: Partial<SessionFlags>): PropertyDescriptorMap {
+export function getEnvironmentVars({ isMobile, isAppium, isIOS, isAndroid, isFirefox, isSauce, isSeleniumStandalone, isChromium, isWindowsApp, isMacApp }: Partial<SessionFlags>): PropertyDescriptorMap {
     return {
         isMobile: { value: isMobile },
+        /**
+         * every mobile session is an Appium session, also if it was attached
+         * with flags that don't have `isAppium` yet
+         */
+        isAppium: { value: isAppium || isMobile },
         isIOS: { value: isIOS },
         isAndroid: { value: isAndroid },
         isFirefox: { value: isFirefox },
