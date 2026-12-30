@@ -4,7 +4,7 @@ title: Configuration Reference
 description: "Look up every DevTools option for live mode and trace mode across the WebdriverIO, Selenium and Nightwatch adapters, with defaults."
 ---
 
-All DevTools options at a glance, across the three adapters. Shared options have the same **names, types and defaults** on every adapter; where behaviour or availability differs, it's noted, and adapter-only options are listed separately. Python takes no options object; see the Python tabs on the [Selenium](/docs/devtools/selenium#configuration-options) page. For the full explanation of each trace option see the linked section on the [Trace Mode](/docs/devtools/wdio/trace-mode) page.
+All DevTools options at a glance, across the three adapters. Shared options have the same **names, types and defaults** on every adapter; where behaviour or availability differs, it's noted, and adapter-only options are listed separately. Selenium for Python takes no options object; see the Python tabs on the [Selenium](/docs/devtools/selenium#configuration-options) page. For the full explanation of each trace option see the linked section on the [Trace Mode](/docs/devtools/wdio/trace-mode) page.
 
 Pass options the way each adapter takes them:
 

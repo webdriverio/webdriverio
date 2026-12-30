@@ -143,9 +143,9 @@ These absences are by design. They are not a capture failure, and they are the m
 
 ## Running an example
 
-The repo carries one mobile example per adapter, and all four drive the same
-flow, so a difference between two dashboards is a difference in the adapter
-rather than in the test.
+The repo carries a mobile example for WebdriverIO, Nightwatch and Selenium, in
+JavaScript and in Python. They all drive the same flow, so a difference between
+two dashboards is a difference in the adapter rather than in the test.
 
 The examples live in the [devtools repo](https://github.com/webdriverio/devtools),
 not in the adapter packages, so installing an adapter into your own project does
@@ -207,7 +207,7 @@ in the repo is the full setup guide.
 DEVTOOLS_MOBILE_PLATFORM=ios pnpm demo:wdio:mobile
 ```
 
-**All adapters.** Each carries an `android/` and an `ios/` spec directory
+**Every example.** Each carries an `android/` and an `ios/` spec directory
 and the runner picks between them, so the command above works with
 `demo:selenium:mobile`, `demo:nightwatch:mobile` and `demo:python:mobile` too.
 Capture itself was never platform-specific — what each adapter needed was a
