@@ -1,5 +1,7 @@
 import type { Capabilities } from '@wdio/types'
 
+import type { TunnelPlan } from './targets/tunnels.js'
+
 /**
  * Applicability of an action: web (browsers, Electron renderer, mobile web),
  * native mobile, native desktop.
@@ -117,9 +119,9 @@ export interface OpenPlan {
     configPath?: string
     provider?: string
     /**
-     * a tunnel this session should start (BrowserStack Local)
+     * a tunnel this session starts or reuses
      */
-    tunnel?: { package: string, entry: string, name?: string }
+    tunnel?: TunnelPlan
     /**
      * original `open` arguments, used by `restart`
      */

@@ -88,6 +88,7 @@ npx wdio session open <target> [url]
 | `--region <value>` | Cloud: Sauce Labs region |
 | `--tunnel <value>` | Cloud: start the provider tunnel (or "external") |
 | `--tunnel-name <value>` | Cloud: tunnel identifier |
+| `--tunnel-force` | Cloud (BrowserStack): kill other BrowserStack Local instances before starting the tunnel |
 | `--project <value>` | Cloud: project label |
 | `--build <value>` | Cloud: build label |
 | `--name <value>` | Cloud: session name label |
