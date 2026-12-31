@@ -32,7 +32,7 @@ interface Starter {
 }
 
 interface Tunnel {
-    handle?: TunnelHandle
+    started: Promise<TunnelHandle | undefined>
     users: number
 }
 
@@ -76,7 +76,7 @@ const STARTERS: Partial<Record<CloudProviderId, Starter>> = {
 }
 
 // Tunnels are process-wide: launches in this process that name the same tunnel share one.
-const running = new Map<string, Promise<Tunnel>>()
+const running = new Map<string, Tunnel>()
 const stopping = new Map<string, Promise<void>>()
 
 export function defaultTunnelName () {
@@ -89,27 +89,31 @@ export async function acquireTunnel (plan: TunnelPlan, creds: TunnelCreds): Prom
         throw new SessionError('INTERNAL', `No tunnel starter for ${plan.provider}.`)
     }
     const key = `${plan.provider}\0${creds.user}\0${plan.name}`
-    await stopping.get(key)?.catch(() => undefined)
-    let pending = running.get(key)
-    if (!pending) {
-        pending = starter.start(plan, creds).then((started) => ({ handle: started === 'external' ? undefined : started, users: 0 }))
-        running.set(key, pending)
-        pending.catch(() => {
-            if (running.get(key) === pending) {
+    while (stopping.has(key)) {
+        await stopping.get(key)?.catch(() => undefined)
+    }
+    let tunnel = running.get(key)
+    if (!tunnel) {
+        const created: Tunnel = { users: 0, started: starter.start(plan, creds).then((started) => started === 'external' ? undefined : started) }
+        tunnel = created
+        running.set(key, created)
+        created.started.catch(() => {
+            if (running.get(key) === created) {
                 running.delete(key)
             }
         })
     }
-    const tunnel = await pending
-    tunnel.users++
+    const record = tunnel
+    record.users++
+    const handle = await record.started
     return async () => {
-        if (--tunnel.users > 0) {
+        if (--record.users > 0) {
             return
         }
-        if (running.get(key) === pending) {
+        if (running.get(key) === record) {
             running.delete(key)
         }
-        const done = tunnel.handle?.stop() ?? Promise.resolve()
+        const done = handle?.stop() ?? Promise.resolve()
         stopping.set(key, done)
         try {
             await done
@@ -119,10 +123,4 @@ export async function acquireTunnel (plan: TunnelPlan, creds: TunnelCreds): Prom
             }
         }
     }
-}
-
-/** test only */
-export function resetTunnels () {
-    running.clear()
-    stopping.clear()
 }

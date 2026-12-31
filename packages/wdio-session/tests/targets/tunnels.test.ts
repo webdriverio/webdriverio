@@ -3,8 +3,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { acquireTunnel, resetTunnels } from '../../src/targets/tunnels.js'
-import type { TunnelPlan } from '../../src/targets/tunnels.js'
+import type { acquireTunnel as AcquireTunnel, TunnelPlan } from '../../src/targets/tunnels.js'
+
+let acquireTunnel: typeof AcquireTunnel
 
 const warn = vi.hoisted(() => vi.fn())
 vi.mock('@wdio/logger', () => ({ default: () => ({ warn, info: vi.fn(), debug: vi.fn(), error: vi.fn() }) }))
@@ -17,6 +18,11 @@ const starts = () => fake.__bsCalls.filter((c) => c.op === 'start')
 
 let dir: string
 let entry: string
+
+beforeEach(async () => {
+    vi.resetModules()
+    acquireTunnel = (await import('../../src/targets/tunnels.js')).acquireTunnel
+})
 const tunnelPlan = (name: string, extra: Partial<TunnelPlan> = {}): TunnelPlan => ({ provider: 'browserstack', package: 'browserstack-local', entry, name, ...extra })
 
 beforeEach(() => {
@@ -54,7 +60,6 @@ module.exports = (() => ({ Local }))()\n`)
 })
 
 afterEach(() => {
-    resetTunnels()
     fs.rmSync(dir, { recursive: true, force: true })
 })
 
@@ -85,6 +90,26 @@ describe('acquireTunnel (BrowserStack)', () => {
         const releases = await Promise.all([acquireTunnel(tunnelPlan('pending'), CREDS), acquireTunnel(tunnelPlan('pending'), CREDS)])
         expect(starts()).toHaveLength(1)
         await Promise.all(releases.map((release) => release()))
+        expect(ops()).toEqual(['start', 'stop'])
+    })
+
+    it('keeps the tunnel up for a launch that joins before the release runs', async () => {
+        const releaseA = await acquireTunnel(tunnelPlan('joined'), CREDS)
+        const next = acquireTunnel(tunnelPlan('joined'), CREDS)
+        await Promise.resolve()
+        await releaseA()
+        expect(ops()).toEqual(['start'])
+        await (await next)()
+        expect(ops()).toEqual(['start', 'stop'])
+    })
+
+    it('a same-tick acquire keeps the tunnel up and starts no second one', async () => {
+        const releaseA = await acquireTunnel(tunnelPlan('same-tick'), CREDS)
+        const next = acquireTunnel(tunnelPlan('same-tick'), CREDS)
+        await releaseA()
+        expect(starts()).toHaveLength(1)
+        expect(ops()).toEqual(['start'])
+        await (await next)()
         expect(ops()).toEqual(['start', 'stop'])
     })
 
