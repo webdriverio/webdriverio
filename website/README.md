@@ -16,6 +16,8 @@ pnpm start               # English-only dev server on http://localhost:3000
 Use `pnpm start:i18n` when the preview should include the other locales.
 Re-run it after changing JSDoc, protocol specs, or package READMEs.
 
+Pages that come from another repo, such as the Mobilecli engine docs, are downloaded from GitHub. To preview them from a local checkout, with a reload on every save, see [Previewing docs from a local checkout of another repo](../infra/docs/README.md#previewing-docs-from-a-local-checkout-of-another-repo).
+
 ## Build
 
 ```sh

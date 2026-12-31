@@ -6,6 +6,7 @@
   "scripts": {
     "generate": "tsx ./src/index.ts",
     "generate:en": "tsx ./src/index.ts --en",
+    "watch:local": "tsx ./src/watchLocalDocs.ts",
     "check": "tsx ./src/checkDocs.ts",
     "eval": "tsx ./src/evalDocs.ts"
   },
