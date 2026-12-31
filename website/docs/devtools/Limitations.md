@@ -9,7 +9,7 @@ What [Trace Mode](/docs/devtools/wdio/trace-mode) deliberately skips, plus the k
 ## What trace mode skips
 
 - **DevTools UI window** — no Chrome instance opens for the dashboard.
-- **Backend port-bind**: the JavaScript adapters reserve no localhost port. The Python adapter still starts (or attaches to) the backend, because the backend builds its archive, but opens no window.
+- **Backend port-bind**: the JavaScript adapters reserve no localhost port. Selenium for Python still starts (or attaches to) the backend, because the backend builds its archive, but opens no window.
 - **`screencast.enabled`** — the live-mode continuous `.webm` recording is ignored in trace mode (a warning is logged). Trace mode instead records a dense [`filmstrip`](/docs/devtools/wdio/trace-mode#dense-filmstrip--filmstrip) into the archive **by default** (set `filmstrip: false` for one frame per action), plus per-test [`video`](/docs/devtools/wdio/trace-mode#per-test-screenshot--video--screenshot--video) slices when enabled. The screencast **tuning** fields (`quality`, `maxWidth`, `pollIntervalMs`, …) still apply to whichever recorder runs.
 - **`wdio-trace-<sessionId>.json` dump** — removed entirely. The legacy monolithic JSON the WDIO live mode used to write is gone; live mode now streams to the dashboard and writes nothing to disk, and the `trace.zip` is the single trace artifact.
 

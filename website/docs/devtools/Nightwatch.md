@@ -46,7 +46,9 @@ nightwatch
 
 > No changes to your test files are needed.
 
-In live mode the run stays open after your tests finish so you can review the results. Close the DevTools window to end it, or press Ctrl+C to exit and leave the window open.
+In live mode the run stays open after your tests finish so you can review the results. Close the DevTools window to end it, or press Ctrl+C, which closes it too. The window needs an installed Chrome or Chromium; without one the run prints the dashboard's address to open yourself and does not wait.
+
+With `test_workers`, and with Cucumber's `--parallel`, all spec files report into one dashboard, each command under its own test; in trace mode each worker writes its own trace.
 
 ### Cucumber / BDD
 
@@ -99,6 +101,8 @@ module.exports = {
 | `emitArtifactsManifest` | `boolean` | `false` | Write the `devtools-artifacts-<sessionId>.json` manifest (the generic index reporters/CI consume to discover produced artifacts) next to the trace. **Opt-in for Nightwatch** — it has no live Allure signal to auto-detect against, so unlike WDIO/Selenium it never auto-enables. Only applies when `mode: 'trace'`. |
 | `captureAssertions` | `boolean` | `true` | Capture assertions as trace action rows — `node:assert` plus native `browser.assert`/`browser.verify`, including negated `.not.*` matchers. Set `false` to opt out. |
 | `recordOrder` | `boolean` | `false` | Record the order in which each page saw its `fetch`/XHR answers, timers, animation frames and input events, and where each command fell in it (one extra page call per command), kept with a preserved test and in trace files. Replay network then replays in that order. See [Recording the order of page events](/docs/devtools/wdio/preserve-and-rerun#recording-the-order-of-page-events). |
+| `parallel` | `number` | `3` | How many suites **Run failed** and **Run all** in the dashboard run at once with its Parallel switch on. `1` runs them one after the other and hides the switch. Not set, a phone runs one at a time. |
+| `watch` | `boolean` | `true` | Live mode. After a rerun from the dashboard, each save of a source file runs it again. `false` turns this off. |
 | `maskInputs` | `boolean` | `true` | Replace the value of password fields with `••••` in the replayed page, and redact what was typed into them and the values of `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` headers from command rows, network, console and the trace, live and trace mode alike. `false` turns both off ([see Password masking](/docs/devtools/dashboard#password-masking) and [Secret redaction](/docs/devtools/dashboard#secret-redaction)) |
 | `maskSelectors` | `string[]` | `[]` | Also mask the text and value of every element these CSS selectors match, and everything inside it, in the replayed page. |
 | `secrets` | `Array<string \| { env: string }>` | `[]` | Values replaced by `••••` in everything the dashboard and the trace receive, on top of the typed passwords `maskInputs` redacts: command rows, console, network, DOM, sources. `{ env: 'NAME' }` reads the value from that variable at start; a value under 4 characters is ignored with a warning ([see Secret redaction](/docs/devtools/dashboard#secret-redaction)) |
@@ -164,6 +168,8 @@ desiredCapabilities: {
 
 When BiDi is attached, the per-command Chrome performance-log network capture path is gated off so requests don't appear twice in the dashboard. A `fetch` / `XMLHttpRequest` call the page makes is listed once: its BiDi row, with the driver's timing and headers, also carries the request and response bodies the page's own patch read, which BiDi does not report. A redirected call's request body goes on the row it was sent as and its response body on the row of the page it landed on. A page load or form submit's row also carries the HTML it was answered with, read from the browser through a WebDriver BiDi data collector. If `webSocketUrl` is missing or the chromedriver version doesn't expose BiDi, the attach logs a warning and the perf-log fallback continues to work. The injected collector lists every request as well, from two sources of the page's own: a `fetch` / `XMLHttpRequest` call goes through its patch and carries method, headers, status and body, and every other load comes from the page's Resource Timing buffer with its timing and size. On Chrome the performance log then upgrades those Resource Timing rows in place with headers and status; on Safari, or any session Appium serves, they stay as the page saw them, without headers or bodies, and on Safari without a status. See [Network Logs](/docs/devtools/wdio/network-logs#without-webdriver-bidi).
 
+**Tests that answer alerts** also need `unhandledPromptBehavior: 'ignore'` beside `webSocketUrl: true`: a BiDi session otherwise dismisses every alert before the test can reach it. With `ignore`, an alert the test does not answer stays open and fails every command after it.
+
 **Set `webSocketUrl: true` even without `bidi: true`.** With it, the adapter registers its page collector at document start on every page, so DOM time-travel stays accurate across navigations. Without it, the adapter falls back to injecting the collector after each navigation, which can miss the first moments of a new page.
 
 ## Direct WebDriver reads and remote grids
@@ -174,7 +180,7 @@ They use the connection Nightwatch itself is configured with: https when `webdri
 
 ## Trace mode
 
-Headless capture path — no DevTools UI window opens. At session end the adapter writes a portable `trace-<sessionId>.zip` (or directory) into a `test-results/` folder (next to the resolved test / config directory), with the same shape as the WebdriverIO trace artifact.
+Headless capture path — no DevTools UI window opens. At session end the adapter writes a portable `trace-<sessionId>.zip` (or directory) into a `test-results/` folder (next to the resolved test / config directory), with the same shape as the WebdriverIO trace artifact, and prints its path.
 
 ```js
 globals: nightwatchDevtools({

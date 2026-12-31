@@ -221,6 +221,10 @@ Run it:
 cucumber-js --config cucumber.json
 ```
 
+### Parallel runs
+
+The workers of one run (Mocha and Cucumber `--parallel`, Jest, Vitest) find each other by the runner that started them, so they share one dashboard, with nothing to configure. It stays open when the workers end.
+
 ### Plain Node script (no test runner)
 
 If you run `node tests/google.test.js` directly there's no runner for the plugin to auto-hook. By default you get a single "Selenium Session" test in the dashboard, standing for the whole script: when the script ends it is closed as passed (or keeps the state it already had) and its suite is finalized, so the dashboard shows the run as finished. A script that quits its driver and builds another is still that one test. To get a named test boundary, call `DevTools.startTest` / `endTest` around your work; a test opened with `startTest` is closed by your own `endTest`, not at script end:
@@ -324,6 +328,8 @@ If the backend cannot be launched or reached, `enable()` logs a warning and retu
 
 **pytest-xdist works with no extra configuration.** Every process reporting into one run has to agree on a run id, or the backend treats each connect as a new run and wipes what the previous one captured. With xdist they do agree: the plugin loads in the **controller** as well, and enabling capture there resolves the id before xdist spawns any worker - workers are child processes, so they inherit it.
 
+In trace mode each worker writes its own archives and prints their paths.
+
 What genuinely reads as separate runs: two independent `pytest` invocations, or a worker started without the environment. Export `DEVTOOLS_RUN_ID` yourself to join such processes into one run.
 
 ### Run controls (Run, Rerun, Run-all)
@@ -354,7 +360,7 @@ A failed row carries a second button beside Rerun. It snapshots the attempt, rer
 | `port` | `number` | `3000` | Port for the DevTools backend server. Auto-incremented if already in use. |
 | `hostname` | `string` | `'localhost'` | Hostname the backend server binds to. |
 | `openUi` | `boolean` | `true` | Auto-open the DevTools UI in a new Chrome window. Set `false` for CI. |
-| `captureScreenshots` | `boolean` | `true` | Capture a screenshot after every successful WebDriver command. |
+| `captureScreenshots` | `boolean` | `true` | Capture a screenshot after every successful WebDriver command. Live mode only. |
 | `headless` | `boolean` | `false` | Run the **test** browser headless (injects `--headless=old`). The DevTools UI window is unaffected. |
 | `screencast` | `ScreencastOptions` | `{ enabled: false }` | Per-session `.webm` video recording. Options match the [WebdriverIO Screencast](/docs/devtools/wdio/screencast) page. |
 | `rerunCommand` | `string` | auto | Command template for per-test rerun. `{{testName}}` is substituted. Auto-derived from runner argv if omitted. |
@@ -369,6 +375,8 @@ A failed row carries a second button beside Rerun. It snapshots the attempt, rer
 | `emitArtifactsManifest` | `boolean` | auto | Write the `devtools-artifacts-<sessionId>.json` manifest — the generic index reporters/CI consume to discover produced artifacts — next to the trace. Off by default; **auto-enables** when an `allure-js-commons` runtime is active. Trace mode only. |
 | `captureAssertions` | `boolean` | `true` | Capture `node:assert`, jest `expect` and chai assertions (passing and failing) as trace action rows. See [Assertions](#assertions). Set `false` to opt out. |
 | `recordOrder` | `boolean` | `false` | Record the order in which each page saw its `fetch`/XHR answers, timers, animation frames and input events, and where each command fell in it (one extra page call per command), kept with a preserved test and in trace files. Replay network then replays in that order. See [Recording the order of page events](/docs/devtools/wdio/preserve-and-rerun#recording-the-order-of-page-events). |
+| `parallel` | `number` | `3` | How many suites **Run failed** and **Run all** in the dashboard run at once with its Parallel switch on. `1` runs them one after the other and hides the switch. Not set, a phone runs one at a time. |
+| `watch` | `boolean` | `true` | Live mode. After a rerun from the dashboard, each save of a source file runs it again. `false` turns this off. |
 | `maskInputs` | `boolean` | `true` | Replace the value of password fields with `••••` in the replayed page, and redact what was typed into them and the values of `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` headers from command rows, network, console and the trace, live and trace mode alike. `false` turns both off ([see Password masking](/docs/devtools/dashboard#password-masking) and [Secret redaction](/docs/devtools/dashboard#secret-redaction)) |
 | `maskSelectors` | `string[]` | `[]` | Also mask the text and value of every element these CSS selectors match, and everything inside it, in the replayed page. |
 | `secrets` | `Array<string \| { env: string }>` | `[]` | Values replaced by `••••` in everything the dashboard and the trace receive, on top of the typed passwords `maskInputs` redacts: command rows, console, network, DOM, sources. `{ env: 'NAME' }` reads the value from that variable at start; a value under 4 characters is ignored with a warning ([see Secret redaction](/docs/devtools/dashboard#secret-redaction)) |
@@ -411,6 +419,8 @@ There is no options object - nothing devtools-specific has to appear in your tes
 | `--devtools-no-mask-inputs` | `devtools_mask_inputs = false` | Record password fields as typed in the replayed page, and stop redacting typed passwords and credential headers from what the adapter sends. See [Password masking](/docs/devtools/dashboard#password-masking). |
 | `--devtools-mask-selector <css>` (repeatable) | `devtools_mask_selectors` (one per line) | Also mask the text and value of every element the selector matches in the replayed page. |
 | `--devtools-record-order` | `devtools_record_order = true` | Record the order of each page's answers, timers, frames and input events and place each command in it, so Replay network replays in that order. Also `record_order=True` in `enable()` and `DEVTOOLS_RECORD_ORDER=1`. See [Recording the order of page events](/docs/devtools/wdio/preserve-and-rerun#recording-the-order-of-page-events). |
+| `--devtools-parallel <n>` | `devtools_parallel = 3` | How many suites **Run failed** and **Run all** in the dashboard run at once with its Parallel switch on, in several pytest processes (pytest-xdist is not needed; where a run uses it, **Run all** gives its `-n` this number). `1` runs them one after the other and hides the switch. Also `parallel=3` in `enable()` and `DEVTOOLS_PARALLEL=3`. Not set, a phone runs one at a time. |
+| `--devtools-no-watch` | `devtools_watch = false` | Turn Watch off: a save no longer runs what the dashboard reran last again |
 | `--devtools-secret <value>` (repeatable) | | Redact this value from everything the adapter sends, from the start of the run. It is dropped from the Run-all and rerun commands the dashboard holds, so a dashboard rerun does not redact it; prefer `--devtools-secret-env`. See [Secret redaction](/docs/devtools/dashboard#secret-redaction). |
 | `--devtools-secret-env <NAME>` (repeatable) | `devtools_secret_envs` (variable names, one per line) | Redact the value of this environment variable, read at start; a rerun inherits it. `DEVTOOLS_SECRET_ENVS=NAME1,NAME2` does the same. |
 
@@ -454,7 +464,7 @@ An assertion row also names the element its value was read from, so selecting th
 
 ## Trace mode
 
-Headless capture path, in **both languages** - no DevTools UI window opens, and the run writes a portable trace archive into a `test-results/` folder, with the same shape as the WebdriverIO trace artifact. The two differ only in how much of the artifact you can tune, and in who builds it.
+Headless capture path, in **both languages** - no DevTools UI window opens, and the run writes a portable trace archive into a `test-results/` folder, with the same shape as the WebdriverIO trace artifact. The run prints the path of every trace it kept. The two differ only in how much of the artifact you can tune, and in who builds it.
 
 `DEVTOOLS_CAPTURE_TIMING=1` on a trace-mode run, in either language, times every per-action capture. When the trace is written, the run prints a per-probe table to stderr and appends the raw records to `capture-timing-<pid>.ndjson` beside the trace. It only measures; see [Measuring capture cost](/docs/devtools/wdio/trace-mode#measuring-capture-cost).
 
@@ -725,7 +735,7 @@ The plugin patches `selenium-webdriver`'s `Builder`, `WebDriver`, and `WebElemen
 - **Every public `WebDriver` / `WebElement` method** - wrapped with command capture (args + result + screenshot + call source).
 - **`WebDriver.quit()`** - an awaited cleanup hook flushes screencast encoding, WebSocket buffer, and final metadata before the original quit runs.
 
-When BiDi is available (Chrome ≥114), console logs, JavaScript exceptions, and network events stream directly via the Selenium BiDi handlers. Otherwise the plugin falls back to an injected browser-side collector script, so a Safari or Appium session still lists every request, from two sources of the page's own. A `fetch` / `XMLHttpRequest` call goes through the collector's patch and carries its method, headers, status and body. Every other load (the document, scripts, styles, images, fonts) comes from the page's Resource Timing buffer with its timing and size, but no headers or body, and on Safari no status; the Network tab says so on each such row.
+The plugin asks for a BiDi session by setting `webSocketUrl`, and with it `unhandledPromptBehavior: 'ignore'` when your capabilities set none: a BiDi session otherwise dismisses every alert before the test can answer it. An alert the test did not expect fails the command that meets it and is then dismissed, as WebDriver does by default. When BiDi is available (Chrome ≥114), console logs, JavaScript exceptions, and network events stream directly via the Selenium BiDi handlers. Otherwise the plugin falls back to an injected browser-side collector script, so a Safari or Appium session still lists every request, from two sources of the page's own. A `fetch` / `XMLHttpRequest` call goes through the collector's patch and carries its method, headers, status and body. Every other load (the document, scripts, styles, images, fonts) comes from the page's Resource Timing buffer with its timing and size, but no headers or body, and on Safari no status; the Network tab says so on each such row.
 
 A `driver.wait()` is one row named after what it waited for, with the commands its condition issued nested under it rather than a row per poll; see [Waits](/docs/devtools/wdio/trace-mode#waits).
 
@@ -734,14 +744,14 @@ The page-side collector is registered at document start through BiDi (`script.ad
 </TabItem>
 <TabItem value="python" label="Python">
 
-There are no prototypes to patch, so the Python adapter wraps the one method every command flows through, plus selenium's wait loop:
+There are no prototypes to patch, so Selenium for Python wraps the one method every command flows through, plus selenium's wait loop:
 
 - **`WebDriver.execute()`** - the single chokepoint every command flows through. Element methods delegate to it too (`self._parent.execute`), so `click`, `send_keys` and `text` are captured by the same wrapper without touching the element classes.
 - **`WebDriverWait.until()` / `until_not()`** - a wait is a client-side loop that `execute` sees only as its polls, so it is patched too: it becomes one row named after what it waited for, with the commands its condition issued nested under it, and a timed-out wait is a failed row carrying the `TimeoutException`. See [Waits](/docs/devtools/wdio/trace-mode#waits).
 - **Session setup** - on the first real command the driver is registered, metadata is sent, and BiDi, the collector and the screencast are armed.
 - **`quit()`** - intercepted before the session is torn down, so the screencast is encoded and the final frames flushed while the driver still exists.
 
-Console, JavaScript exceptions and network stream over selenium's BiDi layer (4.44+), which the adapter enables for you by injecting the `webSocketUrl` capability into the `newSession` request. Where the driver exposes no BiDi at all (Safari, and every session Appium serves) the injected page collector fills the Network tab instead, from two sources of the page's own. A `fetch` / `XMLHttpRequest` call goes through its patch and carries method, headers, status and body. Every other load comes from the document's Resource Timing buffer with its timing and size, but no headers or body, and on Safari no status.
+Console, JavaScript exceptions and network stream over selenium's BiDi layer (4.44+), which the adapter enables for you by injecting the `webSocketUrl` capability into the `newSession` request. With it, a session that sets no `unhandledPromptBehavior` gets `ignore`, since a BiDi session otherwise dismisses every alert before the test can answer it. An alert the test did not expect fails the command that meets it and is then dismissed, as WebDriver does by default. Where the driver exposes no BiDi at all (Safari, and every session Appium serves) the injected page collector fills the Network tab instead, from two sources of the page's own. A `fetch` / `XMLHttpRequest` call goes through its patch and carries method, headers, status and body. Every other load comes from the document's Resource Timing buffer with its timing and size, but no headers or body, and on Safari no status.
 
 The **DOM mutation stream** comes from the same browser-side collector as JavaScript, registered at document start through BiDi so a page instruments itself before any of its own script runs. With BiDi disabled (`DEVTOOLS_BIDI=0`) the collector is injected per document with a `<script>` instead. On Chrome the screencast is pushed by the browser over a CDP websocket of its own — separate from the session's command channel, which is what makes a real frame stream safe when a Selenium session is not thread-safe.
 
@@ -750,7 +760,7 @@ The **DOM mutation stream** comes from the same browser-side collector as JavaSc
 
 ## Mobile (Appium)
 
-Appium sessions are captured in live and trace mode, in both languages. A mobile-browser session is captured like a desktop one; a native app gets commands, screenshots and element data from the platform's XML tree, with no DOM: in trace mode each action's element list and accessibility tree are built from the app's page source, read beside its screenshot, which on iOS is most of the capture's cost. The Python adapter sends the page source to the dashboard backend, which builds them when it writes the trace. This adapter decides from the startup capabilities, so a hybrid app's webview half is captured as if it were still native (only the WebdriverIO service follows context switches).
+Appium sessions are captured in live and trace mode, in both languages. A mobile-browser session is captured like a desktop one; a native app gets commands, screenshots and element data from the platform's XML tree, with no DOM: in trace mode each action's element list and accessibility tree are built from the app's page source, read beside its screenshot, which on iOS is most of the capture's cost. Selenium for Python sends the page source to the dashboard backend, which builds them when it writes the trace. This adapter decides from the startup capabilities, so a hybrid app's webview half is captured as if it were still native (only the WebdriverIO service follows context switches).
 
 Try it with `pnpm demo:selenium:mobile` (JavaScript) or `pnpm demo:python:mobile` (Python), run from the root of a built checkout of the devtools repo (setup steps in [Running an example](/docs/devtools/mobile#running-an-example)). `DEVTOOLS_MOBILE_PLATFORM=ios` runs the iOS spec, and `DEVTOOLS_MOBILE=web` drives the device's own browser. Prerequisites are in [`examples/MOBILE.md`](https://github.com/webdriverio/devtools/blob/main/examples/MOBILE.md); see the [Mobile Testing page](/docs/devtools/mobile) for the full mobile reference. A native app's network is captured when the session sets `appium:intercept: true` and Appium runs the appium-interceptor plugin; see [Native app network](/docs/devtools/mobile#native-app-network).
 
@@ -764,7 +774,6 @@ Try it with `pnpm demo:selenium:mobile` (JavaScript) or `pnpm demo:python:mobile
 | Cucumber leaf-step rerun | Cucumber's `--name` filter targets scenarios, not individual Gherkin steps. The dashboard's per-step rerun is disabled under Cucumber. |
 | Headless mode caveat | `headless: true` injects `--headless=old`; `--headless=new` produces all-black CDP frames in the screencast. |
 | Initial viewport | The dashboard's snapshot iframe falls back to 1280×800 until the first navigation completes and the browser-side collector reports the real viewport. |
-| Parallel workers | Jest/Vitest worker processes each load the plugin and report as a separate run, so the dashboard keeps only the latest worker's state. Run serially (`--runInBand`) for a single dashboard run. |
 | Safari in live mode | Safari delivers synthesized input only to its frontmost window and still reports success, so input issued while another window is in front reaches nothing. On Safari the plugin opens the dashboard behind the browser and brings the session's own window forward before each element click, key input, clear or submit. Trace mode opens no window and is not affected. |
 
 </TabItem>

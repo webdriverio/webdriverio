@@ -120,6 +120,8 @@ How many trace artifacts a run produces:
 
 For `test` granularity the folder name is built from the spec basename, a slug of the test title, the browser, and a `-retry<N>` suffix on retried attempts — e.g. `test-results/login_e2e-logs-in-chrome/trace.zip`, with a first retry at `test-results/login_e2e-logs-in-chrome-retry1/trace.zip`. Per-test traces are the most navigable and pair best with a retention policy so only the traces you care about are written.
 
+**Memory.** With `spec` or `test`, the JavaScript adapters free what each trace captured once it is written, so a long run holds about two traces' worth in memory however many tests it runs. With `session`, screenshots, filmstrip frames, request and response bodies and long command results go to a temporary folder as they are captured and are read back when the trace is written (the files are encrypted, and are removed when the run ends); the rows themselves (actions, console lines, request details, page changes) stay in memory until the session ends, so its memory still grows, slowly, with every action. For long runs in trace mode, use `test` or `spec`. Nightwatch's BDD `describe/it` interface is the exception: it cuts one session-wide slice even with `test` (see [Limitations](/docs/devtools/limitations)), so it behaves as `session` does.
+
 Open the whole run at once with `npx show-trace test-results/`: the player lists every test with its outcome, failures first (see [Opening a whole run](/docs/devtools/trace-player#opening-a-whole-run)).
 
 ## Retention — `tracePolicy`
@@ -162,7 +164,7 @@ A non-retained slice is decided against and never written to disk. The retry-awa
 - Frames are thinned at export (≥100 ms apart) and content-addressed, so identical frames (a static wait) collapse to one resource. The live session buffer is bounded by `screencast.maxBufferFrames` (default 2000).
 - Recording uses the screencast recorder — CDP push on Chrome/Chromium, screenshot polling elsewhere. On non-Chrome browsers the polling issues many `takeScreenshot` commands; pair with your reporter's step-silencing option (see [Allure Integration](/docs/devtools/allure)).
 - The polling recorder skips a tick while a command or a per-action capture holds the driver, so its polls do not queue in front of the test. Once the newest frame is three intervals old it polls anyway, so the longest gap is about three intervals plus one screenshot, but never during a click, typing or a capture. Each per-action capture's screenshot is kept as a frame.
-- The Python adapter has no polling recorder. Without a pushed screencast (a native app, Safari, Firefox) its filmstrip is built from the captured commands' screenshots, plus a frame for every command a `WebDriverWait` issues that returns, for any other read at most every 200 ms, and the end-of-test capture as its last frame.
+- Selenium for Python has no polling recorder. Without a pushed screencast (a native app, Safari, Firefox) its filmstrip is built from the captured commands' screenshots, plus a frame for every command a `WebDriverWait` issues that returns, for any other read at most every 200 ms, and the end-of-test capture as its last frame.
 
 `filmstrip` is available on all three adapters (WebdriverIO / Selenium / Nightwatch).
 
@@ -182,7 +184,7 @@ By default a trace stores the stylesheets and fonts its pages used, and the play
 
 The page collector reads each resource back from the browser's HTTP cache, cross-origin ones only where the site allows CORS (a same-origin stylesheet it cannot read again falls back to its parsed rules), and the trace leaves those reads out of its network rows. Live mode reads nothing back.
 
-The Python adapter stores them too: turn it off with `--devtools-trace-resources none`, the ini key `devtools_trace_resources = none`, `DEVTOOLS_TRACE_RESOURCES=none`, or `enable(trace_resources="none")`. It needs a backend at least as new as the adapter's pinned version; an older one stores nothing.
+Selenium for Python stores them too: turn it off with `--devtools-trace-resources none`, the ini key `devtools_trace_resources = none`, `DEVTOOLS_TRACE_RESOURCES=none`, or `enable(trace_resources="none")`. It needs a backend at least as new as the adapter's pinned version; an older one stores nothing.
 
 What it does not cover:
 
@@ -238,7 +240,7 @@ The manifest is format version 2 (`manifestVersion: 2`). Artifact paths are rela
 
 Assertions surface as first-class action rows in the trace (on by default; set `captureAssertions: false` to opt out):
 
-- **`node:assert`** — captured across all three JavaScript adapters as `assert.<method>` rows. The Python adapter captures Python's own `assert` statement the same way; see the Python tab of [Selenium → Assertions](/docs/devtools/selenium#assertions).
+- **`node:assert`** — captured across all three JavaScript adapters as `assert.<method>` rows. Selenium for Python captures Python's own `assert` statement the same way; see the Python tab of [Selenium → Assertions](/docs/devtools/selenium#assertions).
 - **WebdriverIO `expect`** — passing *and* failing `expect(...)` matchers (`expect($el).toHaveText(...)`, `toBeExisting()`, …) appear as `expect.<matcher>` rows carrying the expected value, the element's source location, and a snapshot; the matcher's internal polling commands are suppressed so only the assertion shows. An `expect` on a plain value (`expect(text).toContain('x')`) runs the matcher bundled from Jest, which fires none of WebdriverIO's assertion hooks; it is still an `expect.<matcher>` row, passing or failing, placed at the `expect` call, and a failing one carries the matcher's message. This covers the global `expect` and `import { expect } from '@wdio/globals'`; an `expect` in a `waitUntil` condition nests under the wait's row, one row that each poll replaces. An element or browser matcher given its own options, such as `toHaveText('x', { wait: 0 })`, fires no hook either in expect-webdriverio up to 8.1.0; it still folds into the read it made, as one `expect.<matcher>` row.
 - **Nightwatch `browser.assert.*` / `browser.verify.*`** — native assertions surface as `assert.<m>` / `verify.<m>` rows.
 
@@ -258,7 +260,7 @@ When the trace is written, the run prints a table to stderr with each read's cou
 
 - The JavaScript adapters issue every read of a capture at once and the driver serves them in order, so a read's time from issue to settle includes waiting behind the reads before it. The `svc` columns subtract that wait and give the read's own cost; `process` is the in-process step that turns the reads into a snapshot, and `capture` the whole capture.
 - With no CDP screencast (Safari, Appium), the [`filmstrip`](#dense-filmstrip--filmstrip) recorder polls a screenshot every 200 ms, sharing the driver with the captures. A last `filmstrip recorder:` line counts the screenshots it took and their time from issue to settle, the ticks it let pass and why (`driver busy`: a command or a capture held the driver; `fresh frame`: a capture's screenshot taken less than one interval earlier is already the frame; `shot in flight`: its previous screenshot had not answered yet), and how many per-action capture screenshots it kept as frames. CDP push mode takes no screenshots and prints no line.
-- The Python adapter reads one thing at a time and times the screenshot and the two page reads, in the same record format. It times only the commands that take a capture; on a native app it reads the screenshot and the page source, and a filmstrip-only frame is not timed.
+- Selenium for Python reads one thing at a time and times the screenshot and the two page reads, in the same record format. It times only the commands that take a capture; on a native app it reads the screenshot and the page source, and a filmstrip-only frame is not timed.
 
 The variable only measures: nothing is captured differently, and with it unset nothing is timed or written. It works the same on every adapter.
 
