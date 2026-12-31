@@ -23,27 +23,16 @@ env:
 
 jobs:
   release:
+    # Required reviewers of the release environment: the project-publishers and
+    # technical-steering-committee teams. The run waits until one of their members
+    # approves it, and so does every re-run, including "Re-run failed jobs".
+    environment: release
     permissions:
       contents: write
       id-token: write
       packages: read
     runs-on: ubuntu-latest
     steps:
-      # Runs in this job, not in a separate one, so that "Re-run failed jobs"
-      # checks whoever started the re-run. The Technical Steering Committee is
-      # the only team with the admin role on this repository (org owners have
-      # it too), and the default token can read repository roles.
-      - name: Require repository admin (Technical Steering Committee)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ACTOR: ${{ github.triggering_actor }}
-        run: |
-          role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .role_name)
-          if [ "$role" != "admin" ]; then
-            echo "::error::$ACTOR is not allowed to run this workflow (repository role: $role)"
-            exit 1
-          fi
-          echo "$ACTOR is authorized (repository role: $role)"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
