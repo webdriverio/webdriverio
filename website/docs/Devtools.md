@@ -4,36 +4,36 @@ title: DevTools
 description: "Visualize, control and inspect test runs in a browser-based debugging UI that works with WebdriverIO, Nightwatch.js and Selenium WebDriver."
 ---
 
-DevTools helps you find out why an end-to-end test fails. It shows each step's screenshot, page, network requests and console output in a live dashboard while your tests run, and keeps the same in replayable trace files for failures in CI. It works with **WebdriverIO**, **Nightwatch.js**, **Selenium WebDriver** (any runner) and **Python Selenium**, in browsers and in Appium apps.
+DevTools shows what happened in each step of an end-to-end test, so you can find out why it failed. Use it to debug WebdriverIO, Nightwatch.js or Selenium tests, in JavaScript or Python, in browsers and Appium apps.
 
-## What It Provides
+## Pick a mode
 
-- **Rerun tests selectively** - Click on any test case or suite to re-execute it instantly ([details](/docs/devtools/wdio/interactive-test-rerunning))
-- **Preserve & Rerun (Compare)** - Snapshot a failing test, rerun it, and diff the two runs side-by-side aligned by command ([details](/docs/devtools/wdio/preserve-and-rerun))
-- **Debug visually** - See live browser previews with automatic screenshots after each command
-- **Track execution** - View detailed command logs with timestamps and results
-- **Monitor network & console** - Inspect API calls and JavaScript logs ([network](/docs/devtools/wdio/network-logs) · [console](/docs/devtools/wdio/console-logs))
-- **Navigate to code** - Jump directly to test source files with TestLens ([details](/docs/devtools/wdio/testlens))
-- **Record sessions** - Continuous `.webm` video of the browser, per session ([details](/docs/devtools/wdio/screencast))
-- **Mobile** - Appium sessions (mobile browser, native and hybrid apps) in live and trace mode ([details](/docs/devtools/mobile))
-- **Trace mode** - Headless capture path producing a portable `trace.zip` artifact for offline replay or agentic consumption ([details](/docs/devtools/wdio/trace-mode))
+- **Live mode** opens a dashboard at `http://localhost:3000` while tests run. Each step shows its screenshot, page, network requests and console output.
+- **Trace mode** writes a portable `trace.zip` per session by default, kept even when tests pass. For one zip per failed test, set `traceGranularity: 'test'` and `tracePolicy: 'retain-on-failure'`. Open it later, attach it to a CI run, or give it to an AI agent.
 
-## How It Works
+## Choose your framework
 
-1. Start your tests as normal
-2. DevTools automatically opens a browser window at `http://localhost:3000`
-3. The UI shows test hierarchy, browser preview, command timeline, and logs in real-time
-4. After tests complete, click any test to rerun it; the rerun runs in a fresh test process and streams into the same dashboard window
+- [WebdriverIO](/docs/devtools/wdio): `@wdio/devtools-service` for Mocha, Jasmine or Cucumber.
+- [Nightwatch](/docs/devtools/nightwatch): `@wdio/nightwatch-devtools`, with no change to your tests.
+- [Selenium JavaScript](/docs/devtools/selenium): `@wdio/selenium-devtools` for Mocha, Jest, Cucumber or a plain script.
+- [Selenium Python](/docs/devtools/selenium-python): `selenium-devtools-py` for pytest or a plain script. Live and trace modes only.
+- [Mobile](/docs/devtools/mobile): Appium sessions in live and trace mode.
 
-## Choose Your Framework
+[Adapter Support and Limits](/docs/devtools/cross-framework) lists which features each adapter supports.
 
-- **[WebdriverIO](/docs/devtools/wdio)**: `@wdio/devtools-service` debugs WebdriverIO tests run with Mocha, Jasmine or Cucumber, in browsers and Appium apps.
-- **[Nightwatch](/docs/devtools/nightwatch)**: `@wdio/nightwatch-devtools` debugs Nightwatch.js tests, in browsers and Appium apps, with no change to your tests.
-- **[Selenium](/docs/devtools/selenium)**: `@wdio/selenium-devtools` debugs Selenium WebDriver tests in JavaScript run with Mocha, Jest, Cucumber or a plain script.
-- **[Python Selenium](/docs/devtools/selenium)**: `selenium-devtools-py` debugs Python Selenium tests run with pytest or a plain script (see the Python tabs).
+## Features
 
-To open a trace file, run `show-trace`. It ships with each adapter and with `@wdio/devtools-backend`, the server behind the dashboard ([Trace Player](/docs/devtools/trace-player)).
+- [Rerun tests](/docs/devtools/dashboard#running-and-rerunning-tests) from the dashboard, one test or one suite at a time.
+- [Preserve & Rerun](/docs/devtools/wdio/preserve-and-rerun) compares a failing run with a rerun, command by command.
+- [Network logs](/docs/devtools/wdio/network-logs) and [console logs](/docs/devtools/dashboard#console-logs) for each step.
+- [TestLens](/docs/devtools/dashboard#testlens) jumps from a test to its source file.
+- [Screencast](/docs/devtools/wdio/screencast) records a video of each session.
+- [Trace mode](/docs/devtools/wdio/trace-mode) and the [Trace Player](/docs/devtools/trace-player).
+- [Masking](/docs/devtools/masking) hides passwords and secrets from the replayed page, rows and traces.
+- [Allure](/docs/devtools/allure) reports, and [OpenTelemetry](/docs/devtools/opentelemetry) pushes trace artifacts to an OTLP collector.
 
-## Debug a Failing Test
+To open a trace file, run `show-trace`. See the [Trace Player](/docs/devtools/trace-player) for details.
 
-Step-by-step guides for finding why a test fails, on your machine, as a flaky test, or only in CI: [WebdriverIO](/docs/devtools/debug-webdriverio-tests), [Selenium](/docs/devtools/debug-selenium-tests) (JavaScript and Python) and [Nightwatch](/docs/devtools/debug-nightwatch-tests).
+## Debug a failing test
+
+Step-by-step guides for a failing test on your machine, a flaky test, or a test that fails only in CI: [WebdriverIO](/docs/devtools/debug-webdriverio-tests), [Selenium](/docs/devtools/debug-selenium-tests) (JavaScript and Python), [Nightwatch](/docs/devtools/debug-nightwatch-tests) and [Appium](/docs/devtools/debug-appium-tests).

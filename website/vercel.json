@@ -58,7 +58,13 @@
         { "source": "/docs/headless-and-xvfb", "destination": "/docs/headless-and-display-servers", "permanent": true },
         { "source": "/docs/wdio-cucumberjs-json-reporter", "destination": "/docs/cucumberjs-json-reporter", "permanent": true },
         { "source": "/docs/wdio-video-reporter", "destination": "/docs/video-reporter", "permanent": true },
-        { "source": "/docs/wdio-html-nice-reporter", "destination": "/docs/html-reporter", "permanent": true }
+        { "source": "/docs/wdio-html-nice-reporter", "destination": "/docs/html-reporter", "permanent": true },
+        { "source": "/docs/devtools/wdio/console-logs", "destination": "/docs/devtools/dashboard", "permanent": true },
+        { "source": "/docs/devtools/wdio/metadata", "destination": "/docs/devtools/dashboard", "permanent": true },
+        { "source": "/docs/devtools/wdio/testlens", "destination": "/docs/devtools/dashboard", "permanent": true },
+        { "source": "/docs/devtools/wdio/interactive-test-rerunning", "destination": "/docs/devtools/dashboard", "permanent": true },
+        { "source": "/docs/devtools/wdio/multi-framework-support", "destination": "/docs/devtools/cross-framework", "permanent": true },
+        { "source": "/docs/devtools/limitations", "destination": "/docs/devtools/cross-framework", "permanent": true }
     ],
     "headers": [
         {

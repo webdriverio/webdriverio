@@ -1,79 +1,61 @@
 ---
 id: reference
 title: Configuration Reference
-description: "Look up every DevTools option for live mode and trace mode across the WebdriverIO, Selenium and Nightwatch adapters, with defaults."
+description: "Look up every DevTools option for the WebdriverIO, Selenium and Nightwatch adapters, with types, defaults and the modes each applies to."
 ---
 
-All DevTools options at a glance, across the three adapters. Shared options have the same **names, types and defaults** on every adapter; where behaviour or availability differs, it's noted, and adapter-only options are listed separately. The Python adapter takes no options object; see the Python tabs on the [Selenium](/docs/devtools/selenium#configuration-options) page. For the full explanation of each trace option see the linked section on the [Trace Mode](/docs/devtools/wdio/trace-mode) page.
+Every DevTools option, for every adapter, in one table. Check the **Adapters** column, then pass the option the way that adapter takes options:
 
-Pass options the way each adapter takes them:
+- **WebdriverIO**: `services: [['devtools', { … }]]`
+- **Selenium**: `DevTools.configure({ … })`
+- **Nightwatch**: `globals: nightwatchDevtools({ … })`
 
-- **WebdriverIO** — `services: [['devtools', { … }]]`
-- **Selenium** — `DevTools.configure({ … })`
-- **Nightwatch** — `globals: nightwatchDevtools({ … })`
+"All JS" means WebdriverIO, Selenium and Nightwatch. The Python adapter takes no options object; its settings are command-line flags, listed on the [Selenium (Python)](/docs/devtools/selenium-python) page.
 
-## Mode & live-mode options
+## Options
 
-| Option | Type / values | Default | Notes |
+| Option | Adapters | Type | Default | Description |
+|---|---|---|---|---|
+| `mode` | All JS; Python (live, trace) | `'live' \| 'trace' \| 'telemetry'` | `'live'` | Live opens the dashboard. Trace writes an archive without a window. Telemetry writes only the artifacts manifest. |
+| `port` | All JS | `number` | `3000` | Dashboard server port. A free port is used if 3000 is taken. Live mode only. |
+| `hostname` | All JS | `string` | `'localhost'` | Host the dashboard server binds to. Live mode only. |
+| `screencast` | All JS | `ScreencastOptions` | `{ enabled: false }` | Live-mode `.webm` recording of each session. Ignored in trace mode, which uses `filmstrip` and `video`. See [Screencast](/docs/devtools/wdio/screencast). |
+| `devtoolsCapabilities` | WebdriverIO | `Capabilities` | Chrome 1600×1200 | Browser used for the dashboard window. Live mode only. |
+| `warmReruns` | WebdriverIO | `boolean` | `true` | Dashboard reruns reuse one browser per spec file. Mocha and Jasmine with one capability on the local runner. See [Dashboard](/docs/devtools/dashboard#running-and-rerunning-tests). |
+| `openUi` | Selenium | `boolean` | `true` | Open the dashboard window automatically. Set `false` in CI. |
+| `headless` | Selenium | `boolean` | `false` | Run the test browser headless (`--headless=old`, Chrome only). The dashboard window is unaffected. |
+| `rerunCommand` | Selenium | `string` | Derived from the runner's argv | Command template for per-test reruns. `{{testName}}` is replaced with the test name. |
+| `recordOrder` | All JS; Python as `record_order` | `boolean` | `false` | Records page event order and each command's place in it, for replay in that order. One extra page call per command. See [Preserve and Rerun](/docs/devtools/wdio/preserve-and-rerun). |
+| `maskInputs` | All JS | `boolean` | `true` | Masks password fields, typed passwords and credential headers in the replay, command rows, network, console and trace. See [Masking](/docs/devtools/masking). |
+| `maskSelectors` | All JS | `string[]` | `[]` | Masks text and values of elements matching these CSS selectors, and their contents, in the replay. See [Masking](/docs/devtools/masking). |
+| `secrets` | All JS | `Array<string \| { env: string }>` | `[]` | Values replaced by `••••` in the dashboard and trace. `{ env: 'NAME' }` reads one from a variable. Values under 4 characters are ignored. See [Masking](/docs/devtools/masking). |
+| `traceFormat` | All JS | `'zip' \| 'ndjson-directory'` | `'zip'` | One archive, or an unpacked directory. Trace mode only. See [Trace Mode](/docs/devtools/wdio/trace-mode). |
+| `traceGranularity` | All JS | `'session' \| 'spec' \| 'test'` | `'session'` | One trace per session, spec file or test. `'test'` is needed for per-test screenshot and video. Trace mode only. |
+| `tracePolicy` | All JS | `'on' \| 'retain-on-failure' \| 'retain-on-first-failure' \| 'on-first-retry' \| 'on-all-retries' \| 'retain-on-failure-and-retries'` | `'on'` | Which traces to keep. Pairs with `traceGranularity: 'test'`. Retry-aware values degrade on some Nightwatch tests. |
+| `filmstrip` | All JS | `boolean` | `true` | Dense screencast frames for smooth scrubbing in the player. `false` keeps one frame per action. Trace mode only. |
+| `traceResources` | All JS | `'styles' \| 'none'` | `'styles'` | Stores the stylesheets and fonts pages used, so replays skip the site. Each resource is capped at 1 MiB, the archive at 8 MiB. |
+| `screenshot` | All JS | `'off' \| 'on' \| 'only-on-failure'` | `'off'` | Per-test screenshot. Needs trace mode and `traceGranularity: 'test'`. Attached to Allure on WebdriverIO and Selenium only. |
+| `video` | All JS | `'off' \| <tracePolicy value>` | `'off'` | Per-test video, kept by the given policy. Needs trace mode, `traceGranularity: 'test'` and `ffmpeg` on `PATH`. Allure attachment on WebdriverIO and Selenium only. |
+| `emitArtifactsManifest` | All JS | `boolean` | Per mode, see [defaults](#emitartifactsmanifest-defaults) | Writes `devtools-artifacts-<sessionId>.json`, an index of produced artifacts for reporters and CI. |
+| `captureAssertions` | All JS | `boolean` | `true` | Captures `node:assert` and framework `expect` matchers as trace action rows. `false` opts out. |
+| `captureScreenshots` | Selenium | `boolean` | `true` | Takes a screenshot for every command row. `false` turns per-command screenshots off. |
+| `otel` | WebdriverIO | `{ artifactBaseUrl?: string; traceZips?: boolean; pushTimeoutMs?: number }` | - | Pushes run manifests to OpenTelemetry at run end. Trace and telemetry modes only. Needs peer `@wdio/opentelemetry`. See [OpenTelemetry](/docs/devtools/opentelemetry). |
+| `bidi` | Nightwatch | `boolean` | `false` | Opts into WebDriver BiDi console, JS exception and network capture. Needs `webSocketUrl: true`. See [BiDi capture](/docs/devtools/nightwatch#bidi-capture-opt-in). |
+| `mcp` | All JS; Python (live) | `boolean` | `false` | Let an AI use the live dashboard over MCP: rerun, Preserve & Rerun, compare and stop. Connect through `npx -y -p @wdio/devtools-backend devtools-mcp` or the dashboard's `/mcp` URL. Live mode only. |
+
+## emitArtifactsManifest defaults
+
+| Adapter | Live mode | Trace mode | Telemetry mode |
 |---|---|---|---|
-| `mode` | `'live' \| 'trace' \| 'telemetry'` | `'live'` | `'live'` opens the DevTools UI dashboard; `'trace'` skips it and writes a portable artifact; `'telemetry'` writes only the artifacts manifest, for the OpenTelemetry push. The modes are mutually exclusive. |
-| `port` | `number` | `3000` (a free port is used if it is taken) | Port the DevTools UI / backend binds to. Live mode only. |
-| `hostname` | `string` | `'localhost'` | Hostname the server binds to. Live mode only. |
-| `screencast` | `ScreencastOptions` | `{ enabled: false }` | Continuous session video (`.webm`). Live mode only — for trace mode use `video`. Includes `maxBufferFrames` (default `2000`), the cap on frames held in memory. See [Screencast](/docs/devtools/wdio/screencast). |
-| `devtoolsCapabilities` | `Capabilities` | Chrome 1600×1200 | Capabilities used to open the DevTools UI window. WebdriverIO, live mode only. |
-| `warmReruns` | `boolean` | `true` | Run the dashboard's reruns in a browser session kept open for each spec file. WebdriverIO, live mode only: Mocha and Jasmine with one capability on the local runner. See [Interactive Test Rerunning](/docs/devtools/wdio/interactive-test-rerunning). |
-| `recordOrder` | `boolean` | `false` | Record the order in which each page saw its `fetch`/XHR answers, timers, animation frames and input events, and where each test command fell in it (one extra page call per command), kept with a preserved test and in trace files. Replay network then replays in that order. The Python adapter takes it as `record_order`. [Recording the order of page events](/docs/devtools/wdio/preserve-and-rerun#recording-the-order-of-page-events) |
-
-## Masking options
-
-Apply in live and trace mode alike. See [Password masking](/docs/devtools/dashboard#password-masking) for what is and is not covered.
-
-| Option | Type / values | Default | Notes |
-|---|---|---|---|
-| `maskInputs` | `boolean` | `true` | Replace the value of password fields with `••••` in the replayed page, and redact what was typed into them and the values of `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` headers from command rows, network, console and the trace, live and trace mode alike. `false` turns both off ([see Password masking](/docs/devtools/dashboard#password-masking) and [Secret redaction](/docs/devtools/dashboard#secret-redaction)) |
-| `maskSelectors` | `string[]` | `[]` | Also mask the text, value and text-bearing attributes of every element these CSS selectors match, and everything inside it, in the replayed page. |
-| `secrets` | `Array<string \| { env: string }>` | `[]` | Values replaced by `••••` in everything the dashboard and the trace receive, on top of the typed passwords `maskInputs` redacts: command rows, console, network, DOM, sources. `{ env: 'NAME' }` reads the value from that variable at start; a value under 4 characters is ignored with a warning ([see Secret redaction](/docs/devtools/dashboard#secret-redaction)) |
-
-## Trace-mode options
-
-Only apply when `mode: 'trace'`.
-
-| Option | Type / values | Default | Details |
-|---|---|---|---|
-| `traceFormat` | `'zip' \| 'ndjson-directory'` | `'zip'` | Single archive vs. an unpacked directory. [Output format](/docs/devtools/wdio/trace-mode#output-format--traceformat) |
-| `traceGranularity` | `'session' \| 'spec' \| 'test'` | `'session'` | One trace per session / spec file / test. `'test'` is required for per-test screenshot/video and inline Allure attach. [Trace granularity](/docs/devtools/wdio/trace-mode#trace-granularity--tracegranularity) |
-| `tracePolicy` | `'on' \| 'retain-on-failure' \| 'retain-on-first-failure' \| 'on-first-retry' \| 'on-all-retries' \| 'retain-on-failure-and-retries'` | `'on'` | Which traces to keep. Pairs with `traceGranularity: 'test'`. [Retention](/docs/devtools/wdio/trace-mode#retention--tracepolicy) |
-| `filmstrip` | `boolean` | `true` | Dense, continuous screencast into the trace for smooth scrubbing; `false` records one frame per action. Thinned at export to frames at least 100 ms apart, about 600 at most. Without CDP the recorder polls a screenshot, skipping a tick while the driver is busy. [Dense filmstrip](/docs/devtools/wdio/trace-mode#dense-filmstrip--filmstrip) |
-| `traceResources` | `'styles' \| 'none'` | `'styles'` | Store the stylesheets and fonts the pages used, so the replay does not load them from the site; images always do. Capped at 1 MiB per resource and 8 MiB per archive. [Stylesheets and fonts](/docs/devtools/wdio/trace-mode#stylesheets-and-fonts-traceresources) |
-| `screenshot` | `'off' \| 'on' \| 'only-on-failure'` | `'off'` | Per-test screenshot (needs `traceGranularity: 'test'`). Attached inline to Allure on WebdriverIO and Selenium; produce-only on Nightwatch. [Per-test screenshot & video](/docs/devtools/wdio/trace-mode#per-test-screenshot--video--screenshot--video) |
-| `video` | `'off' \| <tracePolicy value>` | `'off'` | Per-test video slice (needs `traceGranularity: 'test'`; encoding needs `ffmpeg` on `PATH`). Attached inline to Allure on WebdriverIO and Selenium; produce-only on Nightwatch. [Per-test screenshot & video](/docs/devtools/wdio/trace-mode#per-test-screenshot--video--screenshot--video) |
-| `emitArtifactsManifest` | `boolean` | `false` | Write `devtools-artifacts-<sessionId>.json`. Auto-enabled when an Allure reporter is detected (opt-in on Nightwatch). Telemetry mode always writes it; on WebdriverIO, `otel` forces it on. [Artifacts manifest](/docs/devtools/wdio/trace-mode#artifacts-manifest--emitartifactsmanifest) |
-| `captureAssertions` | `boolean` | `true` | Capture `node:assert` (and framework `expect` matchers where supported) as trace actions. [Assertions](/docs/devtools/wdio/trace-mode#assertions--captureassertions) |
-
-## WebdriverIO-only
-
-| Option | Type / values | Default | Notes |
-|---|---|---|---|
-| `otel` | `{ artifactBaseUrl?: string; traceZips?: boolean; pushTimeoutMs?: number }` | - | Trace and telemetry modes; ignored with a warning in live mode. Forces the artifacts manifest on. Pushes the run's manifests to OpenTelemetry at the end of the run, via the optional peer `@wdio/opentelemetry`. `pushTimeoutMs` (default `30000`) bounds the wait. [OpenTelemetry](/docs/devtools/opentelemetry) |
-
-## Selenium-only (JavaScript)
-
-| Option | Type / values | Default | Notes |
-|---|---|---|---|
-| `openUi` | `boolean` | `true` | Open the dashboard window automatically. Set `false` for CI. |
-| `headless` | `boolean` | `false` | Run the test browser headless (`--headless=old`). The dashboard window is unaffected. |
-| `rerunCommand` | `string` | auto | Command template for a per-test rerun; `{{testName}}` is substituted. Derived from the runner's argv when omitted. |
-
-## Nightwatch-only
-
-| Option | Type / values | Default | Notes |
-|---|---|---|---|
-| `bidi` | `boolean` | `false` | Opt into WebDriver BiDi capture (console + JS exceptions + network). Requires `webSocketUrl: true` in capabilities. On WebdriverIO and Selenium, BiDi is auto-attached. See [Nightwatch → BiDi capture](/docs/devtools/nightwatch#bidi-capture-opt-in). |
+| WebdriverIO | Ignored | On when an Allure reporter is configured. `otel` forces it on. | Always written |
+| Selenium | Ignored | On when the `allure-js-commons` runtime is active | Always written |
+| Nightwatch | Ignored | Off. Set `true` to opt in. | Always written |
+| Python | No manifest | No manifest | Not available |
 
 ## Per-adapter differences
 
-Some trace capabilities degrade on certain adapters — see the [cross-framework support matrix](/docs/devtools/cross-framework) for the full picture. The notable ones:
-
-- **Nightwatch retry-aware retention** — only `retain-on-failure` is reliable; other `tracePolicy` values degrade to it.
-- **Nightwatch BDD `describe/it`** — `traceGranularity: 'test'` collapses to one session-scoped slice.
-- **Nightwatch Allure attach** — per-test `screenshot`/`video` are produce-only (files + manifest), not attached inline.
+- **Nightwatch retention.** On `describe/it` and exports-object tests, `on-first-retry` and `on-all-retries` keep nothing, because only attempt 0 is recorded. Cucumber records each attempt. See [Nightwatch limits](/docs/devtools/cross-framework#nightwatch).
+- **Nightwatch per-test slicing.** `traceGranularity: 'test'` gives one slice per file on `describe/it` and exports-object tests. Only Cucumber slices per scenario.
+- **Nightwatch Allure.** `screenshot` and `video` write files and manifest entries, but do not attach to Allure.
+- **WebdriverIO and Selenium BiDi.** BiDi capture attaches automatically when the browser supports it. Nightwatch needs `bidi: true`.
+- **Python.** Live and trace modes only. It has no telemetry mode and writes no manifest.

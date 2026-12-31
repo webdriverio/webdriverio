@@ -61,7 +61,7 @@ describe('login', function () {
 })
 ```
 
-The adapter needs Node.js 22.23.4+, 24.22.1+ or 26.12.1+ and `selenium-webdriver` 4.8 or later. The Jest, Cucumber and plain-script setups are on the [Selenium DevTools](/docs/devtools/selenium#setup) page.
+The adapter needs Node.js 22.23.4+, 24.22.1+ or 26.12.1+ and `selenium-webdriver` 4.8 or later. The Jest, Cucumber and plain-script setups are on the [Selenium (JavaScript)](/docs/devtools/selenium#setup) page.
 
 </TabItem>
 <TabItem value="python" label="Python">
@@ -99,7 +99,7 @@ def test_login(driver):
     assert "You logged into a secure area" in flash.text
 ```
 
-The adapter needs Python 3.10+, `selenium>=4.44`, and Node.js 22.23.4+, 24.22.1+ or 26.12.1+ on `PATH`, because the dashboard backend is a Node application. The plain-script setup is on the [Selenium DevTools](/docs/devtools/selenium#setup) page.
+The adapter needs Python 3.10+, `selenium>=4.44`, and Node.js 22.23.4+, 24.22.1+ or 26.12.1+ on `PATH`, because the dashboard backend is a Node application. The plain-script setup is on the [Selenium (Python)](/docs/devtools/selenium-python#setup) page.
 
 </TabItem>
 </Tabs>
@@ -220,7 +220,7 @@ npx -p @wdio/devtools-backend show-trace test-results/
 
 The [trace player](/docs/devtools/trace-player) lists every test with its outcome, failures first. It has the same tabs as the dashboard, plus DOM time-travel, the **A11y** tab and element overlay, which copy a working locator for any element the test touched, and a scrubbable filmstrip of the run. To open a trace without installing anything, drop the folder on [trace.webdriver.io](https://trace.webdriver.io); the file is read in your browser tab and uploaded nowhere.
 
-Traces mask password fields and the `Authorization`, `Cookie` and `Set-Cookie` headers by default. Add [secrets](/docs/devtools/dashboard#secret-redaction) for other values, such as API tokens, before you share a trace: the `secrets` option in JavaScript, `--devtools-secret-env <NAME>` under pytest.
+Traces mask typed passwords and credential headers by default. Add [secrets](/docs/devtools/masking) for other values, such as API tokens, before you share a trace: the `secrets` option in JavaScript, `--devtools-secret-env <NAME>` under pytest.
 
 ## Debug a flaky test
 
@@ -283,7 +283,8 @@ Every trace contains `transcript.md`, a Markdown summary of the test's commands 
 
 ## Next steps
 
-- [Selenium DevTools](/docs/devtools/selenium): every option for JavaScript and Python, and the Jest, Cucumber and plain-script setups.
+- [Selenium (JavaScript)](/docs/devtools/selenium): JavaScript setup and options, including the Jest, Cucumber and plain-script setups.
+- [Selenium (Python)](/docs/devtools/selenium-python): pytest flags, environment variables and the Python API.
 - [Trace Mode](/docs/devtools/wdio/trace-mode): what a trace contains and how granularity and retention work.
 - [Trace Player](/docs/devtools/trace-player): the player's tabs, keyboard shortcuts and shareable links.
 - [Mobile Testing](/docs/devtools/mobile): debug Appium tests on Android and iOS.
