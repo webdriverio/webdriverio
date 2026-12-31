@@ -1,5 +1,4 @@
 
-import pickBy from 'lodash.pickby'
 import logger from '@wdio/logger'
 import { SevereServiceError } from 'webdriverio'
 import { ConfigParser } from '@wdio/config/node'
@@ -23,6 +22,29 @@ const TS_PATH_HINT = /\.(m|c)?tsx?(?:$|[?*])/
 /**
  * True when a path, glob, or require entry looks like TypeScript source.
  */
+/**
+ * creates an object of the own enumerable properties of `object` that `predicate` returns truthy for
+ * @param  object     object to pick properties from, a nullish value results in an empty object
+ * @param  predicate  function invoked with the value and key of every property
+ * @return            new object with the picked properties
+ */
+export function pickBy<T> (
+    object: Record<string, T> | null | undefined,
+    predicate: (value: T, key: string) => unknown
+): Record<string, T>
+export function pickBy<T extends object> (
+    object: T | null | undefined,
+    predicate: (value: T[keyof T], key: string) => unknown
+): Partial<T>
+export function pickBy (
+    object: object | null | undefined,
+    predicate: (value: unknown, key: string) => unknown
+) {
+    return Object.fromEntries(
+        Object.entries(object ?? {}).filter(([key, value]) => predicate(value, key))
+    )
+}
+
 export function looksLikeTypeScriptPath (value: string): boolean {
     return TS_PATH_HINT.test(value.replace(/\\/g, '/'))
 }
@@ -310,7 +332,7 @@ export async function getCapabilities(arg: ReplCommandArguments) {
             // Multi-remote
             (requiredCaps as Capabilities.RequestedMultiRemoteCapabilities)[arg.capabilities]?.capabilities
         )
-        const requiredW3CCaps = pickBy(requiredCaps, (_: never, key: string) => CAPABILITY_KEYS.includes(key) || key.includes(':'))
+        const requiredW3CCaps = pickBy(requiredCaps, (_, key) => CAPABILITY_KEYS.includes(key) || key.includes(':'))
         if (!Object.keys(requiredW3CCaps).length) {
             throw Error(`No capability found in given config file with the provided capability indexed/named property: ${arg.capabilities}. Please check the capability in your wdio config file.`)
         }
