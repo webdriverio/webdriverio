@@ -213,7 +213,21 @@ My tests are running in the DevTools dashboard. Which ones failed so far, and wh
 
 The AI starts with `live_status` (each test so far, failed first, with its error), opens a test with `live_open`, reads it with the same `trace_*` tools as a zip, and can rerun it with `live_rerun`, Preserve & Rerun and network replay included (or run every test, as Run All does), then compare the two runs with `live_compare`. A rerun is refused where the dashboard refuses it: in a Cucumber run it takes a scenario, which `live_status` names as each step's `parent`.
 
-The AI never connects as a dashboard, so it neither starts nor ends the run, and the dashboard stays up until you close it. Only a caller on your machine is answered: no web page in your browser can reach the tools except the dashboard's own, and a dashboard bound to an address other than `localhost` or `0.0.0.0` serves no MCP and says so when it starts. A live run carries what the dashboard shows; the accessibility snapshot is recorded in trace mode only, so `trace_snapshot` has nothing to show for it. With Nightwatch's BDD interface, a test's assertion rows reach the dashboard when its spec file ends, so the AI sees a failed assertion then.
+The AI never connects as a dashboard, so it neither starts nor ends the run, and the dashboard stays up until you close it. Only a caller on your machine is answered: no web page in your browser can reach the tools except the dashboard's own, and a dashboard bound to an address other than `localhost` or `0.0.0.0` serves no MCP and says so when it starts. A live run carries what the dashboard shows. It records no accessibility snapshot, so `trace_snapshot` rebuilds the page from the changes the dashboard replays: for one test at its failed actions and the ones nearest its end, for the whole run at the failed actions only. It therefore also lists elements that only a stylesheet hides, and it has nothing to show for a native app. With Nightwatch's BDD interface, a test's assertion rows reach the dashboard when its spec file ends, so the AI sees a failed assertion then.
+
+### Try a locator before you rerun
+
+When a test failed because its locator found nothing, the AI can check a corrected one without running the test again. `trace_test_selector` takes a command's id and a selector (CSS, XPath, or WebdriverIO's text forms such as `=Login` and `button*=Log`), and returns how many elements it finds on the page that command left behind, and which: each with its tag, its text and, where one is known, a locator of its own.
+
+```text
+The login button was not found. Work out a locator that matches exactly one element on that page, check it, then fix the test and rerun it.
+```
+
+- It answers what the selector matches, not whether the element was visible or clickable: the recorded page has no layout.
+- For a command that opened another page, name the command before it.
+- An element inside an iframe or a shadow root is not in the recorded page, so it is not found.
+- A selector the browser would refuse is refused, with the reason.
+- Browser pages only: a native app's run is answered with why it cannot be searched.
 
 ## Tools
 
