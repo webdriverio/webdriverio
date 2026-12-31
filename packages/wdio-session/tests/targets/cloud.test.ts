@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildPlan } from '../../src/targets/index.js'
-import { markCloudResult } from '../../src/targets/cloud.js'
+import { type CloudProviderId, markCloudResult, markCloudSessionResult, resolveCloudHub } from '../../src/targets/cloud.js'
 
 const ctx = {
     name: 'default',
@@ -302,5 +302,199 @@ describe('markCloudResult', () => {
             code: 'INTERNAL',
             message: 'Marking the browserstack session failed: fetch failed'
         })
+    })
+})
+
+function thrown (fn: () => unknown) {
+    try {
+        fn()
+    } catch (err) {
+        return err
+    }
+    throw new Error('expected a throw')
+}
+
+describe('resolveCloudHub', () => {
+    beforeEach(() => {
+        vi.stubGlobal('fetch', vi.fn())
+    })
+
+    it('returns the hub and credentials for each provider', () => {
+        expect(resolveCloudHub('browserstack', env)).toEqual({ protocol: 'https', hostname: 'hub.browserstack.com', port: 443, path: '/wd/hub', user: 'bs-user', key: 'bs-key' })
+        expect(resolveCloudHub('saucelabs', env)).toEqual({ protocol: 'https', hostname: 'ondemand.us-west-1.saucelabs.com', port: 443, path: '/wd/hub', user: 'sauce-user', key: 'sauce-key' })
+        expect(resolveCloudHub('testingbot', env)).toEqual({ protocol: 'https', hostname: 'hub.testingbot.com', port: 443, path: '/wd/hub', user: 'tb-key', key: 'tb-secret' })
+        expect(resolveCloudHub('testmu', env)).toEqual({ protocol: 'https', hostname: 'hub.lambdatest.com', port: 443, path: '/wd/hub', user: 'lt-user', key: 'lt-key' })
+    })
+
+    it('picks the Sauce Labs region, defaulting to us-west-1, and the TestMu mobile hub', () => {
+        expect(resolveCloudHub('saucelabs', env, { region: 'eu-central-1' }).hostname).toBe('ondemand.eu-central-1.saucelabs.com')
+        expect(resolveCloudHub('saucelabs', env).hostname).toBe('ondemand.us-west-1.saucelabs.com')
+        expect(resolveCloudHub('testmu', env, { mobile: true }).hostname).toBe('mobile-hub.lambdatest.com')
+    })
+
+    it('names missing credentials and rejects an unknown provider or region with USAGE', () => {
+        expect(thrown(() => resolveCloudHub('testmu', {}))).toMatchObject({ code: 'MISSING_CREDENTIALS', message: expect.stringContaining('LT_USERNAME') })
+        expect(thrown(() => resolveCloudHub('nope' as CloudProviderId, env))).toMatchObject({ code: 'USAGE' })
+        expect(thrown(() => resolveCloudHub('saucelabs', env, { region: 'moon' }))).toMatchObject({ code: 'USAGE' })
+    })
+
+    it('needs no browserstack-local package and never touches the network', () => {
+        expect(resolveCloudHub('browserstack', env).hostname).toBe('hub.browserstack.com')
+        expect(fetch).not.toHaveBeenCalled()
+    })
+})
+
+describe('markCloudSessionResult', () => {
+    const basic = `Basic ${Buffer.from('bs-user:bs-key').toString('base64')}`
+    let fetchMock: ReturnType<typeof vi.fn>
+
+    beforeEach(() => {
+        fetchMock = vi.fn(async () => new Response(null, { status: 200 }))
+        vi.stubGlobal('fetch', fetchMock)
+    })
+
+    it('marks a BrowserStack web session with the same request as markCloudResult', async () => {
+        await markCloudSessionResult('browserstack', 'abc', { passed: false, reason: 'boom' }, env, { app: false })
+
+        expect(fetchMock).toHaveBeenCalledWith('https://api.browserstack.com/automate/sessions/abc.json', expect.objectContaining({
+            method: 'PUT',
+            headers: expect.objectContaining({ Authorization: basic, 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ status: 'failed', reason: 'boom' })
+        }))
+    })
+
+    it('marks a Sauce Labs session in the requested region', async () => {
+        await markCloudSessionResult('saucelabs', 'abc', { passed: false }, env, { region: 'eu-central-1' })
+
+        expect(fetchMock).toHaveBeenCalledWith('https://api.eu-central-1.saucelabs.com/rest/v1/sauce-user/jobs/abc', expect.objectContaining({
+            method: 'PUT',
+            body: JSON.stringify({ passed: false })
+        }))
+    })
+
+    it('takes the Sauce Labs region from a hostname when no region is given', async () => {
+        await markCloudSessionResult('saucelabs', 'abc', { passed: true }, env, { hostname: 'ondemand.apac-southeast-1.saucelabs.com' })
+
+        expect(fetchMock).toHaveBeenCalledWith('https://api.apac-southeast-1.saucelabs.com/rest/v1/sauce-user/jobs/abc', expect.anything())
+    })
+
+    it('rejects a custom Sauce Labs host with no request sent', async () => {
+        await expect(markCloudSessionResult('saucelabs', 'abc', { passed: true }, env, { hostname: 'ondemand.proxy.example.com' })).rejects.toMatchObject({
+            code: 'NOT_SUPPORTED',
+            message: expect.stringContaining('ondemand.proxy.example.com')
+        })
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('rejects a Sauce Labs hostname with URL metacharacters before any credentials are sent', async () => {
+        await expect(markCloudSessionResult('saucelabs', 'abc', { passed: true }, env, { hostname: 'ondemand.attacker.example#.saucelabs.com' })).rejects.toMatchObject({
+            code: 'NOT_SUPPORTED'
+        })
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('marks a TestingBot session with a form body including the reason', async () => {
+        await markCloudSessionResult('testingbot', 'abc', { passed: false, reason: 'boom' }, env)
+
+        expect(fetchMock).toHaveBeenCalledWith('https://api.testingbot.com/v1/tests/abc', expect.objectContaining({ method: 'PUT' }))
+        const body = String(fetchMock.mock.calls[0][1].body)
+        expect(body).toContain('test%5Bsuccess%5D=0')
+        expect(body).toContain('test%5Bstatus_message%5D=boom')
+    })
+
+    it('marks a TestMu web session with a PATCH', async () => {
+        await markCloudSessionResult('testmu', 'abc', { passed: false }, env)
+
+        expect(fetchMock).toHaveBeenCalledWith('https://api.lambdatest.com/automation/api/v1/sessions/abc', expect.objectContaining({
+            method: 'PATCH',
+            body: JSON.stringify({ status_ind: 'failed' })
+        }))
+    })
+
+    it('marks a TestMu mobile session through the lambda-status executor when given the browser', async () => {
+        const browser = { execute: vi.fn() } as unknown as WebdriverIO.Browser
+        await markCloudSessionResult('testmu', 'abc', { passed: true }, env, { mobile: true, browser })
+
+        expect(browser.execute).toHaveBeenCalledWith('lambda-status=passed')
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('requires the browser object for a TestMu mobile session', async () => {
+        await expect(markCloudSessionResult('testmu', 'abc', { passed: true }, env, { mobile: true })).rejects.toMatchObject({ code: 'USAGE' })
+    })
+
+    it('tries App Automate first for a mobile session with no app flag, then Automate on 404', async () => {
+        fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }))
+        await markCloudSessionResult('browserstack', 'abc', { passed: true }, env, { mobile: true })
+
+        expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+            'https://api-cloud.browserstack.com/app-automate/sessions/abc.json',
+            'https://api.browserstack.com/automate/sessions/abc.json'
+        ])
+    })
+
+    it('tries Automate first for a web session with no app flag, then App Automate on 404', async () => {
+        fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }))
+        await markCloudSessionResult('browserstack', 'abc', { passed: true }, env)
+
+        expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+            'https://api.browserstack.com/automate/sessions/abc.json',
+            'https://api-cloud.browserstack.com/app-automate/sessions/abc.json'
+        ])
+    })
+
+    it('throws INTERNAL when both BrowserStack endpoints return 404', async () => {
+        fetchMock.mockResolvedValue(new Response(null, { status: 404 }))
+
+        await expect(markCloudSessionResult('browserstack', 'abc', { passed: true }, env, { mobile: true })).rejects.toMatchObject({
+            code: 'INTERNAL',
+            message: 'session not found on Automate or App Automate'
+        })
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('sends one request when app is false, even on 404', async () => {
+        fetchMock.mockResolvedValue(new Response(null, { status: 404 }))
+
+        await expect(markCloudSessionResult('browserstack', 'abc', { passed: true }, env, { mobile: true, app: false })).rejects.toMatchObject({
+            code: 'INTERNAL',
+            message: 'Marking the browserstack session failed: HTTP 404'
+        })
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(fetchMock.mock.calls[0][0]).toBe('https://api.browserstack.com/automate/sessions/abc.json')
+    })
+
+    it('rejects an unknown provider or region with USAGE', async () => {
+        await expect(markCloudSessionResult('nope' as CloudProviderId, 'abc', { passed: true }, env)).rejects.toMatchObject({ code: 'USAGE' })
+        await expect(markCloudSessionResult('saucelabs', 'abc', { passed: true }, env, { region: 'moon' })).rejects.toMatchObject({ code: 'USAGE' })
+    })
+
+    it('reads credentials from the env argument, not process.env', async () => {
+        await expect(markCloudSessionResult('testingbot', 'abc', { passed: true }, {})).rejects.toMatchObject({
+            code: 'MISSING_CREDENTIALS',
+            message: expect.stringContaining('TESTINGBOT_KEY')
+        })
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('aborts a stalled request with INTERNAL at the mark timeout', async () => {
+        vi.useFakeTimers()
+        const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+            const controller = new AbortController()
+            setTimeout(() => controller.abort(new DOMException('timed out', 'TimeoutError')), ms)
+            return controller.signal
+        })
+        fetchMock.mockImplementation((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        }))
+        try {
+            const pending = expect(markCloudSessionResult('browserstack', 'abc', { passed: true }, env, { app: false })).rejects.toMatchObject({ code: 'INTERNAL' })
+            await vi.advanceTimersByTimeAsync(15_000)
+            await pending
+            expect(timeout).toHaveBeenCalledWith(15_000)
+        } finally {
+            timeout.mockRestore()
+            vi.useRealTimers()
+        }
     })
 })

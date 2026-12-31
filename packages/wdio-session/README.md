@@ -137,6 +137,26 @@ try {
 
 `markResult` reports pass/fail to BrowserStack, Sauce Labs, TestMu or TestingBot before `cleanup()`; it does nothing for other plans.
 
+### Attached cloud sessions
+
+`resolveCloudHub` returns the hub and credentials for a cloud provider, and `markCloudSessionResult` reports pass/fail for a session you started elsewhere. Both read credentials from the `env` argument you pass in. `resolveCloudHub` uploads nothing and starts no tunnel.
+
+```ts
+import { attach } from 'webdriverio'
+import { markCloudSessionResult, resolveCloudHub } from '@wdio/session/launch'
+
+const region = 'eu-central-1'
+const browser = await attach({
+  ...resolveCloudHub('saucelabs', process.env, { region }),
+  sessionId,
+  capabilities
+})
+
+await markCloudSessionResult('saucelabs', sessionId, { passed: true }, process.env, { region })
+```
+
+Call `markCloudSessionResult` before you detach from the session. Both functions take `env` as a required argument and do not read `process.env`. For a TestMu AI mobile session, pass `{ mobile: true, browser }`: without `mobile` the result goes to the web API, and a mobile session without `browser` throws `USAGE`.
+
 `launch` does not navigate; the CLI's `--url` handling and other session setup
 (viewport, event capture) run in the daemon, not here.
 

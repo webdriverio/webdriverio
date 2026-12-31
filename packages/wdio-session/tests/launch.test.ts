@@ -227,6 +227,8 @@ describe('in-process launch', () => {
     it('exposes buildPlan and launch from the entry point', () => {
         expect(typeof entry.buildPlan).toBe('function')
         expect(typeof entry.launch).toBe('function')
+        expect(typeof entry.resolveCloudHub).toBe('function')
+        expect(typeof entry.markCloudSessionResult).toBe('function')
     })
 })
 
