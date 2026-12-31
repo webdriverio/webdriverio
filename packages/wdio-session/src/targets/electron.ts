@@ -9,6 +9,7 @@ import { hasDisplay, isPlainObject, parseCapabilitiesFlag, toArray, type OpenArg
 import type { OpenPlan, TargetPlan } from '../types.js'
 
 const ENTRY_POINT = /\.(?:mjs|cjs|js)$/i
+const ELECTRON_SERVICE = '@wdio/electron-service'
 
 interface ElectronContext {
     cwd: string
@@ -26,6 +27,17 @@ interface ElectronModule {
 
 function isDirectory (dir: string) {
     return fs.existsSync(dir) && fs.statSync(dir).isDirectory()
+}
+
+/**
+ * Directory to resolve `@wdio/electron-service` from: the Electron project when
+ * it has the service, else the working directory.
+ */
+async function serviceDir (rootDir: string, cwd: string) {
+    if (await resolveOptionalDependency(ELECTRON_SERVICE, { cwd: rootDir })) {
+        return rootDir
+    }
+    return (await resolveOptionalDependency(ELECTRON_SERVICE, { cwd })) ? cwd : rootDir
 }
 
 function appArgs (args: OpenArgs) {
@@ -86,8 +98,9 @@ export async function electronPlan (args: OpenArgs, ctx: ElectronContext): Promi
     }
     const env = ctx.env || process.env
     const host = ctx.platform || process.platform
-    await requirePackage('@wdio/electron-service', {
-        cwd: ctx.cwd,
+    const serviceCwd = await serviceDir(rootDir, ctx.cwd)
+    await requirePackage(ELECTRON_SERVICE, {
+        cwd: serviceCwd,
         feature: 'open an Electron session',
         from: import.meta.url,
         hint: HINT_DOCTOR('electron')
@@ -101,9 +114,9 @@ export async function electronPlan (args: OpenArgs, ctx: ElectronContext): Promi
             hint: HINT_DOCTOR('electron')
         })
     }
-    const mod = await importOptionalDependency('@wdio/electron-service', {
+    const mod = await importOptionalDependency(ELECTRON_SERVICE, {
         feature: 'open an Electron session',
-        cwd: ctx.cwd,
+        cwd: serviceCwd,
         from: import.meta.url
     }) as ElectronModule
     let detectedBinary: string | undefined
@@ -199,13 +212,14 @@ function driverPid (browser: WebdriverIO.Browser) {
  * Start an Electron session through `@wdio/electron-service` standalone mode.
  */
 export async function launchElectron (plan: OpenPlan): Promise<{ browser: WebdriverIO.Browser, end: (died?: boolean) => Promise<void> }> {
-    const mod = await importOptionalDependency('@wdio/electron-service', {
+    const rootDir = plan.electron?.rootDir ?? plan.cwd
+    const mod = await importOptionalDependency(ELECTRON_SERVICE, {
         feature: 'open an Electron session',
-        cwd: plan.cwd,
+        cwd: await serviceDir(rootDir, plan.cwd),
         from: import.meta.url
     }) as ElectronModule
     // @wdio/electron-service 11 takes one capability object; 10 takes an object or an array
-    const browser = await mod.startWdioSession(plan.capabilities, { rootDir: plan.electron?.rootDir ?? plan.cwd })
+    const browser = await mod.startWdioSession(plan.capabilities, { rootDir })
     const end = async (died?: boolean) => {
         if (died) {
             const pid = driverPid(browser)

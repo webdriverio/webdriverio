@@ -162,6 +162,26 @@ describe('electron targets', () => {
         expect((globalThis as { __electronDetectDir?: string }).__electronDetectDir).toBe(dir)
     })
 
+    it('resolves the service from the project directory when only the project has it', async () => {
+        const dir = tempDir()
+        const root = path.join(dir, 'app')
+        installService(root, true)
+        delete (globalThis as { __electronDetectDir?: string }).__electronDetectDir
+        const plan = await electronPlan({ target: 'electron', url: 'app' }, ctx(dir))
+        expect(plan.electron).toMatchObject({ rootDir: root })
+        expect((globalThis as { __electronDetectDir?: string }).__electronDetectDir).toBe(root)
+    })
+
+    it('still resolves the service from the working directory when only the working directory has it', async () => {
+        const dir = tempDir()
+        installService(dir, true)
+        const root = tempDir()
+        delete (globalThis as { __electronDetectDir?: string }).__electronDetectDir
+        const plan = await electronPlan({ target: 'electron', url: root }, ctx(dir))
+        expect(plan.electron).toMatchObject({ rootDir: root })
+        expect((globalThis as { __electronDetectDir?: string }).__electronDetectDir).toBe(root)
+    })
+
     it('takes the service root from --root-dir for an entry point', async () => {
         const dir = tempDir()
         installService(dir, true)
@@ -289,8 +309,9 @@ describe('launchElectron', () => {
 
     it('starts the service from the plan root directory', async () => {
         const dir = tempDir()
-        installService(dir, true)
         const root = path.join(dir, 'app')
+        installService(root, true)
+        delete (globalThis as { __electronStartArgs?: unknown }).__electronStartArgs
         await launchElectron({ cwd: dir, capabilities: {}, electron: { rootDir: root } } as unknown as OpenPlan)
         expect((globalThis as { __electronStartArgs?: unknown }).__electronStartArgs).toEqual([{}, { rootDir: root }])
     })
