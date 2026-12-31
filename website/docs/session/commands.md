@@ -41,8 +41,8 @@ npx wdio session open <target> [url]
 
 | Name | Required | Description |
 | --- | --- | --- |
-| `target` | yes | chrome \| firefox \| edge \| safari \| android \| ios \| macos \| windows \| electron `<app>` \| tauri `<app>` \| dioxus `<app>` \| `<wdio.conf>` |
-| `url` | no | URL to open (browsers), app path (desktop apps) or capability (config) |
+| `target` | yes | chrome \| firefox \| edge \| safari \| android \| ios \| macos \| windows \| electron [app\|dir] \| tauri `<app>` \| dioxus `<app>` \| `<wdio.conf>` |
+| `url` | no | URL to open (browsers), app path or project directory (desktop apps) or capability (config) |
 
 **Flags**
 
@@ -82,6 +82,7 @@ npx wdio session open <target> [url]
 | `--app-arg <value>` | Argument passed to a desktop app. A value that starts with `-` needs `=`, e.g. `--app-arg=--no-sandbox` (repeatable) |
 | `--chromedriver <value>` | Electron: Chromedriver binary |
 | `--electron-version <value>` | Electron: override version detection |
+| `--root-dir <value>` | Electron: project root where @wdio/electron-service reads package.json and the Forge or electron-builder config (default: the working directory) |
 | `--provider <browserstack\|saucelabs\|testingbot\|testmu>` | Cloud provider |
 | `--os <value>` | Cloud: desktop OS |
 | `--os-version <value>` | Cloud: desktop OS version |
@@ -109,6 +110,9 @@ npx wdio session open ios --bundle-id com.example.shop
 
 # Open an Electron app
 npx wdio session open electron ./main.js
+
+# Open the Forge or electron-builder app built from this project
+npx wdio session open electron .
 
 # Open the first capability of a config
 npx wdio session open ./wdio.conf.ts 0

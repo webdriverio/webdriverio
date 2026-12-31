@@ -5,7 +5,7 @@ import { importOptionalDependency, resolveOptionalDependency } from '@wdio/utils
 
 import { HINT_DOCTOR, checkDisplayServer, findPackageRoot, requirePackage } from '../deps.js'
 import { usage } from '../errors.js'
-import { hasDisplay, toArray, type OpenArgs } from './utils.js'
+import { hasDisplay, isPlainObject, parseCapabilitiesFlag, toArray, type OpenArgs } from './utils.js'
 import type { OpenPlan, TargetPlan } from '../types.js'
 
 const ENTRY_POINT = /\.(?:mjs|cjs|js)$/i
@@ -21,6 +21,11 @@ interface ElectronModule {
     startWdioSession: (capabilities: unknown, globalOptions?: { rootDir?: string }) => Promise<WebdriverIO.Browser>
     cleanupWdioSession: (browser: WebdriverIO.Browser) => Promise<void>
     createElectronCapabilities: (options: Record<string, unknown>) => Record<string, unknown>
+    getElectronBinaryPath: (appDir: string) => Promise<string>
+}
+
+function isDirectory (dir: string) {
+    return fs.existsSync(dir) && fs.statSync(dir).isDirectory()
 }
 
 function appArgs (args: OpenArgs) {
@@ -49,13 +54,35 @@ async function installedElectronVersion (cwd: string) {
  * unpackaged entry point; anything else is a packaged binary.
  */
 export async function electronPlan (args: OpenArgs, ctx: ElectronContext): Promise<TargetPlan> {
-    const app = typeof args.url === 'string' ? args.url : ''
-    if (!app) {
-        throw usage('Pass the Electron app path.', 'Example: `wdio session open electron ./main.js`.')
+    const flagRoot = typeof args.rootDir === 'string' && args.rootDir ? path.resolve(ctx.cwd, args.rootDir) : undefined
+    if (flagRoot && !isDirectory(flagRoot)) {
+        throw usage(`--root-dir is not a directory: ${flagRoot}`)
     }
-    const resolved = path.resolve(ctx.cwd, app)
-    if (!fs.existsSync(resolved)) {
-        throw usage(`App not found: ${resolved}`)
+    const app = typeof args.url === 'string' ? args.url : ''
+    let appPath: string | undefined
+    let rootDir = flagRoot ?? ctx.cwd
+    if (app) {
+        const resolved = path.resolve(ctx.cwd, app)
+        if (!fs.existsSync(resolved)) {
+            throw usage(`App not found: ${resolved}`)
+        }
+        if (isDirectory(resolved)) {
+            if (flagRoot) {
+                throw usage('Pass the project directory once.')
+            }
+            rootDir = resolved
+        } else {
+            appPath = resolved
+        }
+    }
+    const extra = parseCapabilitiesFlag(args.capabilities, ctx.cwd)
+    const serviceOptions: Record<string, unknown> = isPlainObject(extra['wdio:electronServiceOptions']) ? extra['wdio:electronServiceOptions'] : {}
+    const capsApp = typeof serviceOptions.appEntryPoint === 'string' ? serviceOptions.appEntryPoint : serviceOptions.appBinaryPath
+    if (!appPath && typeof capsApp === 'string') {
+        appPath = path.resolve(ctx.cwd, capsApp)
+        if (!fs.existsSync(appPath)) {
+            throw usage(`App not found: ${appPath}`)
+        }
     }
     const env = ctx.env || process.env
     const host = ctx.platform || process.platform
@@ -65,10 +92,10 @@ export async function electronPlan (args: OpenArgs, ctx: ElectronContext): Promi
         from: import.meta.url,
         hint: HINT_DOCTOR('electron')
     })
-    const entry = ENTRY_POINT.test(resolved)
+    const entry = appPath !== undefined && ENTRY_POINT.test(appPath)
     if (entry) {
         await requirePackage('electron', {
-            cwd: ctx.cwd,
+            cwd: rootDir,
             feature: 'open an unpackaged Electron app',
             from: import.meta.url,
             hint: HINT_DOCTOR('electron')
@@ -79,14 +106,26 @@ export async function electronPlan (args: OpenArgs, ctx: ElectronContext): Promi
         cwd: ctx.cwd,
         from: import.meta.url
     }) as ElectronModule
+    let detectedBinary: string | undefined
+    if (appPath === undefined && !serviceOptions.electronBuilderConfig) {
+        try {
+            detectedBinary = await mod.getElectronBinaryPath(rootDir)
+        } catch (err) {
+            throw usage(`No Electron app found from ${rootDir}: ${(err as Error).message}`, 'Build it with Electron Forge or electron-builder, pass the app path (`wdio session open electron ./main.js`), or set wdio:electronServiceOptions.appBinaryPath in --capabilities.')
+        }
+    }
+    const pathKey = appPath === undefined ? {} : entry ? { appEntryPoint: appPath } : { appBinaryPath: appPath }
     const logDir = path.join(ctx.artifactsDir, 'electron-logs')
     const options: Record<string, unknown> = {
-        ...(entry ? { appEntryPoint: resolved } : { appBinaryPath: resolved }),
+        ...pathKey,
         appArgs: appArgs(args),
         logDir,
         captureMainProcessLogs: true
     }
-    const capabilities = mod.createElectronCapabilities(options) as TargetPlan['capabilities'] & Record<string, unknown>
+    // createElectronCapabilities throws without a path; with none, the service detects the binary from rootDir
+    const capabilities = (appPath === undefined
+        ? { browserName: 'electron', 'wdio:electronServiceOptions': options }
+        : mod.createElectronCapabilities(options)) as TargetPlan['capabilities'] & Record<string, unknown>
     /**
      * `@wdio/electron-service` forces the classic protocol
      * (`wdio:enforceWebDriverClassic`). Requesting BiDi makes Chromedriver
@@ -96,7 +135,7 @@ export async function electronPlan (args: OpenArgs, ctx: ElectronContext): Promi
     const version = typeof args.electronVersion === 'string' && args.electronVersion
         ? args.electronVersion
         : entry
-            ? await installedElectronVersion(ctx.cwd)
+            ? await installedElectronVersion(rootDir)
             : undefined
     if (version) {
         capabilities.browserVersion = version
@@ -118,14 +157,37 @@ export async function electronPlan (args: OpenArgs, ctx: ElectronContext): Promi
         bidi: false,
         display,
         electron: {
-            ...(entry ? { appEntryPoint: resolved } : { appBinaryPath: resolved }),
+            rootDir,
+            ...pathKey,
             appArgs: appArgs(args),
             logDir,
             ...(typeof args.chromedriver === 'string' && args.chromedriver ? { chromedriver: path.resolve(ctx.cwd, args.chromedriver) } : {}),
             ...(typeof args.electronVersion === 'string' && args.electronVersion ? { electronVersion: args.electronVersion } : {})
         },
-        notes: ['Electron sessions use the classic WebDriver protocol.']
+        notes: [
+            'Electron sessions use the classic WebDriver protocol.',
+            ...(detectedBinary ? [`Detected app binary: ${detectedBinary}`] : [])
+        ]
     }
+}
+
+/**
+ * Resolve `wdio:electronServiceOptions` app paths against the working
+ * directory, so a relative path from `--capabilities` matches the absolute
+ * `goog:chromeOptions.binary` that the plan sets.
+ */
+export function absolutizeElectronPaths (capabilities: Record<string, unknown>, cwd: string) {
+    const options = capabilities['wdio:electronServiceOptions']
+    if (!isPlainObject(options)) {
+        return capabilities
+    }
+    const resolved = { ...options }
+    for (const key of ['appBinaryPath', 'appEntryPoint'] as const) {
+        if (typeof resolved[key] === 'string') {
+            resolved[key] = path.resolve(cwd, resolved[key])
+        }
+    }
+    return { ...capabilities, 'wdio:electronServiceOptions': resolved }
 }
 
 function driverPid (browser: WebdriverIO.Browser) {
@@ -143,7 +205,7 @@ export async function launchElectron (plan: OpenPlan): Promise<{ browser: Webdri
         from: import.meta.url
     }) as ElectronModule
     // @wdio/electron-service 11 takes one capability object; 10 takes an object or an array
-    const browser = await mod.startWdioSession(plan.capabilities, { rootDir: plan.cwd })
+    const browser = await mod.startWdioSession(plan.capabilities, { rootDir: plan.electron?.rootDir ?? plan.cwd })
     const end = async (died?: boolean) => {
         if (died) {
             const pid = driverPid(browser)

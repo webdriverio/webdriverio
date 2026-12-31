@@ -98,6 +98,7 @@ export const OPEN_OPTIONS = {
     'app-arg': { type: 'string', array: true, desc: 'Argument passed to a desktop app. A value that starts with `-` needs `=`, e.g. `--app-arg=--no-sandbox`' },
     chromedriver: { type: 'string', desc: 'Electron: Chromedriver binary' },
     'electron-version': { type: 'string', desc: 'Electron: override version detection' },
+    'root-dir': { type: 'string', desc: 'Electron: project root where @wdio/electron-service reads package.json and the Forge or electron-builder config (default: the working directory)' },
     provider: { type: 'string', choices: ['browserstack', 'saucelabs', 'testingbot', 'testmu'], desc: 'Cloud provider' },
     os: { type: 'string', desc: 'Cloud: desktop OS' },
     'os-version': { type: 'string', desc: 'Cloud: desktop OS version' },
@@ -121,8 +122,8 @@ export const ACTIONS = [
             'One session per name. Opening a name that is already running fails; use it, close it, or pass --replace. Pass `-s <name>` only when you need two sessions at once.'
         ].join('\n'),
         positionals: [
-            { name: 'target', desc: 'chrome | firefox | edge | safari | android | ios | macos | windows | electron <app> | tauri <app> | dioxus <app> | <wdio.conf>', required: true },
-            { name: 'url', desc: 'URL to open (browsers), app path (desktop apps) or capability (config)' }
+            { name: 'target', desc: 'chrome | firefox | edge | safari | android | ios | macos | windows | electron [app|dir] | tauri <app> | dioxus <app> | <wdio.conf>', required: true },
+            { name: 'url', desc: 'URL to open (browsers), app path or project directory (desktop apps) or capability (config)' }
         ],
         options: OPEN_OPTIONS,
         examples: [
@@ -131,6 +132,7 @@ export const ACTIONS = [
             ['wdio session open android --app ./app.apk', 'Open an Android app through Appium'],
             ['wdio session open ios --bundle-id com.example.shop', 'Open an installed iOS app'],
             ['wdio session open electron ./main.js', 'Open an Electron app'],
+            ['wdio session open electron .', 'Open the Forge or electron-builder app built from this project'],
             ['wdio session open ./wdio.conf.ts 0', 'Open the first capability of a config'],
             ['wdio session open chrome https://example.com --provider browserstack', 'Open Chrome in a cloud grid']
         ],
