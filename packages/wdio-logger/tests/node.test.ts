@@ -168,6 +168,8 @@ describe('wdio-logger node', () => {
         })
 
         it('keeps only the newest lines when no log file comes, so the process does not keep all its output (#16414)', () => {
+            // 3 MB on the console makes the CI job log hang
+            const consoleInfo = vi.spyOn(console, 'info').mockImplementation(() => {})
             const log = nodeLogger('test-logFile-cache-limit')
             // 300 lines of 10 kB: 3 MB of log output without a log file
             const payload = 'x'.repeat(10_000)
@@ -186,9 +188,12 @@ describe('wdio-logger node', () => {
             // about 1 MB is kept, not the 3 MB that were logged
             expect(written.length).toBeLessThan(1_100_000)
             expect(written.length).toBeGreaterThan(900_000)
+            consoleInfo.mockReset()
         })
 
         it('keeps the newest line when it alone is longer than the cache limit', () => {
+            // a 1.5 MB line on the console makes the CI job log hang
+            const consoleInfo = vi.spyOn(console, 'info').mockImplementation(() => {})
             const log = nodeLogger('test-logFile-cache-long-line')
             log.info('short line')
             log.info(`long-line ${'x'.repeat(1_500_000)}`)
@@ -200,6 +205,7 @@ describe('wdio-logger node', () => {
             expect(written).not.toContain('short line')
             expect(written).toContain('test-logFile-cache-long-line: long-line x')
             expect(written).toContain('test-logFile-cache-long-line: with log file')
+            consoleInfo.mockReset()
         })
 
         it('should be possible to create and write to logFile, no cache', () => {
