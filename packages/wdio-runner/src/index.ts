@@ -762,8 +762,16 @@ export default class Runner extends EventEmitter {
 
         await this.#closeSessions()
 
-        const afterSessionArgs: AfterSessionArgs = [this._config!, capabilities, this._specs as string[]]
-        await executeHooksWithArgs('afterSession', this._config!.afterSession!, afterSessionArgs)
+        /**
+         * a process that only deletes the sessions of a watch run never loaded the config,
+         * and hooks can't be sent to it, so there is nothing to call
+         */
+        if (!this._config) {
+            return
+        }
+
+        const afterSessionArgs: AfterSessionArgs = [this._config, capabilities, this._specs as string[]]
+        await executeHooksWithArgs('afterSession', this._config.afterSession!, afterSessionArgs)
     }
 
     #reportSession (browser: WebdriverIO.Browser, isMultiRemote: boolean) {

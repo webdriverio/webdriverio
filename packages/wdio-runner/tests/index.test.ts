@@ -170,7 +170,6 @@ describe('wdio-runner', () => {
                 getInstance: (name: string) => instances[name]
             } as unknown as MultiRemoteBrowserObject)
             const runner = new WDIORunner()
-            runner['_config'] = { afterSession: [] } as any
 
             await runner.endSession({
                 args: {
@@ -192,6 +191,20 @@ describe('wdio-runner', () => {
             }, expect.any(Object))
             expect(instances.foo.deleteSession).toBeCalledTimes(1)
             expect(instances.bar.deleteSession).toBeCalledTimes(1)
+            expect(executeHooksWithArgs).not.toBeCalled()
+        })
+
+        it('should delete the session of a watch run without a loaded config', async () => {
+            const deleteSession = vi.fn()
+            vi.mocked(attach).mockResolvedValueOnce({ sessionId: '123', deleteSession } as any)
+            const runner = new WDIORunner()
+
+            await runner.endSession({
+                args: { config: { sessionId: '123' }, capabilities: { browserName: 'chrome' }, watch: true }
+            })
+
+            expect(deleteSession).toBeCalledTimes(1)
+            expect(executeHooksWithArgs).not.toBeCalled()
         })
     })
 
