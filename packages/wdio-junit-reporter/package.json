@@ -37,7 +37,6 @@
   "dependencies": {
     "@wdio/reporter": "workspace:*",
     "@wdio/types": "workspace:*",
-    "json-stringify-safe": "^5.0.1",
     "junit-report-builder": "^5.1.2"
   },
   "devDependencies": {

@@ -46,9 +46,7 @@
     "@wdio/reporter": "workspace:*",
     "@wdio/types": "workspace:*",
     "allure-js-commons": "^3.10.0",
-    "csv-stringify": "^6.0.4",
-    "html-entities": "^2.6.0",
-    "strip-ansi": "^8.0.0"
+    "csv-stringify": "^6.0.4"
   },
   "publishConfig": {
     "access": "public"

@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { EventEmitter } from 'node:events'
 import type { ChildProcess } from 'node:child_process'
-import { WritableStreamBuffer } from 'stream-buffers'
+import WritableBuffer from '../src/writableBuffer.js'
 import { describe, expect, it, vi } from 'vitest'
 
 const forkMock = vi.hoisted(() => vi.fn((
@@ -40,7 +40,7 @@ vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdi
 
 describe('handleMessage', () => {
     it('should emit payload with cid', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         worker.emit = vi.fn()
 
         worker['_handleMessage']({ foo: 'bar' } as unknown as Workers.WorkerMessage)
@@ -51,27 +51,27 @@ describe('handleMessage', () => {
     })
 
     it('should un mark worker as busy if command is finished', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         worker.isBusy = true
         worker['_handleMessage']({ name: 'finishedCommand' } as unknown as Workers.WorkerMessage)
         expect(worker.isBusy).toBe(false)
     })
 
     it('should mark worker as ready if ready message was received', async () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         worker['_handleMessage']({ name: 'ready' } as unknown as Workers.WorkerMessage)
         expect(await worker.isReady).toBe(true)
     })
 
     it('resolves the retry budget on testFrameworkInit so it survives a failed session start', () => {
-        const worker = new Worker({} as any, { ...workerConfig, retries: -1 }, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, { ...workerConfig, retries: -1 }, new WritableBuffer(), new WritableBuffer())
         worker.emit = vi.fn()
         worker['_handleMessage']({ name: 'testFrameworkInit', specFileRetries: 3 } as unknown as Workers.WorkerMessage)
         expect(worker.retries).toBe(2)
     })
 
     it('propagates the resolved retry budget with the exit event when the session never started', () => {
-        const worker = new Worker({} as any, { ...workerConfig, retries: -1 }, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, { ...workerConfig, retries: -1 }, new WritableBuffer(), new WritableBuffer())
         worker.emit = vi.fn()
         worker['_handleMessage']({ name: 'testFrameworkInit', specFileRetries: 3 } as unknown as Workers.WorkerMessage)
         worker['_handleExit'](1)
@@ -79,7 +79,7 @@ describe('handleMessage', () => {
     })
 
     it('does not touch an already resolved retry budget on testFrameworkInit', () => {
-        const worker = new Worker({} as any, { ...workerConfig, retries: 1 }, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, { ...workerConfig, retries: 1 }, new WritableBuffer(), new WritableBuffer())
         worker.emit = vi.fn()
         worker['_handleMessage']({ name: 'testFrameworkInit', specFileRetries: 3 } as unknown as Workers.WorkerMessage)
         expect(worker.retries).toBe(1)
@@ -88,7 +88,7 @@ describe('handleMessage', () => {
     it('stores sessionId and connection data to worker instance', () => {
         const requestedCapabilities = [{ browserName: 'chrome' }]
         const sharedConfig = { watch: true, capabilities: requestedCapabilities } as WebdriverIO.Config
-        const worker = new Worker(sharedConfig, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker(sharedConfig, workerConfig, new WritableBuffer(), new WritableBuffer())
         worker.emit = vi.fn()
         const payload = {
             name: 'sessionStarted',
@@ -110,7 +110,7 @@ describe('handleMessage', () => {
     })
 
     it('stores instances to worker instance in multi-remote mode', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const payload = {
             name: 'sessionStarted',
             content: {
@@ -126,7 +126,7 @@ describe('handleMessage', () => {
 
 describe('handleError', () => {
     it('should emit error', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         worker.emit = vi.fn()
         worker['_handleError']({ foo: 'bar' } as unknown as Error)
         expect(worker.emit).toBeCalledWith('error', {
@@ -138,7 +138,7 @@ describe('handleError', () => {
 
 describe('handleExit', () => {
     it('should handle it', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const childProcess = { kill: vi.fn() }
         worker.childProcess = childProcess as unknown as ChildProcess
         worker.isBusy = true
@@ -157,7 +157,7 @@ describe('handleExit', () => {
     })
 
     it('derives a non zero exit code from the signal if the worker was killed by one', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const childProcess = { kill: vi.fn() }
         worker.childProcess = childProcess as unknown as ChildProcess
         worker.emit = vi.fn()
@@ -173,7 +173,7 @@ describe('handleExit', () => {
     })
 
     it('falls back to a generic failure code if neither exit code nor signal is known', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         worker.emit = vi.fn()
         worker['_handleExit'](null, null)
 
@@ -181,7 +181,7 @@ describe('handleExit', () => {
     })
 
     it('logs an error explaining the crash', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const log = logger('@wdio/local-runner')
         worker.emit = vi.fn()
         vi.mocked(log.error).mockClear()
@@ -193,7 +193,7 @@ describe('handleExit', () => {
     })
 
     it('does not report an expected shutdown signal as a crash', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const log = logger('@wdio/local-runner')
         worker.emit = vi.fn()
         vi.mocked(log.error).mockClear()
@@ -204,7 +204,7 @@ describe('handleExit', () => {
     })
 
     it('does not report a deliberately killed worker as a crash', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const log = logger('@wdio/local-runner')
         worker.childProcess = { kill: vi.fn() } as unknown as ChildProcess
         worker.emit = vi.fn()
@@ -220,7 +220,7 @@ describe('outputClosed', () => {
     it('is pending from the exit of the worker process until its output streams are closed', async () => {
         const childProcess = Object.assign(new EventEmitter(), { kill: vi.fn(), stdout: null, stderr: null })
         forkMock.mockReturnValueOnce(childProcess as never)
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         await worker.startProcess()
         expect(worker.outputClosed).toBeUndefined()
 
@@ -239,7 +239,7 @@ describe('outputClosed', () => {
 
 describe('interrupt', () => {
     it('should ask the worker to stop and keep the child process', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const childProcess = { connected: true, send: vi.fn(), kill: vi.fn() }
         worker.childProcess = childProcess as unknown as ChildProcess
 
@@ -252,7 +252,7 @@ describe('interrupt', () => {
     })
 
     it('should send SIGINT if the worker can not receive messages anymore', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const childProcess = { connected: false, send: vi.fn(), kill: vi.fn() }
         worker.childProcess = childProcess as unknown as ChildProcess
 
@@ -263,7 +263,7 @@ describe('interrupt', () => {
     })
 
     it('should handle a missing or failing child process gracefully', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         worker.childProcess = undefined
         expect(() => worker.interrupt()).not.toThrow()
 
@@ -274,7 +274,7 @@ describe('interrupt', () => {
 
 describe('kill', () => {
     it('should kill child process with given signal and clean up', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const childProcess = { kill: vi.fn() }
         worker.childProcess = childProcess as unknown as ChildProcess
         worker.isBusy = true
@@ -288,7 +288,7 @@ describe('kill', () => {
     })
 
     it('should use SIGTERM as default signal', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const childProcess = { kill: vi.fn() }
         worker.childProcess = childProcess as unknown as ChildProcess
 
@@ -298,7 +298,7 @@ describe('kill', () => {
     })
 
     it('should handle missing child process gracefully', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         worker.childProcess = undefined
 
         expect(() => worker.kill('SIGTERM')).not.toThrow()
@@ -306,7 +306,7 @@ describe('kill', () => {
     })
 
     it('should handle kill errors gracefully', () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const childProcess = { kill: vi.fn().mockImplementation(() => { throw new Error('Kill failed') }) }
         worker.childProcess = childProcess as unknown as ChildProcess
 
@@ -318,7 +318,7 @@ describe('kill', () => {
 
 describe('postMessage', () => {
     it('should log if the cid is busy and exit', async () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         const log = logger('@wdio/local-runner')
         vi.spyOn(log, 'info').mockImplementation((string) => string)
 
@@ -330,7 +330,7 @@ describe('postMessage', () => {
     })
 
     it('should create a process if it does not have one', async () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         worker.isReady = Promise.resolve(true)
         worker.childProcess = undefined
         vi.spyOn(worker, 'startProcess').mockImplementation(
@@ -344,7 +344,7 @@ describe('postMessage', () => {
     })
 
     it('should wait sending the command until worker is ready', async () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         worker.childProcess = { send: vi.fn() } as any
         await worker.postMessage('test-message', {})
         expect(worker.childProcess!.send).toBeCalledTimes(0)
@@ -354,7 +354,7 @@ describe('postMessage', () => {
     })
 
     it('should not throw unhandled rejection when worker is killed before isReady resolves', async () => {
-        const worker = new Worker({} as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+        const worker = new Worker({} as any, workerConfig, new WritableBuffer(), new WritableBuffer())
         worker.childProcess = { send: vi.fn(), kill: vi.fn() } as any
 
         // postMessage queues send behind isReady (not yet resolved)
@@ -398,8 +398,8 @@ describe('startProcess NODE_OPTIONS', () => {
             const worker = new Worker(
                 config as any,
                 workerConfig,
-                new WritableStreamBuffer(),
-                new WritableStreamBuffer()
+                new WritableBuffer(),
+                new WritableBuffer()
             )
             await worker.startProcess()
             return forkMock.mock.calls[0][2]?.env?.NODE_OPTIONS
