@@ -10,10 +10,17 @@ jobs:
     permissions: {}
     runs-on: ubuntu-latest
     steps:
-      - uses: octokit/request-action@b91aabaa861c777dcdb14e2387e30eddf04619ae # v3.0.0
-        with:
-          route: GET /orgs/:organisation/teams/:team/memberships/${{ github.actor }}
-          team: technical-steering-committee
-          organisation: webdriverio
+      # The Technical Steering Committee is the only team with the admin role
+      # on this repository, so checking the role of the triggering user is a
+      # membership check that works with the default token, no org secret needed.
+      - name: Require repository admin (Technical Steering Committee)
         env:
-          GITHUB_TOKEN: ${{ secrets.WDIO_BOT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .role_name)
+          if [ "$role" != "admin" ]; then
+            echo "::error::$ACTOR is not a Technical Steering Committee member (repository role: $role)"
+            exit 1
+          fi
+          echo "$ACTOR is authorized (repository role: $role)"

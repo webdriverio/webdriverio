@@ -39,7 +39,6 @@ jobs:
   authorize:
     name: Authorize Actor
     uses: ./.github/workflows/authorize-committee.yml
-    secrets: inherit
   expense:
     permissions:
       contents: write
