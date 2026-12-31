@@ -136,7 +136,7 @@ importers:
         version: 2.1.11
       comment-parser:
         specifier: ^1.4.1
-        version: 1.4.11
+        version: 1.5.0
       copyfiles:
         specifier: ^2.4.1
         version: 2.4.1
@@ -609,7 +609,7 @@ importers:
         version: link:../wdio-types
       allure-js-commons:
         specifier: ^3.10.0
-        version: 3.16.0
+        version: 3.17.0
       csv-stringify:
         specifier: ^6.0.4
         version: 6.9.0
@@ -6521,10 +6521,10 @@ packages:
   alien-signals@1.0.13:
     resolution: {integrity: sha512-OGj9yyTnJEttvzhTUWuscOvtqxq5vrhF7vL9oS0xJ2mK0ItPYP1/y+vCFebfxoEyAz0++1AIwJ5CMr+Fk3nDmg==}
 
-  allure-js-commons@3.16.0:
-    resolution: {integrity: sha512-lnH+PBoz8CadNrgkQWGnz4h758kLbSg2q/rqtb1tx79BblScKiTXSXji7jr0aJzDg1sMwYM4QKfskba8Q2g7iQ==}
+  allure-js-commons@3.17.0:
+    resolution: {integrity: sha512-O6YAJeT5EboetBX06awdQrdAy2PgilINwLyHMKTKxZJuYilJBMyjdeN7tO3n9znfqLJwO0nfYTjvwBygOPsOig==}
     peerDependencies:
-      allure-playwright: 3.16.0
+      allure-playwright: 3.17.0
     peerDependenciesMeta:
       allure-playwright:
         optional: true
@@ -7387,8 +7387,8 @@ packages:
     resolution: {integrity: sha512-KRs7WVDKg86PWiuAqhDrAQnTXZKraVcCc6vFdL14qrZ/DcWwuRo7VoiYXalXO7S5GKpqYiVEwCbgFDfxNHKJBQ==}
     engines: {node: ^12.20.0 || >=14}
 
-  comment-parser@1.4.11:
-    resolution: {integrity: sha512-bZMt5Mw4GgsMmnOZ5mHsHzyexC5JgzDbyMk5P0/RMqVPbK9sL+qOQyTGO95xCWQ8VhUzCbTdKkgcgGuofaVjuw==}
+  comment-parser@1.5.0:
+    resolution: {integrity: sha512-We58+crFY9UN1Tfhhc9GK/TsU1MS3JiB2dXkzEt0YJwP0jf9q6q/USBHihTrbSJEJscK3m6wv7sxeUV4LycGAA==}
     engines: {node: '>= 12.0.0'}
 
   common-ancestor-path@1.0.1:
@@ -21047,7 +21047,7 @@ snapshots:
 
   alien-signals@1.0.13: {}
 
-  allure-js-commons@3.16.0:
+  allure-js-commons@3.17.0:
     dependencies:
       md5: 2.3.0
 
@@ -21989,7 +21989,7 @@ snapshots:
 
   commander@9.5.0: {}
 
-  comment-parser@1.4.11: {}
+  comment-parser@1.5.0: {}
 
   common-ancestor-path@1.0.1: {}
 
