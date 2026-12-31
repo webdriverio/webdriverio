@@ -80,8 +80,8 @@ importers:
         specifier: ^0.23.0
         version: 0.23.0
       cddl2ts:
-        specifier: ^0.13.0
-        version: 0.13.0(acorn@8.19.2)
+        specifier: ^0.14.0
+        version: 0.14.0(acorn@8.19.2)
       chalk:
         specifier: ^6.0.1
         version: 6.0.1
@@ -523,8 +523,8 @@ importers:
         specifier: ^0.23.0
         version: 0.23.0
       cddl2ts:
-        specifier: ^0.13.0
-        version: 0.13.0(acorn@8.19.2)
+        specifier: ^0.14.0
+        version: 0.14.0(acorn@8.19.2)
       recast:
         specifier: ^0.25.0
         version: 0.25.2(acorn@8.19.2)
@@ -7994,8 +7994,8 @@ packages:
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
 
-  cddl2ts@0.13.0:
-    resolution: {integrity: sha512-WGTmNEuv0cISj0IH1q7Ay7dCPUNDntnwJxNjEG3IxNL1WB71NjEppl0DqtrfWNpkHCWkZJ062mqErdzWzWqnqA==}
+  cddl2ts@0.14.0:
+    resolution: {integrity: sha512-iccx/V+9mp7vyPpMxR6Cm/gY0KUoYhS9atSWuZfHBWHV519WSaRtwJX2FpmAWRLaJCSnm0X3bnenz2zAKz9zqw==}
     hasBin: true
 
   cddl@0.23.0:
@@ -13589,6 +13589,15 @@ packages:
       acorn:
         optional: true
 
+  recast@0.25.4:
+    resolution: {integrity: sha512-XEp3384fv6la3uJqisTKE0rU1KaZsgAFeK9zsqE0a36USUD9gKrxvRhxS9Q6GLV/1FeMzJfkzRThIPnCT4eJhw==}
+    engines: {node: '>= 22'}
+    peerDependencies:
+      acorn: '>=6.0.0'
+    peerDependenciesMeta:
+      acorn:
+        optional: true
+
   recma-build-jsx@1.0.0:
     resolution: {integrity: sha512-8GtdyqaBcDfva+GUKDr3nev3VpKAhup1+RvkMvUxURHpW7QyIvk9F5wz7Vzo06CEMSilw6uArgRqhpiUcWp8ew==}
 
@@ -16191,7 +16200,7 @@ snapshots:
 
   '@babel/helper-annotate-as-pure@7.27.3':
     dependencies:
-      '@babel/types': 7.29.8
+      '@babel/types': 7.29.20
 
   '@babel/helper-compilation-targets@7.29.7':
     dependencies:
@@ -16237,21 +16246,21 @@ snapshots:
   '@babel/helper-member-expression-to-functions@7.27.1(supports-color@11.0.0)':
     dependencies:
       '@babel/traverse': 7.29.8(supports-color@11.0.0)
-      '@babel/types': 7.29.8
+      '@babel/types': 7.29.20
     transitivePeerDependencies:
       - supports-color
 
   '@babel/helper-module-imports@7.27.1(supports-color@11.0.0)':
     dependencies:
       '@babel/traverse': 7.29.8(supports-color@11.0.0)
-      '@babel/types': 7.29.8
+      '@babel/types': 7.29.20
     transitivePeerDependencies:
       - supports-color
 
   '@babel/helper-module-imports@7.27.1(supports-color@8.1.1)':
     dependencies:
       '@babel/traverse': 7.29.8(supports-color@8.1.1)
-      '@babel/types': 7.29.8
+      '@babel/types': 7.29.20
     transitivePeerDependencies:
       - supports-color
 
@@ -16289,7 +16298,7 @@ snapshots:
 
   '@babel/helper-optimise-call-expression@7.27.1':
     dependencies:
-      '@babel/types': 7.29.8
+      '@babel/types': 7.29.20
 
   '@babel/helper-plugin-utils@7.27.1': {}
 
@@ -16316,7 +16325,7 @@ snapshots:
   '@babel/helper-skip-transparent-expression-wrappers@7.27.1(supports-color@11.0.0)':
     dependencies:
       '@babel/traverse': 7.29.8(supports-color@11.0.0)
-      '@babel/types': 7.29.8
+      '@babel/types': 7.29.20
     transitivePeerDependencies:
       - supports-color
 
@@ -16338,7 +16347,7 @@ snapshots:
     dependencies:
       '@babel/template': 7.29.7
       '@babel/traverse': 7.29.8(supports-color@11.0.0)
-      '@babel/types': 7.29.8
+      '@babel/types': 7.29.20
     transitivePeerDependencies:
       - supports-color
 
@@ -16608,7 +16617,7 @@ snapshots:
       '@babel/core': 7.29.7(supports-color@11.0.0)
       '@babel/helper-module-transforms': 7.29.7(@babel/core@7.29.7(supports-color@11.0.0))(supports-color@11.0.0)
       '@babel/helper-plugin-utils': 7.28.6
-      '@babel/helper-validator-identifier': 7.29.7
+      '@babel/helper-validator-identifier': 7.29.20
       '@babel/traverse': 7.29.8(supports-color@11.0.0)
     transitivePeerDependencies:
       - supports-color
@@ -16943,7 +16952,7 @@ snapshots:
     dependencies:
       '@babel/core': 7.29.7(supports-color@11.0.0)
       '@babel/helper-plugin-utils': 7.28.6
-      '@babel/types': 7.29.8
+      '@babel/types': 7.29.20
       esutils: 2.0.3
 
   '@babel/preset-react@7.27.1(@babel/core@7.29.7(supports-color@11.0.0))(supports-color@11.0.0)':
@@ -16983,7 +16992,7 @@ snapshots:
     dependencies:
       '@babel/code-frame': 7.29.7
       '@babel/generator': 7.29.8
-      '@babel/parser': 7.29.9
+      '@babel/parser': 7.29.21
       '@babel/template': 7.29.7
       '@babel/types': 7.29.8
       debug: 4.4.3(supports-color@11.0.0)
@@ -16995,7 +17004,7 @@ snapshots:
     dependencies:
       '@babel/code-frame': 7.29.7
       '@babel/generator': 7.29.8
-      '@babel/parser': 7.29.9
+      '@babel/parser': 7.29.21
       '@babel/template': 7.29.7
       '@babel/types': 7.29.8
       debug: 4.4.3(supports-color@7.2.0)
@@ -18557,7 +18566,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@11.0.0)
-      minimatch: 11.0.28
+      minimatch: 11.0.31
     transitivePeerDependencies:
       - supports-color
 
@@ -20335,7 +20344,7 @@ snapshots:
 
   '@svgr/hast-util-to-babel-ast@8.0.0':
     dependencies:
-      '@babel/types': 7.29.8
+      '@babel/types': 7.29.20
       entities: 4.5.0
 
   '@svgr/plugin-jsx@8.1.0(@svgr/core@8.1.0(supports-color@11.0.0)(typescript@5.9.3))(supports-color@11.0.0)':
@@ -20684,12 +20693,12 @@ snapshots:
 
   '@types/babel__template@7.4.4':
     dependencies:
-      '@babel/parser': 7.29.9
-      '@babel/types': 7.29.8
+      '@babel/parser': 7.29.21
+      '@babel/types': 7.29.20
 
   '@types/babel__traverse@7.20.7':
     dependencies:
-      '@babel/types': 7.29.8
+      '@babel/types': 7.29.20
 
   '@types/body-parser@1.19.6':
     dependencies:
@@ -21420,7 +21429,7 @@ snapshots:
 
   '@vue/compiler-core@3.5.44':
     dependencies:
-      '@babel/parser': 7.29.9
+      '@babel/parser': 7.29.21
       '@vue/shared': 3.5.44
       entities: 7.0.1
       estree-walker: 2.0.2
@@ -21451,7 +21460,7 @@ snapshots:
 
   '@vue/compiler-sfc@3.5.17':
     dependencies:
-      '@babel/parser': 7.29.9
+      '@babel/parser': 7.29.21
       '@vue/compiler-core': 3.5.17
       '@vue/compiler-dom': 3.5.17
       '@vue/compiler-ssr': 3.5.17
@@ -22521,12 +22530,12 @@ snapshots:
 
   ccount@2.0.1: {}
 
-  cddl2ts@0.13.0(acorn@8.19.2):
+  cddl2ts@0.14.0(acorn@8.19.2):
     dependencies:
-      '@babel/parser': 7.29.9
+      '@babel/parser': 7.29.21
       camelcase: 9.0.0
       cddl: 0.23.0
-      recast: 0.24.7(acorn@8.19.2)
+      recast: 0.25.4(acorn@8.19.2)
       yargs: 18.2.1
     transitivePeerDependencies:
       - acorn
@@ -24173,7 +24182,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.28
+      minimatch: 11.0.31
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -25791,7 +25800,7 @@ snapshots:
   istanbul-lib-instrument@6.0.3(supports-color@11.0.0):
     dependencies:
       '@babel/core': 7.29.7(supports-color@11.0.0)
-      '@babel/parser': 7.29.9
+      '@babel/parser': 7.29.21
       '@istanbuljs/schema': 0.1.3
       istanbul-lib-coverage: 3.2.2
       semver: 7.8.6
@@ -29194,6 +29203,17 @@ snapshots:
       acorn: 8.19.2
 
   recast@0.25.2(acorn@8.19.2):
+    dependencies:
+      '@babel/parser': 7.29.8
+      ast-types: 0.16.1
+      esprima: 4.0.1
+      source-map-js: 1.3.0
+      tiny-invariant: 1.3.3
+      tslib: 2.9.1
+    optionalDependencies:
+      acorn: 8.19.2
+
+  recast@0.25.4(acorn@8.19.2):
     dependencies:
       '@babel/parser': 7.29.8
       ast-types: 0.16.1

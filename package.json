@@ -119,7 +119,7 @@
     "@wdio/repl": "workspace:*",
     "camelcase": "^10.0.0",
     "cddl": "^0.23.0",
-    "cddl2ts": "^0.13.0",
+    "cddl2ts": "^0.14.0",
     "chalk": "^6.0.1",
     "cli-highlight": "^2.1.11",
     "comment-parser": "^1.4.9",
