@@ -1149,20 +1149,36 @@ describe('Appium launcher', () => {
             const proc = makeProcess(4321)
             vi.mocked(spawn).mockReturnValueOnce(proc as unknown as cp.ChildProcess)
             vi.mocked(treeKill).mockClear()
-            vi.mocked(treeKill).mockImplementationOnce((_pid, _signal, cb) => {
-                cb?.()
-                return undefined
+            let releaseKill: (() => void) | undefined
+            const treeKillStarted = new Promise<void>((resolve) => {
+                vi.mocked(treeKill).mockImplementationOnce((_pid, _signal, cb) => {
+                    releaseKill = () => cb?.()
+                    resolve()
+                    return undefined
+                })
             })
             const launcher = new AppiumLauncher({}, [], {} as any)
+            const promise = launcher['_startAppium']('node', [], 30)
+            let settled = false
+            const observed = promise.catch((err) => {
+                settled = true
+                return err
+            })
 
-            await expect(launcher['_startAppium']('node', [], 30)).rejects.toThrow(
-                'Timeout: Appium did not start within expected time'
-            )
+            await treeKillStarted
+            await new Promise((resolve) => setTimeout(resolve, 20))
+            expect(settled).toBe(false)
             expect(treeKill).toHaveBeenCalledWith(4321, 'SIGKILL', expect.any(Function))
             expect(proc.stdout.listenerCount('data')).toBe(0)
             expect(proc.stderr.listenerCount('data')).toBe(0)
             expect(proc.listenerCount('exit')).toBe(0)
             expect(proc.listenerCount('error')).toBe(1)
+
+            releaseKill?.()
+            const err = await observed
+            expect(settled).toBe(true)
+            expect(err).toBeInstanceOf(Error)
+            expect((err as Error).message).toContain('Timeout: Appium did not start within expected time')
         })
 
         test('should fall back to direct kill and log warning when treeKill fails on startup timeout', async () => {
