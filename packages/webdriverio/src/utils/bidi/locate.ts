@@ -2,7 +2,7 @@ import { ELEMENT_KEY } from 'webdriver'
 import { sleep } from '@wdio/utils'
 import type { ElementReference } from '@wdio/protocols'
 
-import { getParallelContextStore } from '../../session/context.js'
+import { getContextManager, getParallelContextStore } from '../../session/context.js'
 
 /**
  * Classic element endpoints (find from element, shadow root, execute script)
@@ -38,11 +38,17 @@ const UNKNOWN_CONTEXT_INTERVAL = 100
 const UNKNOWN_CONTEXT_TIMEOUT = 3000
 
 /**
- * Locate again while a returned sharedId has no context, up to 3 seconds.
+ * In a tab that `switchToWindow` just selected, locate again while a returned sharedId has no context, up to 3 seconds.
  */
 export async function locateNodesInKnownContext<T extends { nodes: { sharedId?: string }[] }>(
+    browser: WebdriverIO.Browser,
+    context: string,
     locate: () => Promise<T>
 ): Promise<T> {
+    const contextManager = getContextManager(browser)
+    if (!contextManager.isSwitchedWindow(context)) {
+        return locate()
+    }
     const start = Date.now()
     let result = await locate()
     while (
@@ -51,6 +57,10 @@ export async function locateNodesInKnownContext<T extends { nodes: { sharedId?: 
     ) {
         await sleep(UNKNOWN_CONTEXT_INTERVAL)
         result = await locate()
+    }
+    // an empty result keeps the mark: the element can still come, e.g. in a waitUntil
+    if (result.nodes.length > 0) {
+        contextManager.clearSwitchedWindow(context)
     }
     return result
 }

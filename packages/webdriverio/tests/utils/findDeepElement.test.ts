@@ -8,6 +8,8 @@ import type * as WdioUtils from '@wdio/utils'
 const mockGetShadowElementsByContextId = vi.fn()
 const mockForgetNode = vi.fn()
 const mockGetCurrentContext = vi.fn()
+const mockIsSwitchedWindow = vi.fn().mockReturnValue(false)
+const mockClearSwitchedWindow = vi.fn()
 
 vi.mock('@wdio/utils', async (importOriginal) => {
     const orig = await importOriginal<WdioUtils>()
@@ -28,6 +30,8 @@ vi.mock('../../src/session/shadowRoot.js', () => ({
 vi.mock('../../src/session/context.js', () => ({
     getContextManager: vi.fn(() => ({
         getCurrentContext: mockGetCurrentContext,
+        isSwitchedWindow: mockIsSwitchedWindow,
+        clearSwitchedWindow: mockClearSwitchedWindow,
     })),
     getParallelContextStore: () => ({ getStore: () => undefined }),
 }))
@@ -939,6 +943,8 @@ describe('findDeepElement / findDeepElements - sharedId without a context', () =
         vi.useFakeTimers()
         mockGetCurrentContext.mockResolvedValue('ctx-1')
         mockGetShadowElementsByContextId.mockReturnValue([])
+        // switchToWindow selected the tab
+        mockIsSwitchedWindow.mockReturnValue(true)
     })
 
     afterEach(() => {
@@ -990,5 +996,26 @@ describe('findDeepElement / findDeepElements - sharedId without a context', () =
 
         expect((await findDeepElement.call(browser, '.page'))?.[ELEMENT_KEY]).toBe(KNOWN)
         expect(browser.browsingContextLocateNodes).toHaveBeenCalledTimes(1)
+        expect(mockClearSwitchedWindow).toHaveBeenCalledWith('ctx-1')
+    })
+
+    it('does not locate again in a tab that switchToWindow did not select', async () => {
+        mockIsSwitchedWindow.mockReturnValue(false)
+        const browser = createMockBrowser()
+        browser.browsingContextLocateNodes.mockResolvedValue({ nodes: [{ sharedId: UNKNOWN }] })
+
+        expect((await findDeepElement.call(browser, '.page'))?.[ELEMENT_KEY]).toBe(UNKNOWN)
+        expect(browser.browsingContextLocateNodes).toHaveBeenCalledTimes(1)
+        expect(mockClearSwitchedWindow).not.toHaveBeenCalled()
+    })
+
+    it('keeps the mark of the tab while no element is found', async () => {
+        const browser = createMockBrowser()
+        browser.browsingContextLocateNodes.mockResolvedValue({ nodes: [] })
+
+        await findDeepElements.call(browser, '.page')
+
+        expect(browser.browsingContextLocateNodes).toHaveBeenCalledTimes(1)
+        expect(mockClearSwitchedWindow).not.toHaveBeenCalled()
     })
 })

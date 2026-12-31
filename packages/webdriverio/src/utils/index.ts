@@ -871,7 +871,7 @@ export async function findDeepElement(
                 : shadowRoots.length > 0 ? shadowRoots.map((sharedId) => ({ sharedId })) : undefined
         })
     })
-    const deepElementResult = await locateNodesInKnownContext(locateNodes).then(async (result) => {
+    const deepElementResult = await locateNodesInKnownContext(browser, context, locateNodes).then(async (result) => {
         let nodes: ExtendedElementReference[] = result.nodes.filter((node) => Boolean(node.sharedId)).map((node) => ({
             [ELEMENT_KEY]: node.sharedId as string,
             locator
@@ -1077,7 +1077,7 @@ export async function findDeepElements(
                 : shadowRoots.length > 0 ? shadowRoots.map((sharedId) => ({ sharedId })) : undefined
         })
     })
-    const deepElementResult = await locateNodesInKnownContext(locateNodes).then(async (result) => {
+    const deepElementResult = await locateNodesInKnownContext(browser, context, locateNodes).then(async (result) => {
         let nodes: ExtendedElementReference[] = result.nodes.filter((node) => Boolean(node.sharedId))
             .map((node) => ({
                 [ELEMENT_KEY]: node.sharedId as string,

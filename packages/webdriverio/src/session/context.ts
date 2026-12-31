@@ -183,6 +183,12 @@ export class ContextManager extends SessionManager {
      * the `switchToWindow` commands without a result yet, and the context to go back to when they fail
      */
     #windowSwitches?: WindowSwitches
+    /**
+     * the tabs a successful `switchToWindow` selected, until a find there returns elements
+     */
+    #switchedWindows = new Set<string>()
+    // only BiDi finds use (and clear) the mark
+    #markSwitchedWindows: boolean
     #onCommandResultBidiAndClassicListener: (event: { command: string, result: unknown, body: unknown }) => void
     #onCommandListener: (event: { command: string, body: unknown, endpoint?: string }) => void
     #onCommandResultMobileListener: (event: { command: string, result: unknown }) => void
@@ -216,6 +222,7 @@ export class ContextManager extends SessionManager {
             isNativeContext: this.#isNativeContext
         })
 
+        this.#markSwitchedWindows = this.isEnabled()
         this.#onCommandResultBidiAndClassicListener = this.#onCommandResultBidiAndClassic.bind(this)
         this.#onCommandListener = this.#onCommand.bind(this)
         this.#onCommandResultMobileListener = this.#onCommandResultMobile.bind(this)
@@ -322,6 +329,8 @@ export class ContextManager extends SessionManager {
     }
 
     async #contextDestroyed(destroyed: local.BrowsingContextInfo) {
+        this.#switchedWindows.delete(destroyed.context)
+
         /**
          * A `switchToWindow` that fails goes back to the context from before it. If that
          * context is gone (e.g. the page removed the frame), the next command resolves the
@@ -417,6 +426,17 @@ export class ContextManager extends SessionManager {
         )?.context
     }
 
+    /**
+     * Whether `switchToWindow` selected this tab and no find there returned elements yet.
+     */
+    isSwitchedWindow(context: string) {
+        return this.#switchedWindows.has(context)
+    }
+
+    clearSwitchedWindow(context: string) {
+        this.#switchedWindows.delete(context)
+    }
+
     #onCommandResultBidiAndClassic(event: { command: string, result: unknown, body: unknown }) {
         /**
          * Update current window handle when 'getWindowHandle' succeeds
@@ -438,6 +458,9 @@ export class ContextManager extends SessionManager {
             const err = (event.result as { error?: unknown }).error || undefined
             // Only update current window handle when 'switchToWindow' has no error
             if (!err) {
+                if (handle !== this.#currentWindowHandle && this.#markSwitchedWindows) {
+                    this.#switchedWindows.add(handle)
+                }
                 this.#currentWindowHandle = handle
             }
 
