@@ -83,6 +83,15 @@ describe('generateSpec', () => {
         }
     })
 
+    it('exports steps whose args were inlined without declaring args', async () => {
+        const [spec] = generateSpec([
+            step({ kind: 'exec', code: "results.push('a')" }),
+            step({ kind: 'exec', code: "results.push((['b']).length)" })
+        ], { title: 'inlined args' })
+        expect(spec.contents).not.toMatch(/(const|let|var) args\b/)
+        expect(await runSpec(spec.contents, { browser: {}, $: () => {}, $$: () => [], expect: () => {} })).toEqual(['a', 1])
+    })
+
     it('preserves an explicitly declared local $$', async () => {
         const [spec] = generateSpec([
             step({ kind: 'exec', code: "const $$ = () => ['local']; results.push($$()[0])" })

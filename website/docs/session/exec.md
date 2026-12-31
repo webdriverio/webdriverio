@@ -17,6 +17,16 @@ Always `await` commands. `$` returns one element and throws when it is missing. 
 
 Names you declare stay available in the next `exec`. A top-level `import` is loaded from the project directory.
 
+## Arguments
+
+`--args` passes a JSON array that the code reads as `args`. The recorded and exported code has the values written in, so each step runs without them:
+
+```sh
+npx wdio session exec --args '["Cart"]' -e 'await expect($("h1")).toHaveText(args[0])'
+```
+
+Code that declares or assigns `args` is rejected while args are passed.
+
 ## Assertions
 
 Put assertions in `exec` with `expect-webdriverio`. Install it in your project. Without it, `expect(...)` fails with an install hint.

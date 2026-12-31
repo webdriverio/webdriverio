@@ -230,6 +230,8 @@ Runs as an async function with `browser`, `$`, `$$`, `expect` and `ref('e3')` in
 
 Always `await` commands. `$` returns exactly one element and throws StrictSelectorError when more than one matches. Prefer a single action (click, fill, …) when one does the job; use `exec` for loops, conditions and assertions.
 
+With args, `args` is an array of JSON values; the recorded code has the values inlined.
+
 ```sh
 npx wdio session exec [file]
 ```
@@ -246,6 +248,7 @@ npx wdio session exec [file]
 | --- | --- |
 | `-e, --eval <value>` | Code to run |
 | `--history` | Record the code in the history (use --no-history to skip) |
+| `--args <value>` | JSON array the code reads as args, e.g. --args '["a@b.c", 3]' |
 
 **Examples**
 
@@ -261,6 +264,9 @@ npx wdio session <<'JS'
 await $('aria/Sign in').click()
 await expect(browser).toHaveUrl(expect.stringContaining('/dashboard'))
 JS
+
+# Pass values in args
+npx wdio session exec --args '["Cart"]' -e 'await expect($("h1")).toHaveText(args[0])'
 
 # Run a script file
 npx wdio session exec ./scripts/login.ts

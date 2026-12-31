@@ -5,14 +5,16 @@ import vm from 'node:vm'
 import logger from '@wdio/logger'
 
 import { EXEC_INLINE_LIMIT } from '../constants.js'
-import { SessionError } from '../errors.js'
+import { SessionError, usage } from '../errors.js'
 import { getExecContext } from '../exec/context.js'
 import { hintFor } from '../exec/hints.js'
+import { argsUses, inlineArgs, toJsonArgs } from '../exec/args.js'
 import { isError, serialize, type ElementInfo } from '../exec/serialize.js'
 import { transform } from '../exec/transform.js'
 import { quote } from '../quote.js'
 import type { ActionFn, Session } from '../session.js'
 import { scopeOf } from '../snapshot/target.js'
+import type { ActionArgs } from './index.js'
 
 const log = logger('@wdio/session:exec')
 
@@ -63,6 +65,8 @@ export async function rewriteRefs (session: Session, code: string, used: Map<str
 
 /** time left for the reply when the code runs out of time */
 const TIMEOUT_MARGIN_MS = 1000
+/** the longest delay setTimeout accepts; a longer one fires at once */
+const MAX_TIMER_MS = 2_147_483_647
 
 /**
  * The code's result, or a timeout error a little before the server's that
@@ -70,9 +74,10 @@ const TIMEOUT_MARGIN_MS = 1000
  * ran out of time on the sixth still says what it did.
  */
 async function withinTimeout<T> (running: Promise<T>, timeout: number | undefined, lines: string[], onTimeout: () => void): Promise<T> {
-    if (!timeout || timeout <= TIMEOUT_MARGIN_MS * 2) {
+    if (!timeout) {
         return running
     }
+    const fireAt = timeout > TIMEOUT_MARGIN_MS * 2 ? timeout - TIMEOUT_MARGIN_MS : timeout
     let timer: NodeJS.Timeout | undefined
     try {
         return await Promise.race([
@@ -85,7 +90,7 @@ async function withinTimeout<T> (running: Promise<T>, timeout: number | undefine
                         hint: 'Split the work into smaller steps, or pass --timeout.',
                         details: output.length ? ['Output so far:', ...output].join('\n') : undefined
                     }))
-                }, timeout - TIMEOUT_MARGIN_MS)
+                }, fireAt)
             })
         ])
     } finally {
@@ -93,25 +98,56 @@ async function withinTimeout<T> (running: Promise<T>, timeout: number | undefine
     }
 }
 
+/**
+ * The code to run, from `code` (agent), `e` (CLI flag), or a `file` (agent) resolved against the caller's directory.
+ */
+function resolveSource (args: ActionArgs) {
+    let source = typeof args.code === 'string' ? args.code : typeof args.e === 'string' ? args.e : undefined
+    let filename = typeof args.filename === 'string' ? args.filename : undefined
+    if (source === undefined && typeof args.file === 'string') {
+        filename = path.resolve(args.$cwd, args.file)
+        source = fs.readFileSync(filename, 'utf-8')
+    }
+    if (!source?.trim()) {
+        throw usage('No code given.', 'Pass code with "code" (agent) or -e, a file or stdin (CLI).')
+    }
+    return { source, filename }
+}
+
 export const exec: ActionFn = async (session, args) => {
-    const source = String(args.code ?? '')
-    const filename = typeof args.filename === 'string' ? args.filename : undefined
+    const { source, filename } = resolveSource(args)
+    const timeout = typeof args.$timeout === 'number' ? args.$timeout : undefined
+    if (timeout !== undefined && (!Number.isFinite(timeout) || timeout < 0 || timeout > MAX_TIMER_MS)) {
+        throw usage(`"exec" timeout must be a finite number of ms from 0 to ${MAX_TIMER_MS}; 0 means no limit.`)
+    }
+    const execArgs = toJsonArgs(args.args)
     const { code, warnings, readOnly } = transform(source)
+    if (execArgs) {
+        const uses = argsUses(source)
+        if (uses.declares || uses.writes) {
+            throw usage('"args" is read-only and reserved while args are passed; rename your variable.')
+        }
+    }
     const ctx = await getExecContext(session)
     const lines: string[] = [...warnings]
     ctx.setSink((line) => lines.push(line))
     ctx.setBaseDir(filename ? path.dirname(filename) : args.$cwd)
     ctx.usedRefs.clear()
 
-    const script = new vm.Script(`(async () => {${code}\n})()`, { filename: filename || 'exec.js' })
+    const script = new vm.Script(execArgs
+        ? `(async (args) => {${code}\n})`
+        : `(async () => {${code}\n})`, { filename: filename || 'exec.js' })
+    const run = script.runInContext(ctx.context) as (args?: unknown) => Promise<unknown>
     let value: unknown
     try {
-        const running = script.runInContext(ctx.context) as Promise<unknown>
+        // parsed in the context, so `args` is made of the context's own arrays and objects
+        const inner = execArgs && (vm.runInContext('JSON.parse', ctx.context) as (text: string) => unknown)(JSON.stringify(execArgs))
+        const running = run(inner)
         session.trackPending(`exec-${Date.now()}`, running.then(
             () => undefined,
             (err) => log.debug(`exec failed: ${err?.message}`)
         ))
-        value = await withinTimeout(running, typeof args.$timeout === 'number' ? args.$timeout : undefined, lines, () => {
+        value = await withinTimeout(running, timeout, lines, () => {
             /**
              * The code can't be stopped. Given up on, it no longer changes the
              * session (see `Session.abandon`), and what it prints later is
@@ -147,10 +183,11 @@ export const exec: ActionFn = async (session, args) => {
     }
 
     const record = args.history !== false && !readOnly
+    const recorded = record ? await rewriteRefs(session, inlineArgs(source, execArgs).trim(), ctx.usedRefs) : undefined
     return {
         text,
         data: { value: rendered.value, logs: lines },
         files,
-        history: record ? await rewriteRefs(session, source.trim(), ctx.usedRefs) : undefined
+        ...(recorded ? { code: recorded, history: recorded } : {})
     }
 }

@@ -61,6 +61,18 @@ action specs: positionals and options are camelCased (`--max-chars` becomes
 Use `runAction(name, args)` when the name is only known at runtime, for example
 from a recorded step. It takes untyped arguments.
 
+`run` and `runAction` take a third `{ timeout }` argument in milliseconds. `exec` gives up after 60 s by default and `0` means no limit; other actions have no limit.
+
+```ts
+const { code, data } = await agent.run('exec', {
+    code: 'await $(args[0]).setValue(args[1]); return await browser.getTitle()',
+    args: ['#email', 'a@b.c']
+}, { timeout: 10_000 })
+// code: await $('#email').setValue('a@b.c'); return await browser.getTitle()
+```
+
+`args` must be JSON values and is read-only. The recorded `code` has the values inlined. Code that only reads `args`, such as `args[0]`, returns no `code` and is not recorded.
+
 `snapshot(opts)` returns an `AgentSnapshot`: `text`, the `tree`, and the
 `lines`, `refs` and `chars` counts, plus `page` and `notes` when there are any.
 `maxChars` caps the inline size. Above it `tooBig` is `true`, the full snapshot

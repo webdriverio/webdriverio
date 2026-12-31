@@ -95,6 +95,14 @@ export interface AgentActionResult<A extends string = string> {
     notes?: string[]
 }
 
+export interface AgentRunOptions {
+    /**
+     * ms before `exec` fails with TIMEOUT and is given up (see Session.abandon).
+     * Only `exec` enforces a timeout: it defaults to 60 s, other actions have no limit. 0 = no limit
+     */
+    timeout?: number
+}
+
 export interface AgentSnapshotOptions extends SnapshotOptions {
     /**
      * the snapshot is not returned above this size, `tooBig` is set, the full snapshot is written to `file`, and `text` is a summary

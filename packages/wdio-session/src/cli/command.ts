@@ -279,7 +279,15 @@ async function execArgs (args: Record<string, unknown>, ctx: RunContext) {
     if (!code.trim()) {
         throw usage('No code given.', 'Pass code with -e, a file, or pipe it on stdin.')
     }
-    return { code, filename, history: args.history !== false }
+    let values: unknown
+    if (typeof args.args === 'string') {
+        try {
+            values = JSON.parse(args.args)
+        } catch {
+            throw usage('--args must be a JSON array.')
+        }
+    }
+    return { code, filename, history: args.history !== false, args: values }
 }
 
 function describe (state: StateFile) {

@@ -361,7 +361,7 @@ export class Session {
         if (dialog && !DIALOG_SAFE_ACTIONS.has(req.action)) {
             throw dialogOpenError(dialog, this.cmd)
         }
-        const args: ActionArgs = { ...req.args, $cwd: req.cwd || this.cwd, ...(opts.timeout ? { $timeout: opts.timeout } : {}) }
+        const args: ActionArgs = { ...req.args, $cwd: req.cwd || this.cwd, ...(opts.timeout === undefined ? {} : { $timeout: opts.timeout }) }
         const trace = this.get<{ before: (a: string, args: ActionArgs) => Promise<void>, after: (a: string, args: ActionArgs, r?: ActionOutcome, e?: SessionError) => Promise<void> }>('trace')
         const pagePath = spec.mutation || req.action === 'exec' ? await this.currentPath() : undefined
         await trace?.before(req.action, args)
