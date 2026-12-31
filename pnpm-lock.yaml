@@ -90,7 +90,7 @@ importers:
         version: 2.1.11
       comment-parser:
         specifier: ^1.4.9
-        version: 1.4.9
+        version: 1.5.0
       depcheck:
         specifier: ^1.4.7
         version: 1.4.7(supports-color@7.2.0)
@@ -607,7 +607,7 @@ importers:
         version: link:../utils
       comment-parser:
         specifier: ^1.4.9
-        version: 1.4.9
+        version: 1.5.0
       eta:
         specifier: ^4.6.0
         version: 4.6.2
@@ -819,7 +819,7 @@ importers:
         version: link:../wdio-types
       allure-js-commons:
         specifier: ^3.10.0
-        version: 3.16.0
+        version: 3.17.0
       csv-stringify:
         specifier: ^6.0.4
         version: 6.9.0
@@ -7374,10 +7374,10 @@ packages:
   alien-signals@3.2.1:
     resolution: {integrity: sha512-I8FjmltrfnDFoZedi5CG8DghVYNhzb/Ijluz7tCSJH0xpd0484Kowhbb1XDYOxfJpU1p5wnM2X54dA+IfGyD1g==}
 
-  allure-js-commons@3.16.0:
-    resolution: {integrity: sha512-lnH+PBoz8CadNrgkQWGnz4h758kLbSg2q/rqtb1tx79BblScKiTXSXji7jr0aJzDg1sMwYM4QKfskba8Q2g7iQ==}
+  allure-js-commons@3.17.0:
+    resolution: {integrity: sha512-O6YAJeT5EboetBX06awdQrdAy2PgilINwLyHMKTKxZJuYilJBMyjdeN7tO3n9znfqLJwO0nfYTjvwBygOPsOig==}
     peerDependencies:
-      allure-playwright: 3.16.0
+      allure-playwright: 3.17.0
     peerDependenciesMeta:
       allure-playwright:
         optional: true
@@ -8164,8 +8164,8 @@ packages:
     resolution: {integrity: sha512-KRs7WVDKg86PWiuAqhDrAQnTXZKraVcCc6vFdL14qrZ/DcWwuRo7VoiYXalXO7S5GKpqYiVEwCbgFDfxNHKJBQ==}
     engines: {node: ^12.20.0 || >=14}
 
-  comment-parser@1.4.9:
-    resolution: {integrity: sha512-+2AvZKjJaNq9GQljm3tr0utwrig5BL+jgJGvz5rDpGKNIp+ojcRXWUwBbh/sGIi1QCprR6PsKFakub+w1v+4hQ==}
+  comment-parser@1.5.0:
+    resolution: {integrity: sha512-We58+crFY9UN1Tfhhc9GK/TsU1MS3JiB2dXkzEt0YJwP0jf9q6q/USBHihTrbSJEJscK3m6wv7sxeUV4LycGAA==}
     engines: {node: '>= 12.0.0'}
 
   common-ancestor-path@2.0.0:
@@ -18431,7 +18431,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@11.0.0)
-      minimatch: 11.0.28
+      minimatch: 11.0.31
     transitivePeerDependencies:
       - supports-color
 
@@ -21721,7 +21721,7 @@ snapshots:
 
   alien-signals@3.2.1: {}
 
-  allure-js-commons@3.16.0:
+  allure-js-commons@3.17.0:
     dependencies:
       md5: 2.3.0
 
@@ -22658,7 +22658,7 @@ snapshots:
 
   commander@9.5.0: {}
 
-  comment-parser@1.4.9: {}
+  comment-parser@1.5.0: {}
 
   common-ancestor-path@2.0.0: {}
 
@@ -24023,7 +24023,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.28
+      minimatch: 11.0.31
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
