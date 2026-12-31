@@ -43,7 +43,7 @@
     "@wdio/runner": "workspace:*",
     "@wdio/types": "workspace:*",
     "exit-hook": "^5.1.0",
-    "expect-webdriverio": "^8.0.0"
+    "expect-webdriverio": "^8.2.0"
   },
   "devDependencies": {
     "@types/stream-buffers": "^3.0.4"

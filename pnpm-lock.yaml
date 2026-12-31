@@ -77,11 +77,11 @@ importers:
         specifier: ^10.0.0
         version: 10.0.1
       cddl:
-        specifier: ^0.23.0
-        version: 0.23.0
+        specifier: ^0.24.0
+        version: 0.24.0
       cddl2ts:
-        specifier: ^0.14.0
-        version: 0.14.0(acorn@8.19.2)
+        specifier: ^0.15.0
+        version: 0.15.0(acorn@8.19.2)
       chalk:
         specifier: ^6.0.1
         version: 6.0.1
@@ -333,8 +333,8 @@ importers:
         specifier: ^30.5.2
         version: 30.5.2
       expect-webdriverio:
-        specifier: ^8.0.0
-        version: 8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
+        specifier: ^8.2.0
+        version: 8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
       graphql-request:
         specifier: ^6.1.0
         version: 6.1.0(encoding@0.1.13)(graphql@16.11.0)
@@ -493,8 +493,8 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/wdio-types
       expect-webdriverio:
-        specifier: ^8.0.0
-        version: 8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
+        specifier: ^8.2.0
+        version: 8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
       mocha:
         specifier: ^12.0.2
         version: 12.0.3
@@ -520,11 +520,11 @@ importers:
         specifier: ^10.0.0
         version: 10.0.1
       cddl:
-        specifier: ^0.23.0
-        version: 0.23.0
+        specifier: ^0.24.0
+        version: 0.24.0
       cddl2ts:
-        specifier: ^0.14.0
-        version: 0.14.0(acorn@8.19.2)
+        specifier: ^0.15.0
+        version: 0.15.0(acorn@8.19.2)
       recast:
         specifier: ^0.25.0
         version: 0.25.2(acorn@8.19.2)
@@ -730,8 +730,8 @@ importers:
         specifier: ^10.11.0
         version: 10.17.0(jiti@2.7.0)(supports-color@11.0.0)
       expect-webdriverio:
-        specifier: ^8.0.0
-        version: 8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
+        specifier: ^8.2.0
+        version: 8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
       globals:
         specifier: ^17.12.0
         version: 17.15.1
@@ -1252,8 +1252,8 @@ importers:
         specifier: workspace:*
         version: link:../wdio-runner
       expect-webdriverio:
-        specifier: ^8.0.0
-        version: 8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
+        specifier: ^8.2.0
+        version: 8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
       webdriverio:
         specifier: workspace:*
         version: link:../webdriverio
@@ -1341,8 +1341,8 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0
       expect-webdriverio:
-        specifier: ^8.0.0
-        version: 8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
+        specifier: ^8.2.0
+        version: 8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
     devDependencies:
       '@types/stream-buffers':
         specifier: ^3.0.4
@@ -1540,13 +1540,13 @@ importers:
         version: 11.0.0(@wdio/logger@packages+wdio-logger)(@wdio/types@packages+wdio-types)(acorn@8.19.2)(electron@44.4.5(supports-color@11.0.0))(supports-color@11.0.0)(tsx@4.23.16)(webdriverio@packages+webdriverio)(yauzl@3.4.0)
       '@wdio/visual-service':
         specifier: ^11.0.0
-        version: 11.1.0(expect-webdriverio@8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio))(webdriverio@packages+webdriverio)
+        version: 11.1.0(expect-webdriverio@8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio))(webdriverio@packages+webdriverio)
       appium:
         specifier: ^4.1.0
         version: 4.1.0(debug@4.4.3(supports-color@11.0.0))(supports-color@11.0.0)
       expect-webdriverio:
-        specifier: ^8.0.0
-        version: 8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
+        specifier: ^8.2.0
+        version: 8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
       tsx:
         specifier: ^4.23.15
         version: 4.23.16
@@ -1783,8 +1783,8 @@ importers:
         specifier: workspace:*
         version: link:../wdio-utils
       expect-webdriverio:
-        specifier: ^8.0.0
-        version: 8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
+        specifier: ^8.2.0
+        version: 8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
       webdriverio:
         specifier: workspace:*
         version: link:../webdriverio
@@ -2068,8 +2068,8 @@ importers:
         specifier: workspace:*
         version: link:../packages/wdio-webdriver-mock-service
       expect-webdriverio:
-        specifier: ^8.0.0
-        version: 8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
+        specifier: ^8.2.0
+        version: 8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
       webdriver:
         specifier: workspace:*
         version: link:../packages/webdriver
@@ -2238,8 +2238,8 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/wdio-utils
       expect-webdriverio:
-        specifier: ^8.0.0
-        version: 8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
+        specifier: ^8.2.0
+        version: 8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
       webdriver:
         specifier: workspace:*
         version: link:../../../packages/webdriver
@@ -7890,10 +7890,6 @@ packages:
     resolution: {integrity: sha512-xlx1yCK2Oc1APsPXDL2LdlNP6+uu8OCDdhOBSVT279M/S+y75O30C2VuD8T2ogdePBBl7PfPF4504tnLgX3zfw==}
     engines: {node: '>=14.16'}
 
-  camelcase@9.0.0:
-    resolution: {integrity: sha512-TO9xmyXTZ9HUHI8M1OnvExxYB0eYVS/1e5s7IDMTAoIcwUd+aNcFODs6Xk83mobk0velyHFQgA1yIrvYc6wclw==}
-    engines: {node: '>=20'}
-
   caniuse-api@3.0.0:
     resolution: {integrity: sha512-bsTwuIg/BZZK/vreVTYYbSWoe2F+71P7K5QGEX+pT250DZbfU1MQ5prOKpPR+LL6uWKK3KMwMCAS74QB3Um1uw==}
 
@@ -7906,12 +7902,12 @@ packages:
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
 
-  cddl2ts@0.14.0:
-    resolution: {integrity: sha512-iccx/V+9mp7vyPpMxR6Cm/gY0KUoYhS9atSWuZfHBWHV519WSaRtwJX2FpmAWRLaJCSnm0X3bnenz2zAKz9zqw==}
+  cddl2ts@0.15.0:
+    resolution: {integrity: sha512-UdnDKlvsHwy7gySubmNVr5sYvxZ6okxTq202EbXMqwBJPACUljaMCSp42yQbYToyMTqnM7vOENJZnHc3mpMyDw==}
     hasBin: true
 
-  cddl@0.23.0:
-    resolution: {integrity: sha512-N+wcvu40YNxPLWUQ20l6MtptsRuWteliudCoQWBTftfYEe+zQYjGPInAcovPkcInbNe2jV3uAANmOleg0vMI7g==}
+  cddl@0.24.0:
+    resolution: {integrity: sha512-11HHyw+pOdZixzL3/LLtX+BohsHwR2XY2m7LI9kL4uSretnn+w8hl8p5Ja2roJwRidWB1rFgHfEKLRwhBX66rg==}
     hasBin: true
 
   chai@6.3.0:
@@ -9559,8 +9555,8 @@ packages:
       '@wdio/types': ^10.0.0
       webdriverio: ^10.0.0
 
-  expect-webdriverio@8.1.0:
-    resolution: {integrity: sha512-2wClKWXeEg/DoqLBv+UgRqKnt2EK9mkf8WRPzZ8AIj8UWKaDJfVdQI6+QRg+XOvOAY2Lp5Za7VcA6ZjRdcq47Q==}
+  expect-webdriverio@8.2.0:
+    resolution: {integrity: sha512-gnf7uhobFYFHKlSHPdvFyxHhNc43SfLBJagcJf3cGbR7Xf+x016ZupA48cb5YCRHF2yLut4A3XuuYQjeEGnkcQ==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
     peerDependencies:
       '@wdio/types': ^10.0.0
@@ -21419,9 +21415,9 @@ snapshots:
       - utf-8-validate
       - yauzl
 
-  '@wdio/globals@10.2.0(expect-webdriverio@8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio))(webdriverio@packages+webdriverio)':
+  '@wdio/globals@10.2.0(expect-webdriverio@8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio))(webdriverio@packages+webdriverio)':
     dependencies:
-      expect-webdriverio: 8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
+      expect-webdriverio: 8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
       webdriverio: link:packages/webdriverio
 
   '@wdio/image-comparison-core@3.1.0(webdriverio@packages+webdriverio)':
@@ -21498,9 +21494,9 @@ snapshots:
     dependencies:
       '@types/node': 22.20.8
 
-  '@wdio/visual-service@11.1.0(expect-webdriverio@8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio))(webdriverio@packages+webdriverio)':
+  '@wdio/visual-service@11.1.0(expect-webdriverio@8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio))(webdriverio@packages+webdriverio)':
     dependencies:
-      '@wdio/globals': 10.2.0(expect-webdriverio@8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio))(webdriverio@packages+webdriverio)
+      '@wdio/globals': 10.2.0(expect-webdriverio@8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio))(webdriverio@packages+webdriverio)
       '@wdio/image-comparison-core': 3.1.0(webdriverio@packages+webdriverio)
       '@wdio/logger': 10.2.0
       '@wdio/types': 10.2.0
@@ -22359,8 +22355,6 @@ snapshots:
 
   camelcase@7.0.1: {}
 
-  camelcase@9.0.0: {}
-
   caniuse-api@3.0.0:
     dependencies:
       browserslist: 4.28.7
@@ -22378,19 +22372,19 @@ snapshots:
 
   ccount@2.0.1: {}
 
-  cddl2ts@0.14.0(acorn@8.19.2):
+  cddl2ts@0.15.0(acorn@8.19.2):
     dependencies:
       '@babel/parser': 7.29.21
-      camelcase: 9.0.0
-      cddl: 0.23.0
+      camelcase: 10.0.1
+      cddl: 0.24.0
       recast: 0.25.5(acorn@8.19.2)
       yargs: 18.2.1
     transitivePeerDependencies:
       - acorn
 
-  cddl@0.23.0:
+  cddl@0.24.0:
     dependencies:
-      camelcase: 9.0.0
+      camelcase: 10.0.1
       yargs: 18.2.1
 
   chai@6.3.0: {}
@@ -24177,7 +24171,7 @@ snapshots:
       jest-matcher-utils: 30.5.2
       webdriverio: link:packages/webdriverio
 
-  expect-webdriverio@8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio):
+  expect-webdriverio@8.2.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio):
     dependencies:
       '@vitest/snapshot': 5.1.2
       '@wdio/types': link:packages/wdio-types
