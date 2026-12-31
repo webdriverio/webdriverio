@@ -67,6 +67,9 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
         url: typeof args.url === 'string' ? args.url : undefined
     }
 
+    const extra = parseCapabilitiesFlag(args.capabilities, ctx.cwd)
+    const capabilitiesBrowser = typeof extra.browserName === 'string' ? extra.browserName : undefined
+
     let plan: OpenPlan
     if ((BROWSER_TARGETS as readonly string[]).includes(target)) {
         plan = { ...base, ...browserPlan(target as BrowserTarget, args, { cwd: ctx.cwd, platform: ctx.platform, env }) }
@@ -74,10 +77,11 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
             plan = await applyCloudProvider(plan, args, env)
         }
     } else if ((APPIUM_TARGETS as readonly string[]).includes(target)) {
-        const mobile = await appiumTargetPlan(target as typeof APPIUM_TARGETS[number], args, { ...ctx, env })
+        const mobileArgs = target === 'android' || target === 'ios' ? { ...args, browser: args.browser || capabilitiesBrowser } : args
+        const mobile = await appiumTargetPlan(target as typeof APPIUM_TARGETS[number], mobileArgs, { ...ctx, env })
         plan = { ...base, url: undefined, ...mobile, remote: { ...base.remote, ...(mobile.remote || {}) } }
         if (target === 'android' || target === 'ios') {
-            plan.url = args.browser && typeof args.url === 'string' ? args.url : undefined
+            plan.url = mobileArgs.browser && typeof args.url === 'string' ? args.url : undefined
             // UiAutomator2 installs a server and waits for io.appium.settings.
             // That is slower than a browser launch, and the 120s WebDriver
             // request timeout aborts it while Appium is still starting.
@@ -111,7 +115,6 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
         throw usage(`Unknown target "${target}".`, `Use one of ${ALL_TARGETS.join(', ')} or a path to a wdio config file.`)
     }
 
-    const extra = parseCapabilitiesFlag(args.capabilities, ctx.cwd)
     if (args.provider && (target === 'android' || target === 'ios')) {
         assertRemoteApp(extra, String(args.provider), ctx.cwd)
     }

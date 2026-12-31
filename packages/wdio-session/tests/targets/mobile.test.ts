@@ -79,8 +79,10 @@ describe('mobile targets', () => {
     })
 
     it('skips the app check when a browser is given in capabilities', async () => {
-        const plan = await buildPlan({ target: 'android', appiumUrl: 'http://localhost:4723/', capabilities: '{"browserName":"chrome"}' }, ctx)
+        const plan = await buildPlan({ target: 'android', appiumUrl: 'http://localhost:4723/', url: 'https://example.com', capabilities: '{"browserName":"chrome"}' }, ctx)
         expect(plan.capabilities).toMatchObject({ browserName: 'chrome' })
+        expect(plan.applies).toEqual(['W'])
+        expect(plan.url).toBe('https://example.com')
     })
 
     it('accepts remote scheme apps given with --app', async () => {
