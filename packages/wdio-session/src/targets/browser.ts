@@ -40,9 +40,22 @@ export async function waitForDebugger (address: string, timeoutMs: number): Prom
     }
 }
 
+/** Mirrors `definesRemoteDriver` in @wdio/utils, which is not exported from its index. */
+function isRemotePlan (args: OpenArgs) {
+    return Boolean(
+        args.provider ||
+        (args.hostname && args.hostname !== 'localhost') ||
+        args.port ||
+        (args.path && args.path !== '/') ||
+        (args.protocol && args.protocol !== 'http') ||
+        (args.user && args.key)
+    )
+}
+
 export function browserPlan (target: BrowserTarget, args: OpenArgs, { cwd, platform = process.platform, env = process.env }: { cwd: string, platform?: NodeJS.Platform, env?: NodeJS.ProcessEnv }): PlanPart {
     const notes: string[] = []
-    if (target === 'safari' && platform !== 'darwin') {
+    const remote = isRemotePlan(args)
+    if (target === 'safari' && platform !== 'darwin' && !remote) {
         throw notSupported('Safari sessions require macOS.')
     }
     const attach = args.attach ? String(args.attach) : undefined
@@ -124,7 +137,7 @@ export function browserPlan (target: BrowserTarget, args: OpenArgs, { cwd, platf
         headless,
         viewport: attach ? undefined : viewport,
         detach: Boolean(attach),
-        display: !headless && platform === 'linux' && !hasDisplay(env),
+        display: !remote && !headless && platform === 'linux' && !hasDisplay(env),
         notes
     }
 }

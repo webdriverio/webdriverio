@@ -70,6 +70,18 @@ describe('browser targets', () => {
         expect(plan.notes).toEqual(['Safari has no headless mode, opening a visible window.'])
     })
 
+    it('accepts cloud or remote-hub Safari off macOS without a local display', () => {
+        expect(browserPlan('safari', { target: 'safari', provider: 'browserstack' }, { cwd: '/', platform: 'linux', env: {} })).toMatchObject({ headless: false, display: false, capabilities: { browserName: 'safari' } })
+        expect(browserPlan('safari', { target: 'safari', hostname: 'hub.example.com' }, { cwd: '/', platform: 'win32', env: {} })).toMatchObject({ headless: false, capabilities: { browserName: 'safari' } })
+        expect(browserPlan('safari', { target: 'safari', hostname: 'hub.example.com' }, { cwd: '/', platform: 'linux', env: {} })).toMatchObject({ display: false })
+        expect(browserPlan('safari', { target: 'safari', port: 4444 }, { cwd: '/', platform: 'linux', env: {} })).toMatchObject({ headless: false, display: false })
+    })
+
+    it('still rejects Safari off macOS when the host is local', () => {
+        expect(() => browserPlan('safari', { target: 'safari', hostname: 'localhost' }, { cwd: '/', platform: 'linux', env: {} })).toThrow(expect.objectContaining({ code: 'NOT_SUPPORTED' }))
+        expect(() => browserPlan('safari', { target: 'safari', hostname: '' }, { cwd: '/', platform: 'linux', env: {} })).toThrow(expect.objectContaining({ code: 'NOT_SUPPORTED' }))
+    })
+
     it('buildPlan passes remote endpoint flags, --no-bidi and --capabilities', async () => {
         const plan = await buildPlan({
             target: 'chrome', url: 'http://localhost:3000', hostname: 'grid.local', port: 4444, path: '/wd/hub', protocol: 'https',
