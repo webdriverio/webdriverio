@@ -286,4 +286,11 @@ describe('acquireTunnel (Sauce Labs, TestingBot, LambdaTest)', () => {
         await release()
         expect(libOps('testingbot')).toEqual(['start'])
     })
+
+    it('starts a separate Sauce Connect for the same name in another region', async () => {
+        const eu = await acquireTunnel(libPlan('saucelabs', 'sauce.cjs', 'sc-region', { region: 'eu-central-1' }), CREDS)
+        const us = await acquireTunnel(libPlan('saucelabs', 'sauce.cjs', 'sc-region', { region: 'us-west-1' }), CREDS)
+        expect(libStarts('saucelabs')).toHaveLength(2)
+        await Promise.all([eu(), us()])
+    })
 })

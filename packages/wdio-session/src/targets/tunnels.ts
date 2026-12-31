@@ -186,7 +186,7 @@ export async function acquireTunnel (plan: TunnelPlan, creds: TunnelCreds): Prom
     if (!starter) {
         throw new SessionError('INTERNAL', `No tunnel starter for ${plan.provider}.`)
     }
-    const key = `${plan.provider}\0${creds.user}\0${plan.name}`
+    const key = `${plan.provider}\0${creds.user}\0${plan.region ?? ''}\0${plan.name}`
     await stopping.get(key)?.catch(() => undefined)
     let pending = running.get(key)
     if (!pending) {
