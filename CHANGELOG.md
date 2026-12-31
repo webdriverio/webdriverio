@@ -23,6 +23,177 @@ See [CHANGELOG - v8](https://github.com/webdriverio/webdriverio/blob/v8/CHANGELO
 
 ---
 
+## v10.3.0 (2026-12-31)
+
+#### :rocket: New Feature
+* `wdio-protocols`, `webdriverio`
+  * [#16677](https://github.com/webdriverio/webdriverio/pull/16677) feat(webdriverio): support Firefox private browsing for extension installs ([@Cassian433](https://github.com/Cassian433))
+* `create-wdio`, `wdio-cli`
+  * [#16520](https://github.com/webdriverio/webdriverio/pull/16520) feat(create-wdio): offer Vitest in the wizard, and add a Vitest framework guide ([@Winify](https://github.com/Winify))
+* `wdio-cli`, `wdio-config`, `wdio-local-runner`, `wdio-types`
+  * [#16169](https://github.com/webdriverio/webdriverio/pull/16169) feat(@wdio/cli): add globalTimeout to stop a test run before CI kills it ([@gjreddy](https://github.com/gjreddy))
+* `wdio-session`
+  * [#16464](https://github.com/webdriverio/webdriverio/pull/16464) feat(session): add experimental in-process launch entry ([@Winify](https://github.com/Winify))
+  * [#16466](https://github.com/webdriverio/webdriverio/pull/16466) feat(session): emit action events from agent sessions ([@Winify](https://github.com/Winify))
+* `wdio-cli`, `wdio-runner`, `wdio-types`, `webdriverio`
+  * [#16609](https://github.com/webdriverio/webdriverio/pull/16609) feat(@wdio/runner): attach multi-remote workers to their running sessions ([@Winify](https://github.com/Winify))
+* `wdio-utils`
+  * [#16682](https://github.com/webdriverio/webdriverio/pull/16682) feat(@wdio/utils): fail the test if beforeTest or afterTest throws a SevereServiceError ([@christian-bromann](https://github.com/christian-bromann))
+
+#### :bug: Bug Fix
+* `wdio-browser-runner`, `wdio-cli`
+  * [#16757](https://github.com/webdriverio/webdriverio/pull/16757) refactor(@wdio/cli): replace per-method Lodash packages with native code ([@christian-bromann](https://github.com/christian-bromann))
+* `webdriverio`
+  * [#16649](https://github.com/webdriverio/webdriverio/pull/16649) fix(webdriverio): support -android class chain as a direct selector strategy ([@ducnt3](https://github.com/ducnt3))
+  * [#15973](https://github.com/webdriverio/webdriverio/pull/15973) fix(webdriverio): keep a multi-remote test running when one instance closes its last window ([@woahwhattheheck](https://github.com/woahwhattheheck))
+  * [#16726](https://github.com/webdriverio/webdriverio/pull/16726) [het] fix(webdriverio): keep fixed elements in the viewport when emulating a mobile device in Chrome ([@avihet1405](https://github.com/avihet1405))
+  * [#16428](https://github.com/webdriverio/webdriverio/pull/16428) fix(webdriverio): list each BiDi sub-request once in request.children and match responses by id ([@icguner](https://github.com/icguner))
+  * [#16431](https://github.com/webdriverio/webdriverio/pull/16431) fix(webdriverio): support CSS custom properties in getCSSProperty ([@ML642](https://github.com/ML642))
+  * [#16357](https://github.com/webdriverio/webdriverio/pull/16357) fix(webdriverio): don't pass the document element with the document as start nodes ([@ravendarque](https://github.com/ravendarque))
+  * [#16402](https://github.com/webdriverio/webdriverio/pull/16402) fix(webdriverio): don't return a not found element without an id from the implicit wait ([@ravendarque](https://github.com/ravendarque))
+  * [#16401](https://github.com/webdriverio/webdriverio/pull/16401) fix(webdriverio): preserve commas in quoted font families ([@ML642](https://github.com/ML642))
+  * [#16375](https://github.com/webdriverio/webdriverio/pull/16375) fix(webdriverio): find an element again after a navigation that the page started in Chrome BiDi ([@DanLambe](https://github.com/DanLambe))
+  * [#16399](https://github.com/webdriverio/webdriverio/pull/16399) fix(webdriverio): use the default script timeout when the driver answers no timeouts ([@plum117](https://github.com/plum117))
+  * [#16396](https://github.com/webdriverio/webdriverio/pull/16396) fix(webdriverio): wait the full timeout when the clock moves during the last check ([@plum117](https://github.com/plum117))
+  * [#16385](https://github.com/webdriverio/webdriverio/pull/16385) fix(webdriverio): keep the BiDi context when switchToWindow fails ([@DanLambe](https://github.com/DanLambe))
+* `wdio-logger`
+  * [#16426](https://github.com/webdriverio/webdriverio/pull/16426) fix(@wdio/logger): limit the cache of lines logged before the log file exists ([@icguner](https://github.com/icguner))
+* `wdio-utils`, `webdriverio`
+  * [#16662](https://github.com/webdriverio/webdriverio/pull/16662) fix(@wdio/utils, webdriverio): don't depend on function names a minifier drops ([@dor-sr](https://github.com/dor-sr))
+* `wdio-session`
+  * [#16756](https://github.com/webdriverio/webdriverio/pull/16756) fix(@wdio/session): pass one capability object to the Electron service ([@plum117](https://github.com/plum117))
+  * [#16441](https://github.com/webdriverio/webdriverio/pull/16441) fix(session): import $ in exported specs ([@ML642](https://github.com/ML642))
+* `wdio-snapshot`
+  * [#16405](https://github.com/webdriverio/webdriverio/pull/16405) fix(@wdio/snapshot): don't emit role/ or aria/ candidates for a name the element doesn't carry ([@lexcusishere](https://github.com/lexcusishere))
+  * [#16438](https://github.com/webdriverio/webdriverio/pull/16438) fix(@wdio/snapshot): read native page sources per XML rules and emit selectors that match ([@NUAAwqy](https://github.com/NUAAwqy))
+* `wdio-vitest-framework`
+  * [#16285](https://github.com/webdriverio/webdriverio/pull/16285) fix(@wdio/vitest-framework): ignore duplicate test events when bail settles a concurrent group ([@hoanle0126](https://github.com/hoanle0126))
+  * [#16519](https://github.com/webdriverio/webdriverio/pull/16519) fix(@wdio/vitest-framework): crashed workers, hook titles, timing and suite hooks (#16232) ([@Winify](https://github.com/Winify))
+  * [#16275](https://github.com/webdriverio/webdriverio/pull/16275) fix(@wdio/vitest-framework): emit runner:start and suite events outside test context ([@hoanle0126](https://github.com/hoanle0126))
+  * [#16409](https://github.com/webdriverio/webdriverio/pull/16409) fix(vitest-framework): group capability projects by maxWorkers, and docs ([@Winify](https://github.com/Winify))
+* `wdio-local-runner`, `wdio-logger`, `wdio-reporter`, `wdio-runner`
+  * [#16709](https://github.com/webdriverio/webdriverio/pull/16709) fix(@wdio/runner): end the worker without an idle reporter sync interval ([@christian-bromann](https://github.com/christian-bromann))
+* `wdio-repl`, `webdriverio`
+  * [#16642](https://github.com/webdriverio/webdriverio/pull/16642) fix(@wdio/repl): load local page objects with dynamic import ([@sqa2022](https://github.com/sqa2022))
+* `wdio-cli`
+  * [#15980](https://github.com/webdriverio/webdriverio/pull/15980) fix: watch multiremote config ([@ML642](https://github.com/ML642))
+* `wdio-shared-store-service`
+  * [#16427](https://github.com/webdriverio/webdriverio/pull/16427) fix(@wdio/shared-store-service): hand a value to a waiting request as soon as it is added ([@icguner](https://github.com/icguner))
+* `wdio-utils`, `webdriver`, `webdriverio`
+  * [#16683](https://github.com/webdriverio/webdriverio/pull/16683) fix(webdriver): expose Appium commands in Appium sessions that are not mobile ([@christian-bromann](https://github.com/christian-bromann))
+* `create-wdio`
+  * [#16158](https://github.com/webdriverio/webdriverio/pull/16158) fix(create-wdio): stop exiting on SIGINT at import so wdio run ends sessions gracefully ([@Winify](https://github.com/Winify))
+  * [#16442](https://github.com/webdriverio/webdriverio/pull/16442) fix(create-wdio): make pnpm create wdio work with pnpm 11+, and test npm, pnpm, Yarn and Bun in CI ([@plum117](https://github.com/plum117))
+  * [#16423](https://github.com/webdriverio/webdriverio/pull/16423) fix(create-wdio): install the Appium 3 driver majors, show the npm error, and run npm init wdio in CI ([@plum117](https://github.com/plum117))
+* `wdio-runner`
+  * [#16696](https://github.com/webdriverio/webdriverio/pull/16696) fix(@wdio/runner): report the reloaded session to the parent in watch mode ([@Winify](https://github.com/Winify))
+  * [#16398](https://github.com/webdriverio/webdriverio/pull/16398) fix(@wdio/runner): run the browser error check in the tab of the test page ([@plum117](https://github.com/plum117))
+* Other
+  * [#16674](https://github.com/webdriverio/webdriverio/pull/16674) fix(website): bundle the docs MCP function so it loads on Vercel ([@Winify](https://github.com/Winify))
+  * [#16690](https://github.com/webdriverio/webdriverio/pull/16690) ci: fix the wdio bin lookup on Windows and the Chrome sandbox in the snapshot test ([@christian-bromann](https://github.com/christian-bromann))
+* `wdio-protocols`, `webdriver`
+  * [#16684](https://github.com/webdriverio/webdriverio/pull/16684) fix(webdriver): update the WebDriver BiDi protocol to the latest spec ([@christian-bromann](https://github.com/christian-bromann))
+* `wdio-allure-reporter`
+  * [#16145](https://github.com/webdriverio/webdriverio/pull/16145) fix(@wdio/allure-reporter): add host label to test results ([@MannXo](https://github.com/MannXo))
+* `eslint-plugin-wdio`
+  * [#16407](https://github.com/webdriverio/webdriverio/pull/16407) fix(eslint-plugin-wdio): flag un-awaited expect().not and expect.soft() in await-expect ([@devangpratap](https://github.com/devangpratap))
+* `wdio-session`, `wdio-utils`, `webdriverio`
+  * [#16376](https://github.com/webdriverio/webdriverio/pull/16376) fix(@wdio/session): retry a click after the Chrome BiDi stale element errors ([@DanLambe](https://github.com/DanLambe))
+* `wdio-runner`, `webdriver`, `webdriverio`
+  * [#16383](https://github.com/webdriverio/webdriverio/pull/16383) fix(webdriver): send a BiDi command again when a navigation that the page started replaced its document ([@plum117](https://github.com/plum117))
+* `wdio-browser-runner`, `wdio-protocols`, `webdriver`, `webdriverio`
+  * [#16321](https://github.com/webdriverio/webdriverio/pull/16321) fix(webdriver, webdriverio): resolve closeWindow only after the switch to the remaining window ([@plum117](https://github.com/plum117))
+
+#### :nail_care: Polish
+* `wdio-allure-reporter`, `wdio-appium-service`, `wdio-browser-runner`, `wdio-cli`, `wdio-concise-reporter`, `wdio-cucumberjs-json-reporter`, `wdio-junit-reporter`, `wdio-local-runner`, `wdio-logger`, `wdio-reporter`, `wdio-sumologic-reporter`, `wdio-utils`, `webdriver`, `webdriverio`
+  * [#16763](https://github.com/webdriverio/webdriverio/pull/16763) refactor: replace small dependencies with built-in platform features ([@christian-bromann](https://github.com/christian-bromann))
+* `wdio-utils`
+  * [#16622](https://github.com/webdriverio/webdriverio/pull/16622) perf(@wdio/utils): skip download check for cached browser builds ([@Winify](https://github.com/Winify))
+
+#### :memo: Documentation
+* Other
+  * [#16764](https://github.com/webdriverio/webdriverio/pull/16764) docs: document custom export conditions for TypeScript setups ([@christian-bromann](https://github.com/christian-bromann))
+  * [#16658](https://github.com/webdriverio/webdriverio/pull/16658) docs(devtools): add a Debug Appium Tests guide ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16657](https://github.com/webdriverio/webdriverio/pull/16657) docs(devtools): link the debug guides from the pages that already rank ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16675](https://github.com/webdriverio/webdriverio/pull/16675) test(docs): add v10 migration tasks to the docs eval ([@Winify](https://github.com/Winify))
+  * [#16641](https://github.com/webdriverio/webdriverio/pull/16641) docs(devtools): add OpenTelemetry push capability row ([@Winify](https://github.com/Winify))
+  * [#16632](https://github.com/webdriverio/webdriverio/pull/16632) docs(blog): name the DevTools versions the replay post describes ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16629](https://github.com/webdriverio/webdriverio/pull/16629) docs(blog): replaying a flaky test's network with WebdriverIO DevTools ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16631](https://github.com/webdriverio/webdriverio/pull/16631) docs(devtools): name the Selenium binding JavaScript, as Selenium does ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16600](https://github.com/webdriverio/webdriverio/pull/16600) docs(devtools): record the order of page events with recordOrder ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16582](https://github.com/webdriverio/webdriverio/pull/16582) docs(devtools): rerun a preserved test live or with recorded network ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16598](https://github.com/webdriverio/webdriverio/pull/16598) docs(devtools): describe requests still waiting when a test ends ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16581](https://github.com/webdriverio/webdriverio/pull/16581) docs(devtools): a page load keeps its HTML on its BiDi row ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16541](https://github.com/webdriverio/webdriverio/pull/16541) docs(devtools): describe network differences in the Preserve & Rerun Compare view ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16583](https://github.com/webdriverio/webdriverio/pull/16583) docs(devtools): a failed expect on a plain value is a row of its own ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16588](https://github.com/webdriverio/webdriverio/pull/16588) docs(devtools): jest expect and chai assertions are rows in Selenium traces ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16587](https://github.com/webdriverio/webdriverio/pull/16587) docs(devtools): dashboard reruns reuse an open browser session ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16586](https://github.com/webdriverio/webdriverio/pull/16586) docs(devtools): every watch-mode run reports to the dashboard ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16542](https://github.com/webdriverio/webdriverio/pull/16542) docs(devtools): a page fetch keeps its bodies on its BiDi row ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16410](https://github.com/webdriverio/webdriverio/pull/16410) docs(devtools): document capture cost changes for the filmstrip, Python and native traces ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16002](https://github.com/webdriverio/webdriverio/pull/16002) docs: add a troubleshooting note for hover tests with headed parallel browsers ([@goosewobbler](https://github.com/goosewobbler))
+  * [#16472](https://github.com/webdriverio/webdriverio/pull/16472) docs: update remaining LambdaTest references to TestMu AI ([@rahulj-123](https://github.com/rahulj-123))
+  * [#16380](https://github.com/webdriverio/webdriverio/pull/16380) docs(devtools): document storing stylesheets and fonts in a trace ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16378](https://github.com/webdriverio/webdriverio/pull/16378) docs(devtools): document password masking in the replayed page ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16379](https://github.com/webdriverio/webdriverio/pull/16379) docs(devtools): note the trace path the WebdriverIO service prints ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16377](https://github.com/webdriverio/webdriverio/pull/16377) docs(devtools): document opening a whole run, script-free replay and capture timing ([@vishnuv688](https://github.com/vishnuv688))
+  * [#16408](https://github.com/webdriverio/webdriverio/pull/16408) docs(devtools): document the hosted trace player and trace links ([@vishnuv688](https://github.com/vishnuv688))
+* `create-wdio`, `wdio-cli`
+  * [#16520](https://github.com/webdriverio/webdriverio/pull/16520) feat(create-wdio): offer Vitest in the wizard, and add a Vitest framework guide ([@Winify](https://github.com/Winify))
+
+#### :house: Internal
+* Other
+  * [#16759](https://github.com/webdriverio/webdriverio/pull/16759) fix(deps): pin @babel/parser for every recast 0.24 version ([@plum117](https://github.com/plum117))
+  * [#16576](https://github.com/webdriverio/webdriverio/pull/16576) chore(deps): bump fflate from 0.4.8 to 0.4.9 ([@dependabot[bot]](https://github.com/apps/dependabot))
+  * [#16735](https://github.com/webdriverio/webdriverio/pull/16735) chore(deps): set the oxlint range floor to the locked 1.100.0 ([@plum117](https://github.com/plum117))
+  * [#16731](https://github.com/webdriverio/webdriverio/pull/16731) ci: drop Node 22 from the macOS test matrix to reduce the macOS runner queue ([@plum117](https://github.com/plum117))
+  * [#16706](https://github.com/webdriverio/webdriverio/pull/16706) test(e2e): remove the Chrome 157 workarounds from the AI and live-web specs ([@plum117](https://github.com/plum117))
+  * [#16448](https://github.com/webdriverio/webdriverio/pull/16448) chore(deps): bump fedora from 44 to 45 in /e2e/wdio/display-server/docker in the docker-major-updates group across 1 directory ([@dependabot[bot]](https://github.com/apps/dependabot))
+  * [#16686](https://github.com/webdriverio/webdriverio/pull/16686) ci: extract the build archive on Windows without unzip ([@christian-bromann](https://github.com/christian-bromann))
+  * [#16101](https://github.com/webdriverio/webdriverio/pull/16101) test: guard internal snapshots and document update modes ([@carrerasdarren-cell](https://github.com/carrerasdarren-cell))
+  * [#16454](https://github.com/webdriverio/webdriverio/pull/16454) ci: block PRs with compromised commits or sensitive install changes ([@plum117](https://github.com/plum117))
+  * [#16400](https://github.com/webdriverio/webdriverio/pull/16400) ci: install without build scripts in the Display Server containers ([@plum117](https://github.com/plum117))
+  * [#16393](https://github.com/webdriverio/webdriverio/pull/16393) ci: retry the Session apt download without the slow Azure mirror ([@plum117](https://github.com/plum117))
+  * [#16372](https://github.com/webdriverio/webdriverio/pull/16372) chore(deps): bump minimatch from 10.2.5 to 11.0.5 ([@dependabot[bot]](https://github.com/apps/dependabot))
+  * [#16373](https://github.com/webdriverio/webdriverio/pull/16373) chore(deps): bump the minor-deps-updates-main group across 1 directory with 11 updates ([@dependabot[bot]](https://github.com/apps/dependabot))
+* `wdio-appium-service`, `wdio-browser-runner`, `wdio-lighthouse-service`
+  * [#16746](https://github.com/webdriverio/webdriverio/pull/16746) chore(deps): bump the minor-deps-updates-main group across 1 directory with 20 updates ([@dependabot[bot]](https://github.com/apps/dependabot))
+* `create-wdio`, `wdio-cucumberjs-json-reporter`, `wdio-utils`, `webdriverio`
+  * [#16739](https://github.com/webdriverio/webdriverio/pull/16739) chore(deps): update cross-spawn to 8 and @stylistic/eslint-plugin to 6 ([@plum117](https://github.com/plum117))
+* `wdio-ai-service`
+  * [#16741](https://github.com/webdriverio/webdriverio/pull/16741) chore(deps): update the langchain packages together and group them in Dependabot ([@plum117](https://github.com/plum117))
+* `wdio-appium-service`, `wdio-lighthouse-service`, `wdio-local-runner`, `wdio-mocha-framework`
+  * [#16729](https://github.com/webdriverio/webdriverio/pull/16729) chore(deps): update oxlint to 1.100 and recast to 0.25 ([@plum117](https://github.com/plum117))
+* `wdio-browser-runner`, `wdio-cucumber-framework`, `wdio-mocha-framework`
+  * [#16371](https://github.com/webdriverio/webdriverio/pull/16371) test: keep the automocks of @wdio/utils and @wdio/local-runner on Vitest 5.1 ([@plum117](https://github.com/plum117))
+
+#### Committers: 24
+- Bryce! ([@woahwhattheheck](https://github.com/woahwhattheheck))
+- Christian Bromann ([@christian-bromann](https://github.com/christian-bromann))
+- Dan Lambe ([@DanLambe](https://github.com/DanLambe))
+- David Prévost ([@plum117](https://github.com/plum117))
+- Duc Nguyen Tien ([@ducnt3](https://github.com/ducnt3))
+- Jyotheeswara Reddy Gottam ([@gjreddy](https://github.com/gjreddy))
+- Lê Văn Xuân Hoàn ([@hoanle0126](https://github.com/hoanle0126))
+- Martijn Kuhlemeier ([@martijnhjk](https://github.com/martijnhjk))
+- Martsin Lazouski ([@ML642](https://github.com/ML642))
+- Nix Crabtree ([@ravendarque](https://github.com/ravendarque))
+- Parman Mohammadalizadeh ([@MannXo](https://github.com/MannXo))
+- Rahul Jain ([@rahulj-123](https://github.com/rahulj-123))
+- Vince Graics ([@Winify](https://github.com/Winify))
+- Vishnu Vardhan ([@vishnuv688](https://github.com/vishnuv688))
+- [@Cassian433](https://github.com/Cassian433)
+- [@avihet1405](https://github.com/avihet1405)
+- [@carrerasdarren-cell](https://github.com/carrerasdarren-cell)
+- [@devangpratap](https://github.com/devangpratap)
+- [@goosewobbler](https://github.com/goosewobbler)
+- [@icguner](https://github.com/icguner)
+- [@sqa2022](https://github.com/sqa2022)
+- bob ([@NUAAwqy](https://github.com/NUAAwqy))
+- dOR ([@dor-sr](https://github.com/dor-sr))
+- lexcus ([@lexcusishere](https://github.com/lexcusishere))
+
+
 ## v10.2.0 (2026-11-06)
 
 #### :boom: Breaking Change
