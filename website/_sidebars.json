@@ -419,6 +419,7 @@
                 "devtools/limitations"
               ]
             },
+            "devtools/opentelemetry",
             {
               "type": "category",
               "label": "Frameworks",
