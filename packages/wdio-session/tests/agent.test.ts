@@ -331,7 +331,7 @@ describe('createAgentSession', () => {
             const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
             const result = await agent.run('exec', { code: 'args.push(1); return args.length', args: ['a'] })
             expect(result.data).toMatchObject({ value: 2 })
-            expect(result.code).toBe('(["a"]).push(1); return (["a"]).length')
+            expect(result.code).toBe(';(["a"]).push(1); return (["a"]).length')
         })
 
         it.each([

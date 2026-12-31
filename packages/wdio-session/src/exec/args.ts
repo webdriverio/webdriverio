@@ -182,7 +182,9 @@ export function argsUses (source: string) {
 
 /** every value is parenthesized, so a member access after it binds to the value */
 function literal (value: JsonValue) {
-    return typeof value === 'string' ? quote(value) : `(${JSON.stringify(value)})`
+    const text = typeof value === 'string' ? quote(value) : `(${JSON.stringify(value)})`
+    // the export guard rejects `ref` followed by `(`, with or without space; a value must not produce one
+    return text.replace(/\bref(\s*)\(/g, 'ref$1\\u0028')
 }
 
 /**
@@ -199,7 +201,7 @@ export function inlineArgs (source: string, args: readonly JsonValue[] | undefin
         let text = edit.index === undefined ? array : edit.index < args.length ? literal(args[edit.index]) : 'undefined'
         if (edit.shorthand) {
             text = `${ARGS}: ${text}`
-        } else if (edit.statement && source.slice(0, edit.start).trim() !== '' && /^[([]/.test(text)) {
+        } else if (edit.statement && /^[([]/.test(text)) {
             // without it, the value would continue the expression of the previous line
             text = `;${text}`
         }

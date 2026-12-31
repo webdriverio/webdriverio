@@ -71,7 +71,7 @@ const { code, data } = await agent.run('exec', {
 // code: await $('#email').setValue('a@b.c'); return await browser.getTitle()
 ```
 
-`args` must be JSON values and is read-only. The recorded `code` has the values inlined. Code that only reads `args`, such as `args[0]`, returns no `code` and is not recorded.
+`args` must be JSON values and is read-only. The recorded `code` has the values inlined. Each use of `args` is inlined as a fresh value, so an identity comparison (`args[0] === args[0]` on an object) and a mutation through a method (`args.push(1)`) are not preserved in the recorded code. Code that only reads `args`, such as `args[0]`, returns no `code` and is not recorded.
 
 `snapshot(opts)` returns an `AgentSnapshot`: `text`, the `tree`, and the
 `lines`, `refs` and `chars` counts, plus `page` and `notes` when there are any.

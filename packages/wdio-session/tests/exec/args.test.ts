@@ -81,9 +81,9 @@ describe('inlineArgs', () => {
         expect(inlineArgs('return args[0].toFixed(2)', [5])).toBe('return (5).toFixed(2)')
     })
 
-    it('puts a semicolon before a statement-leading value only after another token', () => {
+    it('puts a semicolon before a statement-leading value, also when it starts the source', () => {
         expect(inlineArgs('await foo()\nargs.forEach(f)', [[1]])).toBe('await foo()\n;([[1]]).forEach(f)')
-        expect(inlineArgs('args.forEach(f)', [[1]])).toBe('([[1]]).forEach(f)')
+        expect(inlineArgs('args.forEach(f)', [[1]])).toBe(';([[1]]).forEach(f)')
     })
 
     it('replaces an out-of-range index with undefined and keeps the array for other uses', () => {
@@ -94,5 +94,12 @@ describe('inlineArgs', () => {
     it('inlines inside template literals and next to ref()', () => {
         expect(inlineArgs('return `x${args[0]}`', ['a'])).toBe("return `x${'a'}`")
         expect(inlineArgs("await ref('e3').click(); return args[0]", ['x'])).toBe("await ref('e3').click(); return 'x'")
+    })
+
+    it('escapes ref( in inlined values, and still rewrites ref(args[0])', () => {
+        expect(inlineArgs('return args[0]', ['ref(x)'])).toBe("return 'ref\\u0028x)'")
+        expect(inlineArgs('return args[0]', ['ref (x)'])).toBe("return 'ref \\u0028x)'")
+        expect(inlineArgs('return args[0]', [['ref(x)']])).toBe('return (["ref\\u0028x)"])')
+        expect(inlineArgs('await ref(args[0]).click()', ['e3'])).toBe("await ref('e3').click()")
     })
 })

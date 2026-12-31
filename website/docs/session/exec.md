@@ -25,7 +25,7 @@ Names you declare stay available in the next `exec`. A top-level `import` is loa
 npx wdio session exec --args '["Cart"]' -e 'await expect($("h1")).toHaveText(args[0])'
 ```
 
-Code that declares or assigns `args` is rejected while args are passed.
+Code that declares or assigns `args` is rejected while args are passed. Each use of `args` is inlined as a fresh value, so an identity comparison and a mutation through a method, such as `args.push(1)`, are not preserved in the recorded and exported code.
 
 ## Assertions
 
