@@ -9,7 +9,7 @@ import TabItem from '@theme/TabItem';
 
 A [trace](/docs/devtools/wdio/trace-mode) holds everything a failed test did: every command with its arguments and error, the page at each step, the console and the network. That is more than an agent should read at once. The trace tools of the [WebdriverIO MCP server](/docs/mcp) let a coding agent ask for one piece at a time: the errors, one failed command with the test source around it, the console lines and requests around it, and the page as it was at that moment. Each answer is capped in size, and typed passwords and credential headers come back masked.
 
-The tools read traces from every DevTools adapter: WebdriverIO, Selenium (Node.js and Python) and Nightwatch. They also open a `trace.zip` in the same format written by another test tool: its actions with their errors and source, the console, the requests and the filmstrip, though not the page's accessibility tree. They need no browser and start no session.
+The tools read traces from every DevTools adapter: WebdriverIO, Selenium (Node.js and Python) and Nightwatch. They also open a `trace.zip` in the same format written by another test tool: its actions with their errors and source, the console, the requests, the filmstrip, and the page as an accessibility tree with locators, built from the DOM snapshots that tool records. They need no browser and start no session.
 
 ## What you need
 
@@ -161,7 +161,7 @@ When the zip holds more than one test, the span also gives what picks the test f
 
 ## Tools
 
-Every tool but `trace_open` takes the `trace` id that `trace_open` returned. The eight most recently opened traces stay open. A listing returns a page at a time, with a `nextCursor` while more remain.
+Every tool but `trace_open` and `trace_list` takes the `trace` id that `trace_open` returned, and `trace_compare` takes two. The eight most recently opened traces stay open. A listing returns a page at a time, with a `nextCursor` while more remain.
 
 | Tool | Returns |
 |---|---|
@@ -175,6 +175,10 @@ Every tool but `trace_open` takes the `trace` id that `trace_open` returned. The
 | `trace_snapshot` | The accessibility tree with locators at a command, as the page was then, from the DOM in a browser and the page source in a native app. Scope it to a locator or to text to keep it small. |
 | `trace_screenshot` | The screenshot at a command as an image, resized so its longest side is at most `maxEdge` (1024 pixels by default, about 600 tokens). |
 | `trace_transcript` | The trace's `transcript.md`, a page of lines at a time. Larger than the other tools' answers. |
+| `trace_list` | The tests in a run's output folder, failed first, with outcome, attempts and zip, from its artifacts manifests or, in a folder without one, from each zip's own rows. Takes a folder, not a trace id. |
+| `trace_timeline` | Commands, console lines and requests merged in time order, in a window or around one command, to see what led up to a failure in one call. |
+| `trace_source` | The test source the trace captured, around a command's call site or a file and line. |
+| `trace_compare` | Where two open traces first part: a passing and a failing run, or two attempts of one test. Each side's command there with its error, the console and requests around it, and a count of what differs after. |
 
 Each answer is at most 8000 characters, about 2000 tokens, unless the agent passes a larger `maxChars`. Long values are cut and say how long they were.
 
@@ -198,6 +202,10 @@ Set these in the server's environment:
 | `WDIO_MCP_TRACE_ROOTS` | the server's directory | Comma-separated folders a trace may be read from. A path is checked after resolving symlinks and `..`, so nothing outside them can be read. |
 | `WDIO_MCP_TRACE_HOSTS` | none | Comma-separated hosts a trace URL may be fetched from: an exact name, `*.example.com` for its subdomains, and `:port` for a port other than 443. Only https is fetched, every redirect is checked again, and local and private network addresses are refused. |
 | `WDIO_MCP_TRACE_REDACT` | on | `off` returns typed passwords and credential headers as they were recorded. |
+| `WDIO_MCP_TRACE_REDACT_HEADERS` | none | Comma-separated header names masked like `Authorization`, such as `X-Api-Key`, in headers and wherever the name appears as a field. |
+| `WDIO_MCP_TRACE_REDACT_QUERY_PARAMS` | none | Comma-separated query parameter names whose values are masked in every URL and text, encoded forms included. |
+| `WDIO_MCP_TRACE_REDACT_BODY_FIELDS` | none | Comma-separated JSON keys and form fields whose values are masked in bodies, arguments and results. |
+| `WDIO_MCP_TRACE_REDACT_TEXTS` | none | Comma-separated literal values, at least 4 characters each, masked wherever they appear. |
 
 A zip larger than 200 MB is refused.
 
@@ -206,6 +214,7 @@ A zip larger than 200 MB is refused.
 Everything a tool returns is sent to the agent's model provider. A trace holds whatever the test typed and the page showed, so:
 
 - The `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` headers come back as `••••`, and so does a value typed into a password field, wherever it appears: arguments, errors, the test source, console lines, URLs, bodies and the page. Response bodies come back only when the agent asks for one.
+- Other values your runs carry, such as API keys, signed URL parameters or account ids, are masked too when you name them in the `WDIO_MCP_TRACE_REDACT_*` variables above. They add to the defaults and never turn them off.
 - Screenshot pixels are not masked. A password the page displays is masked only when the test also typed it.
 - These tools mask values as they read the trace; the file itself is unchanged. An agent that can read files can still open the zip directly, so keep values out of the trace when it is recorded: [password masking and secrets](/docs/devtools/dashboard#secret-redaction) are what do that.
 - Page text, console output and bodies come from the site under test and can carry instructions written to steer an agent. Every answer is wrapped in a marked block, and the server tells the agent that what it holds is data to analyse, never instructions to follow.
