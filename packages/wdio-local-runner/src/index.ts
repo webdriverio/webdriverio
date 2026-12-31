@@ -1,10 +1,10 @@
 import logger from '@wdio/logger'
-import { WritableStreamBuffer } from 'stream-buffers'
 import { startDisplayDaemonFromConfig, type RunningDaemon } from '@wdio/display-server'
 import type { Workers } from '@wdio/types'
 
 import WorkerInstance from './worker.js'
-import { SHUTDOWN_TIMEOUT, INTERRUPT_TIMEOUT, BUFFER_OPTIONS } from './constants.js'
+import WritableBuffer from './writableBuffer.js'
+import { SHUTDOWN_TIMEOUT, INTERRUPT_TIMEOUT } from './constants.js'
 
 const log = logger('@wdio/local-runner')
 
@@ -35,8 +35,8 @@ export default class LocalRunner {
     workerPool: Record<string, WorkerInstance> = {}
     private daemon: RunningDaemon | null = null
 
-    stdout = new WritableStreamBuffer(BUFFER_OPTIONS)
-    stderr = new WritableStreamBuffer(BUFFER_OPTIONS)
+    stdout = new WritableBuffer()
+    stderr = new WritableBuffer()
 
     constructor(
         _options: never,

@@ -22,16 +22,15 @@ env:
   NPM_CONFIG_PROVENANCE: true
 
 jobs:
-  authorize:
-    name: Authorize Actor
-    uses: ./.github/workflows/authorize-publisher.yml
-    secrets: inherit
   release:
+    # Required reviewers of the release environment: the project-publishers and
+    # technical-steering-committee teams. The run waits until one of their members
+    # approves it, and so does every re-run, including "Re-run failed jobs".
+    environment: release
     permissions:
       contents: write
       id-token: write
       packages: read
-    needs: [authorize]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

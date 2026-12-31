@@ -678,6 +678,25 @@ describe('bidi e2e test', () => {
                     }
                 })
             })
+
+            it('keeps a fixed element inside the viewport of a mobile device', async function () {
+                await run.call(this, async () => {
+                    const restore = await browser.emulate('device', 'iPhone X')
+                    try {
+                        await browser.url('data:text/html,' + encodeURIComponent(
+                            '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">' +
+                            '<div id="modal" style="position: fixed; inset: 0"></div>'
+                        ))
+                        const observed = await browser.execute(() => {
+                            const { width, height } = document.querySelector('#modal')!.getBoundingClientRect()
+                            return { width, height, innerWidth }
+                        })
+                        expect(observed).toEqual({ width: 375, height: 812, innerWidth: 375 })
+                    } finally {
+                        await restore()
+                    }
+                })
+            })
         })
 
         describe('web extension', () => {

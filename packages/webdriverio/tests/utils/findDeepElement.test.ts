@@ -32,8 +32,8 @@ vi.mock('../../src/session/context.js', () => ({
     getParallelContextStore: () => ({ getStore: () => undefined }),
 }))
 
-vi.mock('is-plain-obj', () => ({
-    default: vi.fn().mockReturnValue(false),
+vi.mock('../../src/utils/isPlainObject.js', () => ({
+    isPlainObject: vi.fn().mockReturnValue(false),
 }))
 
 import { findDeepElement, findDeepElements } from '../../src/utils/index.js'

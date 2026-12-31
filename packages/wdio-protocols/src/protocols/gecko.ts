@@ -83,6 +83,12 @@ export default {
                         'temporary Flag indicating whether the extension should be installed temporarily - gets removed on restart',
                     required: true,
                 },
+                {
+                    name: 'allowPrivateBrowsing',
+                    type: 'boolean',
+                    description: 'Allow the add-on to run in Firefox private windows. Omit for older geckodriver versions.',
+                    required: false,
+                },
             ],
             returns: {
                 type: 'String',

@@ -5,18 +5,20 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 
-import split2 from 'split2'
-import waitPort from 'wait-port'
+import readline from 'node:readline'
 import { start as startSafaridriver } from 'safaridriver'
 import { start as startGeckodriver } from 'geckodriver'
 import { start as startEdgedriver, download as downloadEdgedriver } from 'edgedriver'
 import { install, canDownload, resolveBuildId } from '@puppeteer/browsers'
 
 import { startWebDriver } from '../../src/node/index.js'
+import { waitForPort } from '../../src/node/waitForPort.js'
 import { DEFAULT_EDGEDRIVER_CDN_URL, setupChromedriver, setupEdgedriver } from '../../src/node/utils.js'
 import { SUPPORTED_BROWSERNAMES } from '../../src/constants.js'
 
-vi.mock('split2', () => ({ default: vi.fn() }))
+vi.mock('node:readline', () => ({
+    default: { createInterface: vi.fn().mockReturnValue({ on: vi.fn() }) }
+}))
 
 vi.mock('node:fs/promises', () => ({
     default: {
@@ -69,7 +71,7 @@ vi.mock('edgedriver', () => ({
     findEdgePath: vi.fn().mockReturnValue('/foo/bar/executable')
 }))
 vi.mock('geckodriver', () => ({ start: vi.fn().mockResolvedValue('geckodriver') }))
-vi.mock('wait-port', () => ({ default: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('../../src/node/waitForPort.js', () => ({ waitForPort: vi.fn().mockResolvedValue(true) }))
 vi.mock('get-port', () => ({ default: vi.fn().mockResolvedValue(1234) }))
 
 vi.mock('@puppeteer/browsers', () => ({
@@ -173,7 +175,7 @@ describe('startWebDriver', () => {
             foo: 'bar',
             useTechnologyPreview: false
         })
-        expect(split2).toBeCalledTimes(2)
+        expect(readline.createInterface).toBeCalledTimes(2)
     })
 
     it('should start firefox driver', async () => {
@@ -696,16 +698,16 @@ describe('startWebDriver', () => {
         })
     })
 
-    it('should fail on timeout', async () => {
+    it('should not fail if the driver does not accept connections in time', async () => {
         const options = {
             capabilities: {
                 browserName: 'chrome',
                 'wdio:chromedriverOptions': { foo: 'bar' }
             } as any
         }
-        vi.mocked(waitPort).mockRejectedValueOnce(new Error('timeout'))
-        await expect(startWebDriver(options)).rejects.toThrow('Timed out to connect to Chromedriver')
-        expect(waitPort).toBeCalledWith(expect.objectContaining({ timeout: 10 * 1000 }))
+        vi.mocked(waitForPort).mockResolvedValueOnce(false)
+        await expect(startWebDriver(options)).resolves.toBeDefined()
+        expect(waitForPort).toBeCalledWith(1234, expect.objectContaining({ timeout: 10 * 1000 }))
     })
 
     it('should install Chromedriver for the resolved build id', async () => {

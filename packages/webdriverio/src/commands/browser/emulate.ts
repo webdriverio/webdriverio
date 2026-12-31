@@ -6,6 +6,7 @@ import { restoreFunctions } from '../../constants.js'
 import { getContextManager } from '../../session/context.js'
 import { isBrowsingContext } from '../../session/browsingContext.js'
 import { claimRestore, rememberOverride, rememberedOverride, type RememberedOverrides, type RememberedViewport } from '../../session/emulationState.js'
+import { isChromiumSession } from '../../utils/isChromiumSession.js'
 import type { SupportedScopes } from '../../types.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -242,6 +243,15 @@ async function emulateDevice (target: EmulationTarget, name: unknown) {
     const deviceTouch = device.hasTouch ? 1 : null
     const deviceTextLayout = device.isMobile ? 'mobile' as const : null
     const deviceViewportMeta = device.isMobile ? true as const : null
+    /**
+     * With this override Chromium keeps its desktop minimum page scale of 0.25
+     * and lays out `position: fixed` elements in a box four times the size of
+     * the viewport. It also reports that box as `innerWidth`. The order of the
+     * commands makes no difference, so a mobile device leaves the override as
+     * it is. The `viewportMeta` scope still sets it.
+     * @see https://github.com/webdriverio/webdriverio/issues/16500
+     */
+    const skipDeviceViewportMeta = device.isMobile && isChromiumSession(browser)
     type Step = {
         apply: () => Promise<unknown>
         undo: () => Promise<unknown>
@@ -330,7 +340,7 @@ async function emulateDevice (target: EmulationTarget, name: unknown) {
             clear: () => browser.emulationSetViewportMetaOverride({ viewportMeta: null, contexts }),
             remember: { viewportMeta: deviceViewportMeta },
             forget: { viewportMeta: null },
-            skip: deviceViewportMeta === null && (previous.viewportMeta ?? null) === null,
+            skip: skipDeviceViewportMeta || (deviceViewportMeta === null && (previous.viewportMeta ?? null) === null),
             optional: true
         }
     ]
@@ -434,10 +444,12 @@ export async function emulate(scope: 'forcedColors', theme: ColorScheme): Promis
  * on the top-level context captured when the call starts. Touch is
  * `maxTouchPoints: 1` when the descriptor has touch, otherwise cleared. Mobile
  * text layout and the viewport meta tag are set when the descriptor is mobile,
- * otherwise cleared. An override is only cleared when one is active, so a
- * desktop device does not send commands it does not need. Screen size and
- * orientation are not inferred from the device name. Restoring the device
- * targets that same context.
+ * otherwise cleared. In Chromium a mobile device does not set the viewport
+ * meta tag, because the override makes `position: fixed` elements four times
+ * too large. Use the `viewportMeta` scope to set it anyway. An override is only
+ * cleared when one is active, so a desktop device does not send commands it
+ * does not need. Screen size and orientation are not inferred from the device
+ * name. Restoring the device targets that same context.
  *
  * A browser that does not implement a command rejects the call with its own
  * error (`unknown command`, `unsupported operation`, or `unknown error` with

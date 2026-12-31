@@ -3,7 +3,7 @@
  * `implicitWait.ts` and `refetchElement.ts`, which must not import the
  * `utils/index.ts` barrel (see `implicitWait.ts`).
  */
-import isPlainObject from 'is-plain-obj'
+import { isPlainObject } from './isPlainObject.js'
 import { ELEMENT_KEY } from 'webdriver'
 import { getBrowserObject, getWdioKind } from '@wdio/utils'
 import type { ElementReference } from '@wdio/protocols'
