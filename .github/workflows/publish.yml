@@ -25,7 +25,6 @@ jobs:
   authorize:
     name: Authorize Actor
     uses: ./.github/workflows/authorize-publisher.yml
-    secrets: inherit
   release:
     permissions:
       contents: write
