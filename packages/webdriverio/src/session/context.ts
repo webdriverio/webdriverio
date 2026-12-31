@@ -118,6 +118,17 @@ export function getContextManager(browser: WebdriverIO.Browser) {
     return SessionManager.getSessionManager(browser, ContextManager)
 }
 
+/**
+ * The instances of multi-remote browsers and their instance names. A browser
+ * remains an instance of a multi-remote browser when its session manager is
+ * recreated by reloadSession().
+ */
+const multiRemoteInstances = new WeakMap<WebdriverIO.Browser, string>()
+
+export function registerMultiRemoteInstance(browser: WebdriverIO.Browser, instanceName: string) {
+    multiRemoteInstances.set(browser, instanceName)
+}
+
 export type FlatContextTree = Omit<local.BrowsingContextInfo, 'children'> & { children: string[] }
 
 interface WindowSwitches {
@@ -725,6 +736,24 @@ export class ContextManager extends SessionManager {
     async switchToRemainingWindow (windowHandles?: string[]) {
         this.#currentWindowHandle = undefined
         if (!windowHandles?.length) {
+            this.#currentContext = undefined
+            this.#windowSwitches = undefined
+
+            /**
+             * Each multi-remote instance owns a separate session. Ending one
+             * must leave the other instances available to the test (#15043).
+             * A protocol failure rejects before this method is called.
+             */
+            const instanceName = multiRemoteInstances.get(this.#browser)
+            if (typeof instanceName === 'string') {
+                log.warn(
+                    `All windows of the multi-remote instance "${instanceName}" (session "${this.#browser.sessionId}") ` +
+                    'were closed, so its session ended. The other instances keep running, but a command on the ' +
+                    'multi-remote browser still runs on this instance and fails. Use the other instances directly ' +
+                    'or through `select()`.'
+                )
+                return
+            }
             throw new Error('All window handles were removed, causing WebdriverIO to close the session.')
         }
         this.#currentContext = windowHandles[0]
