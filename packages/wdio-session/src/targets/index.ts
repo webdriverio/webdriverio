@@ -8,7 +8,7 @@ import { BROWSER_TARGETS, browserPlan, type BrowserTarget } from './browser.js'
 import { applyCloudProvider } from './cloud.js'
 import { configPlan } from './config.js'
 import { electronPlan } from './electron.js'
-import { MOBILE_SESSION_START_TIMEOUT, appiumTargetPlan } from './mobile.js'
+import { MOBILE_SESSION_START_TIMEOUT, appiumTargetPlan, assertMobileApp, assertRemoteApp } from './mobile.js'
 import { deepMerge, parseCapabilitiesFlag, parseRemoteUrl, type OpenArgs } from './utils.js'
 import { nativeWebviewPlan } from './webview.js'
 import type { OpenPlan } from '../types.js'
@@ -112,8 +112,14 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
     }
 
     const extra = parseCapabilitiesFlag(args.capabilities, ctx.cwd)
+    if (args.provider && (target === 'android' || target === 'ios')) {
+        assertRemoteApp(extra, String(args.provider), ctx.cwd)
+    }
     if (Object.keys(extra).length) {
         plan.capabilities = deepMerge(plan.capabilities as Record<string, unknown>, extra) as OpenPlan['capabilities']
+    }
+    if (target === 'android' || target === 'ios') {
+        assertMobileApp(target, plan.capabilities as Record<string, unknown>)
     }
     if (plan.bidi === false) {
         (plan.capabilities as Record<string, unknown>).webSocketUrl = false

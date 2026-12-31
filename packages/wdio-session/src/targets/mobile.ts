@@ -7,6 +7,7 @@ import { checkAppium, type AppiumTarget } from '../deps.js'
 import { usage, notSupported } from '../errors.js'
 import { parseRemoteUrl, type OpenArgs } from './utils.js'
 import { macosCapabilities, windowsCapabilities, desktopLabel } from './desktop.js'
+import { isRemoteApp } from './cloud.js'
 import type { PlanContext } from './index.js'
 import type { TargetPlan } from '../types.js'
 
@@ -33,7 +34,7 @@ const DRIVERS: Record<AppiumTarget, { automationName: string, label: string }> =
 }
 
 function appPath (cwd: string, value: string) {
-    if (/^(https?:|bs:|lt:|sauce-storage:|storage:)/i.test(value)) {
+    if (isRemoteApp(value)) {
         return value
     }
     const resolved = path.resolve(cwd, value)
@@ -101,18 +102,45 @@ function mobileCapabilities (target: 'android' | 'ios', args: OpenArgs, cwd: str
         if (typeof args.activity === 'string' && args.activity) {
             caps['appium:appActivity'] = args.activity
         }
-        if (!caps['appium:app'] && !caps['appium:appPackage']) {
-            throw usage('Pass --app, --package or --browser for an Android session.', 'Example: `wdio session open android --app ./app.apk`.')
-        }
-    } else {
-        if (typeof args.bundleId === 'string' && args.bundleId) {
-            caps['appium:bundleId'] = args.bundleId
-        }
-        if (!caps['appium:app'] && !caps['appium:bundleId']) {
-            throw usage('Pass --app, --bundle-id or --browser for an iOS session.', 'Example: `wdio session open ios --bundle-id com.example.app`.')
-        }
+    } else if (typeof args.bundleId === 'string' && args.bundleId) {
+        caps['appium:bundleId'] = args.bundleId
     }
     return caps
+}
+
+function appOption (capabilities: Record<string, unknown>, key: string) {
+    const nested = capabilities['appium:options'] as Record<string, unknown> | undefined
+    return capabilities[`appium:${key}`] || nested?.[key]
+}
+
+/** Runs on the merged capabilities, so an app given only through --capabilities counts. */
+export function assertMobileApp (target: 'android' | 'ios', capabilities: Record<string, unknown>) {
+    if (capabilities.browserName) {
+        return
+    }
+    if (target === 'android') {
+        if (!appOption(capabilities, 'app') && !appOption(capabilities, 'appPackage')) {
+            throw usage('Pass --app, --package or --browser for an Android session.', 'Example: `wdio session open android --app ./app.apk`.')
+        }
+        return
+    }
+    if (!appOption(capabilities, 'app') && !appOption(capabilities, 'bundleId')) {
+        throw usage('Pass --app, --bundle-id or --browser for an iOS session.', 'Example: `wdio session open ios --bundle-id com.example.app`.')
+    }
+}
+
+/** Only the --capabilities object is checked: a --app file is uploaded by applyCloudProvider, so its value is already remote. */
+export function assertRemoteApp (capabilities: Record<string, unknown>, provider: string, cwd: string) {
+    const nested = capabilities['appium:options'] as Record<string, unknown> | undefined
+    for (const app of [capabilities['appium:app'], nested?.app]) {
+        if (typeof app !== 'string' || !app || isRemoteApp(app)) {
+            continue
+        }
+        const resolved = path.resolve(cwd, app)
+        if (fs.existsSync(resolved)) {
+            throw usage(`App "${resolved}" is a local file; pass it with --app so it is uploaded to ${provider}.`)
+        }
+    }
 }
 
 export async function appiumTargetPlan (target: AppiumTarget, args: OpenArgs, ctx: PlanContext & { env: NodeJS.ProcessEnv }): Promise<TargetPlan> {
