@@ -1,6 +1,6 @@
 {
   "name": "@wdio/cucumberjs-json-reporter",
-  "version": "10.2.0",
+  "version": "10.3.0",
   "description": "A WebdriverIO reporter that creates CucumberJS JSON files",
   "author": "Wim Selles <wim@wswebcreation.nl>",
   "homepage": "https://github.com/webdriverio/webdriverio/tree/main/packages/wdio-cucumberjs-json-reporter",
@@ -41,8 +41,7 @@
     "@wdio/globals": "workspace:*",
     "@wdio/logger": "workspace:*",
     "@wdio/reporter": "workspace:*",
-    "@wdio/types": "workspace:*",
-    "strip-ansi": "^8.0.0"
+    "@wdio/types": "workspace:*"
   },
   "publishConfig": {
     "access": "public"

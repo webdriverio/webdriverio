@@ -823,12 +823,6 @@ importers:
       csv-stringify:
         specifier: ^6.0.4
         version: 6.9.0
-      html-entities:
-        specifier: ^2.6.0
-        version: 2.6.3
-      strip-ansi:
-        specifier: ^8.0.0
-        version: 8.0.0
     devDependencies:
       rimraf:
         specifier: ^6.0.1
@@ -857,9 +851,6 @@ importers:
       appium:
         specifier: '>=3'
         version: 3.8.0(debug@4.4.3(supports-color@11.0.0))(supports-color@11.0.0)
-      change-case:
-        specifier: ^5.4.3
-        version: 5.4.4
       get-port:
         specifier: ^7.0.0
         version: 7.2.0
@@ -1040,21 +1031,9 @@ importers:
       create-wdio:
         specifier: workspace:*
         version: link:../create-wdio
-      dotenv:
-        specifier: ^18.0.6
-        version: 18.0.10
       import-meta-resolve:
         specifier: ^4.0.0
         version: 4.2.0
-      lodash.flattendeep:
-        specifier: ^4.4.0
-        version: 4.4.0
-      lodash.pickby:
-        specifier: ^4.6.0
-        version: 4.6.0
-      lodash.union:
-        specifier: ^4.6.0
-        version: 4.6.0
       minimatch:
         specifier: ^11.0.1
         version: 11.0.28
@@ -1074,15 +1053,6 @@ importers:
       '@types/async-exit-hook':
         specifier: ^2.0.0
         version: 2.0.2
-      '@types/lodash.flattendeep':
-        specifier: ^4.4.7
-        version: 4.4.9
-      '@types/lodash.pickby':
-        specifier: ^4.6.7
-        version: 4.6.9
-      '@types/lodash.union':
-        specifier: ^4.6.7
-        version: 4.6.9
       '@types/yargs':
         specifier: ^17.0.24
         version: 17.0.35
@@ -1098,9 +1068,6 @@ importers:
       chalk:
         specifier: ^6.0.1
         version: 6.0.1
-      pretty-ms:
-        specifier: ^10.0.0
-        version: 10.0.0
 
   packages/wdio-config:
     dependencies:
@@ -1184,9 +1151,6 @@ importers:
       '@wdio/types':
         specifier: workspace:*
         version: link:../wdio-types
-      strip-ansi:
-        specifier: ^8.0.0
-        version: 8.0.0
 
   packages/wdio-display-server:
     dependencies:
@@ -1314,9 +1278,6 @@ importers:
       '@wdio/types':
         specifier: workspace:*
         version: link:../wdio-types
-      json-stringify-safe:
-        specifier: ^5.0.1
-        version: 5.0.1
       junit-report-builder:
         specifier: ^5.1.2
         version: 5.1.2
@@ -1361,9 +1322,6 @@ importers:
       '@types/node':
         specifier: ^22.20.4
         version: 22.20.8
-      '@types/split2':
-        specifier: ^4.2.3
-        version: 4.2.3
       '@wdio/display-server':
         specifier: workspace:*
         version: link:../wdio-display-server
@@ -1385,12 +1343,6 @@ importers:
       expect-webdriverio:
         specifier: ^8.0.0
         version: 8.1.0(@wdio/types@packages+wdio-types)(webdriverio@packages+webdriverio)
-      split2:
-        specifier: ^4.1.0
-        version: 4.2.0
-      stream-buffers:
-        specifier: ^3.0.2
-        version: 3.0.3
     devDependencies:
       '@types/stream-buffers':
         specifier: ^3.0.4
@@ -1410,9 +1362,6 @@ importers:
       safe-regex2:
         specifier: ^5.0.0
         version: 5.1.2
-      strip-ansi:
-        specifier: ^8.0.0
-        version: 8.0.0
 
   packages/wdio-mocha-framework:
     dependencies:
@@ -1706,9 +1655,6 @@ importers:
       '@wdio/types':
         specifier: workspace:*
         version: link:../wdio-types
-      json-stringify-safe:
-        specifier: ^5.0.1
-        version: 5.0.1
     devDependencies:
       '@types/json-stringify-safe':
         specifier: ^5.0.0
@@ -1747,9 +1693,6 @@ importers:
       '@puppeteer/browsers':
         specifier: ^3.2.1
         version: 3.3.3(yauzl@3.4.0)
-      '@types/split2':
-        specifier: ^4.2.3
-        version: 4.2.3
       '@wdio/logger':
         specifier: workspace:*
         version: link:../wdio-logger
@@ -1759,9 +1702,6 @@ importers:
       aria-query:
         specifier: ^5.3.2
         version: 5.3.2
-      decamelize:
-        specifier: ^7.0.0
-        version: 7.0.0
       deepmerge-ts:
         specifier: ^9.0.0
         version: 9.0.0
@@ -1789,12 +1729,6 @@ importers:
       safaridriver:
         specifier: ^3.1.0
         version: 3.1.0
-      split2:
-        specifier: ^4.2.0
-        version: 4.2.0
-      wait-port:
-        specifier: ^1.1.0
-        version: 1.1.0(supports-color@11.0.0)
     devDependencies:
       '@types/aria-query':
         specifier: ^5.0.4
@@ -1958,15 +1892,9 @@ importers:
       css-value:
         specifier: ^0.0.1
         version: 0.0.1
-      grapheme-splitter:
-        specifier: ^1.0.4
-        version: 1.0.4
       htmlfy:
         specifier: ^0.8.1
         version: 0.8.1
-      is-plain-obj:
-        specifier: ^4.1.0
-        version: 4.1.0
       jszip:
         specifier: ^3.10.1
         version: 3.10.2
@@ -6748,15 +6676,6 @@ packages:
   '@types/lodash.clonedeep@4.5.9':
     resolution: {integrity: sha512-19429mWC+FyaAhOLzsS8kZUsI+/GmBAQ0HFiCPsKGU+7pBXOQWhyrY6xNNDwUSX8SMZMJvuFVMF9O5dQOlQK9Q==}
 
-  '@types/lodash.flattendeep@4.4.9':
-    resolution: {integrity: sha512-Oacs/ZMuMvVWkhMqvj+Spad457Beln5pnkauif+6s65fE2cSL7J7NoMfwkxjuQsOsr4DUCDH/iDbmuZo81Nypw==}
-
-  '@types/lodash.pickby@4.6.9':
-    resolution: {integrity: sha512-SPI248FYnyd3jOxDeJq2vX2UKQnDzqacuqdeOVqwE1MPSk8gN8TA3FcHSMQWLlpBnuHgXvgKInvywbOFbidpJA==}
-
-  '@types/lodash.union@4.6.9':
-    resolution: {integrity: sha512-l/GEj9Xp2DptsfFYZ1JUczg6W/6JGbbDi0mVK8urg8XLUMguNJ2L1ya0QJzMctrtlP9+t5lfyL4QLF6P9/6ssQ==}
-
   '@types/lodash@4.17.19':
     resolution: {integrity: sha512-NYqRyg/hIQrYPT9lbOeYc3kIRabJDn/k4qQHIXUpx88CBDww2fD15Sg5kbXlW86zm2XEW4g0QxkTI3/Kfkc7xQ==}
 
@@ -6879,9 +6798,6 @@ packages:
 
   '@types/sockjs@0.3.36':
     resolution: {integrity: sha512-MK9V6NzAS1+Ud7JV9lJLFqW85VbC9dq3LmwZCuBe4wBDgKC0Kj/jd8Xl+nSviU+Qc3+m7umHHyHg//2KSa0a0Q==}
-
-  '@types/split2@4.2.3':
-    resolution: {integrity: sha512-59OXIlfUsi2k++H6CHgUQKEb2HKRokUA39HY1i1dS8/AIcqVjtAAFdf8u+HxTWK/4FUHMJQlKSZ4I6irCBJ1Zw==}
 
   '@types/stack-utils@2.0.3':
     resolution: {integrity: sha512-9aEbYZ3TbYMznPdcdr3SmIrLXwC/AKZXQeCf9Pgao5CKb8CyHuEX5jzWPTkvregvhRJHcpRO6BFoGW9ycaOkYw==}
@@ -7490,10 +7406,6 @@ packages:
     resolution: {integrity: sha512-Bq3SmSpyFHaWjPk8If9yc6svM8c56dB5BAtW4Qbw5jHTwwXXcTLoRMkpDJp6VL0XzlWaCHTXrkFURMYmD0sLqg==}
     engines: {node: '>=12'}
 
-  ansi-regex@6.6.0:
-    resolution: {integrity: sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g==}
-    engines: {node: '>=12'}
-
   ansi-styles@4.3.0:
     resolution: {integrity: sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg==}
     engines: {node: '>=8'}
@@ -8020,9 +7932,6 @@ packages:
 
   change-case@4.1.2:
     resolution: {integrity: sha512-bSxY2ws9OtviILG1EiY5K7NNxkqg/JnRnFxLtKQ96JaviiIxi7djMrSd0ECT9AC+lttClmYwKw53BWpOMblo7A==}
-
-  change-case@5.4.4:
-    resolution: {integrity: sha512-HRQyTk2/YPEkt9TnUPbOpr64Uw3KOicFWPVBb+xiHvd6eBx/qPr9xqfBFDT8P2vWsvvz4jbEkfDe71W3VyNu2w==}
 
   char-regex@1.0.2:
     resolution: {integrity: sha512-kWWXztvZ5SBQV+eRgKFeh8q5sLuZY2+8WUIzlxWVTg+oGwY14qylx1KbKzHd8P6ZYkAg0xyIDU9JMHhyJMZ1jw==}
@@ -9119,11 +9028,6 @@ packages:
     resolution: {integrity: sha512-nI4U3TottKAcAD9LLud4Cb7b2QztQMUEfHbvhTH09bqXTxnSie8WnjPALV/WMCrJZ6UV/qHJ6L03OqO3LcdYZw==}
     engines: {node: '>=12'}
 
-  dotenv@18.0.10:
-    resolution: {integrity: sha512-89FAA1xchzK2mxVWdr5F/0rldwiueXs6zJM86rO66EzekR1iBdiXRthyG+m5GvkJaFH3C2LESzamTkgndmLT2A==}
-    engines: {node: '>=12'}
-    hasBin: true
-
   dts-bundle-generator@9.5.1:
     resolution: {integrity: sha512-DxpJOb2FNnEyOzMkG11sxO2dmxPjthoVWxfKqWYJ/bI/rT1rvTMktF5EKjAYrRZu6Z6t3NhOUZ0sZ5ZXevOfbA==}
     engines: {node: '>=14.0.0'}
@@ -10127,9 +10031,6 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
-  grapheme-splitter@1.0.4:
-    resolution: {integrity: sha512-bzh50DW9kTPM00T8y4o8vQg89Di9oLJVLW/KaOGIXJWP/iqCN6WKYkbNOF04vFLJhwcpYUh9ydh/+5vpOqV4YQ==}
-
   graphql-request@6.1.0:
     resolution: {integrity: sha512-p+XPfS4q7aIpKVcgmnZKhMNqhltk20hfXtkaIkTfjjmiKMJ5xrt5c743cL03y/K7y1rg3WrIC49xGiEQ4mxdNw==}
     peerDependencies:
@@ -10310,9 +10211,6 @@ packages:
   html-encoding-sniffer@7.0.0:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
     engines: {node: ^22.13.0 || >=24.0.0}
-
-  html-entities@2.6.3:
-    resolution: {integrity: sha512-48AzGsAcrhfx/6AUGaUYo80i3LGMIJdKobWL1A2LUv7jA+aFy/bL+9cMppN0ovSWDuqqZkKp43p1elFE68EH9g==}
 
   html-escaper@2.0.2:
     resolution: {integrity: sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==}
@@ -11103,9 +11001,6 @@ packages:
   json-stringify-nice@1.1.4:
     resolution: {integrity: sha512-5Z5RFW63yxReJ7vANgW6eZFGWaQvnPE3WNmZoOJrSkGju2etKA2L5rrOa1sm877TVTFt57A80BH1bArcmlLfPw==}
 
-  json-stringify-safe@5.0.1:
-    resolution: {integrity: sha512-ZClg6AaYvamvYEE82d3Iyd3vSSIjQ+odgjaTzRuO3s7toCdFKczob2i0zCh7JE8kWn17yvAWhUVxvqGwUalsRA==}
-
   json5@2.2.3:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
     engines: {node: '>=6'}
@@ -11425,9 +11320,6 @@ packages:
   lodash.debounce@4.0.8:
     resolution: {integrity: sha512-FT1yDzDYEoYWhnSGnpE/4Kj1fLZkDFyqRb7fNt6FdYOSxlUWAtp42Eh6Wb0rGIv/m9Bgo7x4GhQbm5Ys4SG5ow==}
 
-  lodash.flattendeep@4.4.0:
-    resolution: {integrity: sha512-uHaJFihxmJcEX3kT4I23ABqKKalJ/zDrDg0lsFtc1h+3uw49SIJ5beyhx5ExVRti3AvKoOJngIj7xz3oylPdWQ==}
-
   lodash.memoize@4.1.2:
     resolution: {integrity: sha512-t7j+NzmgnQzTAYXcsHYLgimltOV1MXHtlOWf6GjL9Kj8GK5FInw5JotxvbOs+IvV1/Dzo04/fCGfLVs7aXb4Ag==}
 
@@ -11437,14 +11329,8 @@ packages:
   lodash.mergewith@4.6.2:
     resolution: {integrity: sha512-GK3g5RPZWTRSeLSpgP8Xhra+pnjBC56q9FZYe1d5RN3TJ35dbkGy3YqBSMbyCrlbi+CM9Z3Jk5yTL7RCsqboyQ==}
 
-  lodash.pickby@4.6.0:
-    resolution: {integrity: sha512-AZV+GsS/6ckvPOVQPXSiFFacKvKB4kOQu6ynt9wz0F3LO4R9Ij4K1ddYsIytDpSgLz88JHd9P+oaLeej5/Sl7Q==}
-
   lodash.sortby@4.7.0:
     resolution: {integrity: sha512-HDWXG8isMntAyRF5vZ7xKuEvOhT4AhlRt/3czTSjvGUxjYCBVRQY48ViDHyfYz9VIoBkW4TMGQNapx+l3RUwdA==}
-
-  lodash.union@4.6.0:
-    resolution: {integrity: sha512-c4pB2CdGrGdjMKYLA+XiRDO7Y0PRQbm/Gzg8qMj+QH+pFVAoTp5sBpO0odL3FjoPCGjK96p6qsP+yQoiLoOBcw==}
 
   lodash.uniq@4.5.0:
     resolution: {integrity: sha512-xfBaXQd9ryd9dlSDvnvI0lvxfLJlYAZzXomUYzLKtUeOQvOP5piqAWuGtrhWeqaXK9hhoM/iyJc5AV+XfsX3HQ==}
@@ -13577,8 +13463,8 @@ packages:
       acorn:
         optional: true
 
-  recast@0.25.4:
-    resolution: {integrity: sha512-XEp3384fv6la3uJqisTKE0rU1KaZsgAFeK9zsqE0a36USUD9gKrxvRhxS9Q6GLV/1FeMzJfkzRThIPnCT4eJhw==}
+  recast@0.25.5:
+    resolution: {integrity: sha512-/CPot81R7MdauLCGWHISWJnhHncFKX/L0oKP8ndISOv2bTWPgQ78s1NnUEKV3T35WMrzTuPpj4B7Ut/xlehgLQ==}
     engines: {node: '>= 22'}
     peerDependencies:
       acorn: '>=6.0.0'
@@ -14187,10 +14073,6 @@ packages:
     resolution: {integrity: sha512-9aFKBzcyKkQ5eedwGMrTWCyrTzceSK9S42MwmJzZmupJVz5IuKyQEaoZ8mciRU93klKIlsjdVXSEJtEYcNpk7A==}
     engines: {node: '>=22'}
 
-  split2@4.2.0:
-    resolution: {integrity: sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==}
-    engines: {node: '>= 10.x'}
-
   sprintf-js@1.0.3:
     resolution: {integrity: sha512-D9cPgkvLlV3t3IzL0D0YLvGA9Ahk4PcvVwUbN0dSGr1aP0Nrt4AEnTUbuGvquEC0mA64Gqt1fzirlRs5ibXx8g==}
 
@@ -14307,10 +14189,6 @@ packages:
   strip-ansi@7.2.0:
     resolution: {integrity: sha512-yDPMNjp4WyfYBkHnjIRLfca1i6KMyGCtsVgoKe/z1+6vukgaENdgGBZt+ZmKPc4gavvEZ5OgHfHdrazhgNyG7w==}
     engines: {node: '>=12'}
-
-  strip-ansi@8.0.0:
-    resolution: {integrity: sha512-HL8cqzg8I2iYft531b/tX01rPHMOyugY6ho03UonjC60n/muvilCNmjAFurGHNuXRHec/ZTWA1Dxh/1hSs6LVQ==}
-    engines: {node: '>=22'}
 
   strip-bom-string@1.0.0:
     resolution: {integrity: sha512-uCC2VHvQRYu+lMh4My/sFNmF2klFymLX1wHJeXnbEJERpV/ZsVuonzerjfrGpIGF7LBVa1O7i9kjiWvJiFck8g==}
@@ -16188,7 +16066,7 @@ snapshots:
 
   '@babel/helper-annotate-as-pure@7.27.3':
     dependencies:
-      '@babel/types': 7.29.20
+      '@babel/types': 7.29.8
 
   '@babel/helper-compilation-targets@7.29.7':
     dependencies:
@@ -16241,14 +16119,14 @@ snapshots:
   '@babel/helper-module-imports@7.27.1(supports-color@11.0.0)':
     dependencies:
       '@babel/traverse': 7.29.8(supports-color@11.0.0)
-      '@babel/types': 7.29.20
+      '@babel/types': 7.29.8
     transitivePeerDependencies:
       - supports-color
 
   '@babel/helper-module-imports@7.27.1(supports-color@8.1.1)':
     dependencies:
       '@babel/traverse': 7.29.8(supports-color@8.1.1)
-      '@babel/types': 7.29.20
+      '@babel/types': 7.29.8
     transitivePeerDependencies:
       - supports-color
 
@@ -16605,7 +16483,7 @@ snapshots:
       '@babel/core': 7.29.7(supports-color@11.0.0)
       '@babel/helper-module-transforms': 7.29.7(@babel/core@7.29.7(supports-color@11.0.0))(supports-color@11.0.0)
       '@babel/helper-plugin-utils': 7.28.6
-      '@babel/helper-validator-identifier': 7.29.20
+      '@babel/helper-validator-identifier': 7.29.7
       '@babel/traverse': 7.29.8(supports-color@11.0.0)
     transitivePeerDependencies:
       - supports-color
@@ -20669,7 +20547,7 @@ snapshots:
 
   '@types/babel__core@7.20.5':
     dependencies:
-      '@babel/parser': 7.29.9
+      '@babel/parser': 7.29.21
       '@babel/types': 7.29.8
       '@types/babel__generator': 7.27.0
       '@types/babel__template': 7.4.4
@@ -20953,18 +20831,6 @@ snapshots:
     dependencies:
       '@types/lodash': 4.17.19
 
-  '@types/lodash.flattendeep@4.4.9':
-    dependencies:
-      '@types/lodash': 4.17.19
-
-  '@types/lodash.pickby@4.6.9':
-    dependencies:
-      '@types/lodash': 4.17.19
-
-  '@types/lodash.union@4.6.9':
-    dependencies:
-      '@types/lodash': 4.17.19
-
   '@types/lodash@4.17.19': {}
 
   '@types/mdast@4.0.4':
@@ -21094,10 +20960,6 @@ snapshots:
   '@types/sinonjs__fake-timers@15.0.1': {}
 
   '@types/sockjs@0.3.36':
-    dependencies:
-      '@types/node': 22.20.8
-
-  '@types/split2@4.2.3':
     dependencies:
       '@types/node': 22.20.8
 
@@ -21409,7 +21271,7 @@ snapshots:
 
   '@vue/compiler-core@3.5.17':
     dependencies:
-      '@babel/parser': 7.29.9
+      '@babel/parser': 7.29.21
       '@vue/shared': 3.5.17
       entities: 4.5.0
       estree-walker: 2.0.2
@@ -21879,8 +21741,6 @@ snapshots:
   ansi-regex@5.0.1: {}
 
   ansi-regex@6.2.2: {}
-
-  ansi-regex@6.6.0: {}
 
   ansi-styles@4.3.0:
     dependencies:
@@ -22523,7 +22383,7 @@ snapshots:
       '@babel/parser': 7.29.21
       camelcase: 9.0.0
       cddl: 0.23.0
-      recast: 0.25.4(acorn@8.19.2)
+      recast: 0.25.5(acorn@8.19.2)
       yargs: 18.2.1
     transitivePeerDependencies:
       - acorn
@@ -22558,8 +22418,6 @@ snapshots:
       sentence-case: 3.0.4
       snake-case: 3.0.4
       tslib: 2.9.1
-
-  change-case@5.4.4: {}
 
   char-regex@1.0.2: {}
 
@@ -23769,8 +23627,6 @@ snapshots:
   dotenv@17.4.2:
     optional: true
 
-  dotenv@18.0.10: {}
-
   dts-bundle-generator@9.5.1:
     dependencies:
       typescript: 6.0.3
@@ -24919,8 +24775,6 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
-  grapheme-splitter@1.0.4: {}
-
   graphql-request@6.1.0(encoding@0.1.13)(graphql@16.11.0):
     dependencies:
       '@graphql-typed-document-node/core': 3.2.0(graphql@16.11.0)
@@ -25242,8 +25096,6 @@ snapshots:
       '@exodus/bytes': 1.16.0(@noble/hashes@1.8.0)
     transitivePeerDependencies:
       - '@noble/hashes'
-
-  html-entities@2.6.3: {}
 
   html-escaper@2.0.2: {}
 
@@ -26029,8 +25881,6 @@ snapshots:
 
   json-stringify-nice@1.1.4: {}
 
-  json-stringify-safe@5.0.1: {}
-
   json5@2.2.3: {}
 
   jsonc-parser@3.3.1: {}
@@ -26416,19 +26266,13 @@ snapshots:
 
   lodash.debounce@4.0.8: {}
 
-  lodash.flattendeep@4.4.0: {}
-
   lodash.memoize@4.1.2: {}
 
   lodash.merge@4.6.2: {}
 
   lodash.mergewith@4.6.2: {}
 
-  lodash.pickby@4.6.0: {}
-
   lodash.sortby@4.7.0: {}
-
-  lodash.union@4.6.0: {}
 
   lodash.uniq@4.5.0: {}
 
@@ -29195,7 +29039,7 @@ snapshots:
     optionalDependencies:
       acorn: 8.19.2
 
-  recast@0.25.4(acorn@8.19.2):
+  recast@0.25.5(acorn@8.19.2):
     dependencies:
       '@babel/parser': 7.29.8
       ast-types: 0.16.1
@@ -30000,8 +29844,6 @@ snapshots:
       image-ssim: 0.2.0
       jpeg-js: 0.4.4
 
-  split2@4.2.0: {}
-
   sprintf-js@1.0.3: {}
 
   sprintf-js@1.1.3: {}
@@ -30121,10 +29963,6 @@ snapshots:
   strip-ansi@7.2.0:
     dependencies:
       ansi-regex: 6.2.2
-
-  strip-ansi@8.0.0:
-    dependencies:
-      ansi-regex: 6.6.0
 
   strip-bom-string@1.0.0: {}
 

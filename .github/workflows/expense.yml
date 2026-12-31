@@ -36,17 +36,27 @@ on:
           - '1000'
 
 jobs:
-  authorize:
-    name: Authorize Actor
-    uses: ./.github/workflows/authorize-committee.yml
-    secrets: inherit
   expense:
     permissions:
       contents: write
       id-token: write
-    needs: [authorize]
     runs-on: ubuntu-latest
     steps:
+      # Runs in this job, not in a separate one, so that "Re-run failed jobs"
+      # checks whoever started the re-run. The Technical Steering Committee is
+      # the only team with the admin role on this repository (org owners have
+      # it too), and the default token can read repository roles.
+      - name: Require repository admin (Technical Steering Committee)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .role_name)
+          if [ "$role" != "admin" ]; then
+            echo "::error::$ACTOR is not allowed to run this workflow (repository role: $role)"
+            exit 1
+          fi
+          echo "$ACTOR is authorized (repository role: $role)"
       - name: Run Expense Flow
         uses: webdriverio/expense-action@v1
         with:

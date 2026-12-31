@@ -7,7 +7,7 @@ import { startWebDriver } from './startWebDriver.js'
 import { initializeLauncherService, initializeWorkerService } from './initializeServices.js'
 import {
     commandCallStructure, isValidParameter, getArgumentType, safeImport,
-    isFunctionAsync, transformCommandLogResult, sleep, isAppiumCapability,
+    isFunctionAsync, transformCommandLogResult, sleep, kebabCase, isAppiumCapability,
     userImport, getBrowserObject, enableFileLogging, specFilePath,
 } from './utils.js'
 import { wrapCommand, executeHooksWithArgs, executeAsync, chainElementPromise, ELEMENT_ARRAY_WRAP, registerElementArrayFactory, ELEMENT_ARRAY_COMMANDS, setCommandHookStore, unwrapCommand } from './shim.js'
@@ -41,6 +41,7 @@ export {
     getArgumentType,
     safeImport,
     sleep,
+    kebabCase,
     isAppiumCapability,
     userImport,
     getBrowserObject,

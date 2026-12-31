@@ -1,6 +1,6 @@
 {
   "name": "@wdio/utils",
-  "version": "10.2.0",
+  "version": "10.3.0",
   "description": "A WDIO helper utility to provide several utility functions used across the project.",
   "author": "Christian Bromann <mail@bromann.dev>",
   "homepage": "https://github.com/webdriverio/webdriverio/tree/main/packages/wdio-utils",
@@ -38,11 +38,9 @@
   },
   "dependencies": {
     "@puppeteer/browsers": "^3.2.1",
-    "@types/split2": "^4.2.3",
     "@wdio/logger": "workspace:*",
     "@wdio/types": "workspace:*",
     "aria-query": "^5.3.2",
-    "decamelize": "^7.0.0",
     "deepmerge-ts": "^9.0.0",
     "edgedriver": "^8.1.0",
     "electron-to-chromium": "^1.5.439",
@@ -51,9 +49,7 @@
     "import-meta-resolve": "^4.0.0",
     "locate-app": "^2.2.24",
     "mitt": "^3.0.1",
-    "safaridriver": "^3.1.0",
-    "split2": "^4.2.0",
-    "wait-port": "^1.1.0"
+    "safaridriver": "^3.1.0"
   },
   "publishConfig": {
     "access": "public"

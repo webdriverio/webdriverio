@@ -19,7 +19,6 @@ vi.mock('@wdio/utils', () => import(path.join(process.cwd(), '__mocks__', '@wdio
 vi.mock('@wdio/utils/node', () => import(path.join(process.cwd(), '__mocks__', '@wdio/utils/node')))
 vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdio/logger')))
 vi.mock('fs')
-vi.mock('wait-port')
 vi.mock('ws')
 vi.mock('fetch')
 
