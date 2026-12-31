@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 
 import logger from '@wdio/logger'
+import getPort from 'get-port'
 
+import { checkBinary } from '../deps.js'
 import { SessionError } from '../errors.js'
 import type { CloudProviderId } from './cloud.js'
 
@@ -44,6 +46,41 @@ interface BrowserStackLocal {
 }
 type BrowserStackLocalCtor = new () => BrowserStackLocal
 
+interface SauceConnectInstance {
+    close: () => Promise<unknown>
+}
+type SauceLabsCtor = new (opts: { user: string, key: string, region?: string }) => {
+    startSauceConnect: (opts: Record<string, unknown>) => Promise<SauceConnectInstance>
+}
+type SauceLabsModule = { default: SauceLabsCtor & { default?: SauceLabsCtor } }
+
+interface TestingBotTunnel {
+    close: (cb: () => void) => void
+    exitCode: number | null
+    signalCode: string | null
+}
+type TestingBotLauncher = (opts: Record<string, unknown>, cb: (err: Error | null, tunnel?: TestingBotTunnel) => void) => void
+
+type LambdaTunnelCtor = new () => {
+    start: (opts: Record<string, unknown>) => Promise<unknown>
+    stop: () => Promise<unknown>
+    proc?: { exitCode: number | null, signalCode: string | null, kill: () => void }
+}
+
+const SAUCE_START_TRIALS = 3
+
+function errorText (err: unknown) {
+    if (err instanceof Error) {
+        return err.message
+    }
+    const message = (err as { message?: unknown } | null)?.message
+    return typeof message === 'string' ? message : JSON.stringify(err)
+}
+
+function startFailed (label: string, err: unknown) {
+    return new SessionError('SESSION_START_FAILED', `${label} failed to start: ${errorText(err)}`, { cause: err })
+}
+
 const STARTERS: Partial<Record<CloudProviderId, Starter>> = {
     browserstack: {
         start: async (plan, creds) => {
@@ -71,6 +108,67 @@ const STARTERS: Partial<Record<CloudProviderId, Starter>> = {
                 throw new SessionError('SESSION_START_FAILED', `BrowserStack Local failed to start: ${(err as Error).message}`, { cause: err })
             }
             return { stop: () => new Promise((resolve) => client.stop(() => resolve())) }
+        }
+    },
+    saucelabs: {
+        start: async (plan, creds) => {
+            const mod = await import(pathToFileURL(plan.entry).href) as SauceLabsModule
+            const SauceLabs = mod.default.default ?? mod.default
+            const api = new SauceLabs({ user: creds.user, key: creds.key, region: plan.region })
+            const apiAddress = `:${await getPort()}`
+            for (let attempt = 1; ; attempt++) {
+                try {
+                    const instance = await api.startSauceConnect({ tunnelName: plan.name, apiAddress, metadata: 'runner=wdio-session', logger: (output: string) => log.debug(output) })
+                    return { stop: async () => { await instance.close() } }
+                } catch (err) {
+                    /**
+                     * same retry rule as @wdio/sauce-service: only a racing ENOENT, see node-saucelabs#86
+                     */
+                    if (!(err instanceof Error && err.message.includes('ENOENT')) || attempt >= SAUCE_START_TRIALS) {
+                        throw startFailed('Sauce Connect', err)
+                    }
+                }
+            }
+        }
+    },
+    testingbot: {
+        start: async (plan, creds) => {
+            checkBinary('java', { feature: 'open a TestingBot tunnel', install: ['Install Java 17 or newer'] })
+            const mod = await import(pathToFileURL(plan.entry).href) as { default: TestingBotLauncher }
+            const sePort = await getPort()
+            const metricsPort = await getPort({ exclude: [sePort] })
+            const tunnel = await new Promise<TestingBotTunnel>((resolve, reject) => mod.default({ apiKey: creds.user, apiSecret: creds.key, 'tunnel-identifier': plan.name, 'se-port': sePort, metricsPort }, (err, started) => err ? reject(err) : resolve(started as TestingBotTunnel)))
+                // the launcher rejects on a ready timeout without returning the child, so that tunnel is only cleaned up when the process exits (upstream limitation)
+                .catch((err) => { throw startFailed('TestingBot Tunnel', err) })
+            return {
+                stop: () => new Promise<void>((resolve) => {
+                    if (tunnel.exitCode !== null || tunnel.signalCode !== null) {
+                        return resolve()
+                    }
+                    tunnel.close(() => resolve())
+                })
+            }
+        }
+    },
+    testmu: {
+        start: async (plan, creds) => {
+            const mod = await import(pathToFileURL(plan.entry).href) as { default: LambdaTunnelCtor }
+            const tunnel = new mod.default()
+            const cleanup = async () => {
+                await tunnel.stop().catch(() => {})
+                if (tunnel.proc && tunnel.proc.exitCode === null && tunnel.proc.signalCode === null) {
+                    tunnel.proc.kill()
+                }
+            }
+            const started = await tunnel.start({ user: creds.user, key: creds.key, tunnelName: plan.name }).catch(async (err) => {
+                await cleanup()
+                throw startFailed('LambdaTest Tunnel', err)
+            })
+            if (started !== true) {
+                await cleanup()
+                throw new SessionError('SESSION_START_FAILED', 'LambdaTest Tunnel did not start.')
+            }
+            return { stop: async () => { await tunnel.stop() } }
         }
     }
 }

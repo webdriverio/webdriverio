@@ -87,7 +87,7 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
         optionsKey: 'sauce:options',
         userField: 'username',
         keyField: 'accessKey',
-        tunnelPackage: 'saucectl',
+        tunnelPackage: 'saucelabs',
         hub: (region) => ({ protocol: 'https', hostname: `ondemand.${region}.saucelabs.com`, port: 443, path: '/wd/hub' }),
         upload: (region, filename) => ({
             url: `https://api.${region}.saucelabs.com/v1/storage/upload`,
@@ -309,7 +309,7 @@ function optionFields (provider: Provider, args: OpenArgs, creds: { user: string
             options.build = build
         }
         if (useTunnel && tunnelName) {
-            options.tunnelIdentifier = tunnelName
+            options['tunnel-identifier'] = tunnelName
         }
     } else {
         options.w3c = true
@@ -389,17 +389,15 @@ export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: N
     const starting = useTunnel && !external
     const explicitName = typeof args.tunnelName === 'string' && args.tunnelName ? args.tunnelName : undefined
     const valueName = !external && tunnelValue && tunnelValue !== 'true' ? tunnelValue : undefined
-    const generatedName = starting && provider.id === 'browserstack' && !explicitName && !valueName
+    const generatedName = starting && !explicitName && !valueName
     const tunnelName = explicitName || valueName || (generatedName ? defaultTunnelName() : undefined)
-    if (starting && provider.id === 'browserstack') {
+    if (starting) {
         const entry = await requirePackage(provider.tunnelPackage, {
             cwd: plan.cwd,
             feature: `open a ${provider.label} tunnel`,
             from: import.meta.url
         })
-        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName!, force: args.tunnelForce === true, generatedName }
-    } else if (starting) {
-        plan.notes.push(`Start the ${provider.tunnelPackage} tunnel${tunnelName ? ` "${tunnelName}"` : ''} before this session, or pass --tunnel external once it is running.`)
+        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName!, force: args.tunnelForce === true, generatedName, region: provider.id === 'saucelabs' ? region : undefined }
     }
     if (provider.id !== 'browserstack' && args.tunnelForce === true) {
         plan.notes.push('--tunnel-force only applies to BrowserStack and has no effect here.')

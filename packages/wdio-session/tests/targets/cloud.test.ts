@@ -103,17 +103,20 @@ describe('cloud providers', () => {
             package: 'browserstack-local'
         })
 
-        const sauce = await plan({ target: 'chrome', provider: 'saucelabs', tunnel: 'ci' })
-        expect(sauce.capabilities).toMatchObject({ 'sauce:options': { tunnelName: 'ci' } })
-        expect(sauce.notes.join('\n')).toContain('saucectl')
+        await expect(plan({ target: 'chrome', provider: 'saucelabs', tunnel: 'ci' })).rejects.toMatchObject({
+            code: 'MISSING_DEPENDENCY',
+            package: 'saucelabs'
+        })
     })
 
-    it('names a BrowserStack tunnel by default and honours an explicit name and force', async () => {
+    it('names each provider tunnel by default and honours an explicit name and force', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-cloud-tunnel-'))
-        const pkg = path.join(dir, 'node_modules', 'browserstack-local')
-        fs.mkdirSync(pkg, { recursive: true })
-        fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name: 'browserstack-local', main: 'index.js' }))
-        fs.writeFileSync(path.join(pkg, 'index.js'), 'module.exports = {}\n')
+        for (const name of ['browserstack-local', 'saucelabs', 'testingbot-tunnel-launcher', '@lambdatest/node-tunnel']) {
+            const pkg = path.join(dir, 'node_modules', name)
+            fs.mkdirSync(pkg, { recursive: true })
+            fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name, main: 'index.js' }))
+            fs.writeFileSync(path.join(pkg, 'index.js'), 'module.exports = {}\n')
+        }
         try {
             const generated = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true' }, { ...ctx, cwd: dir, env })
             expect(generated.tunnel?.name).toMatch(/^wdio-session-[0-9a-f]{8}$/)
@@ -130,7 +133,22 @@ describe('cloud providers', () => {
             expect(external.capabilities['bstack:options']).not.toHaveProperty('localIdentifier')
 
             const sauce = await buildPlan({ target: 'chrome', provider: 'saucelabs', tunnel: 'true' }, { ...ctx, cwd: dir, env })
-            expect(sauce.capabilities).not.toMatchObject({ 'sauce:options': { tunnelName: expect.anything() } })
+            expect(sauce.tunnel).toMatchObject({ package: 'saucelabs', region: 'us-west-1', generatedName: true, name: expect.stringMatching(/^wdio-session-[0-9a-f]{8}$/) })
+            expect(sauce.capabilities).toMatchObject({ 'sauce:options': { tunnelName: sauce.tunnel?.name } })
+            expect(sauce.notes.join('\n')).not.toContain('Start the')
+
+            const testingbot = await buildPlan({ target: 'chrome', provider: 'testingbot', tunnel: 'true' }, { ...ctx, cwd: dir, env })
+            expect(testingbot.tunnel).toMatchObject({ package: 'testingbot-tunnel-launcher', generatedName: true })
+            expect(testingbot.capabilities).toMatchObject({ 'tb:options': { 'tunnel-identifier': testingbot.tunnel?.name } })
+
+            const testmu = await buildPlan({ target: 'chrome', provider: 'testmu', tunnel: 'true' }, { ...ctx, cwd: dir, env })
+            expect(testmu.tunnel).toMatchObject({ package: '@lambdatest/node-tunnel', generatedName: true })
+            expect(testmu.capabilities).toMatchObject({ 'LT:Options': { tunnel: true, tunnelName: testmu.tunnel?.name } })
+
+            await expect(plan({ target: 'chrome', provider: 'testingbot', tunnel: 'true' })).rejects.toMatchObject({
+                code: 'MISSING_DEPENDENCY',
+                package: 'testingbot-tunnel-launcher'
+            })
         } finally {
             fs.rmSync(dir, { recursive: true, force: true })
         }
