@@ -79,8 +79,8 @@ If the process that starts the run has a `TRACEPARENT` variable, as a CI job can
 Neither has an `otel` option. Record a manifest during the run, then push it with the CLI.
 
 1. Set the mode. `telemetry` writes the manifest only. `trace` writes zips and the manifest.
-   - Nightwatch: `globals: nightwatchDevtools({ mode: 'telemetry' })`. In trace mode, set `emitArtifactsManifest: true`; it is opt-in there.
-   - Selenium: `DevTools.configure({ mode: 'telemetry' })`, from `@wdio/selenium-devtools`. In trace mode, set `emitArtifactsManifest: true` unless an Allure runtime enables it.
+   - Nightwatch: `globals: nightwatchDevtools({ mode: 'telemetry' })`. In trace mode, set `emitArtifactsManifest: true`; the manifest is opt-in there. For action spans, Cucumber also needs `traceGranularity: 'test'`. Keep `describe`/`it` and exports-object tests at the default granularity; those tests then get root spans only. Nightwatch runs their per-test hooks once per module, so `'test'` writes one slice keyed to the first test.
+   - Selenium: `DevTools.configure({ mode: 'telemetry' })`, from `@wdio/selenium-devtools`. In trace mode, set `traceGranularity: 'test'` and `emitArtifactsManifest: true` unless an Allure runtime enables the manifest.
 2. Push after the run. Leave the glob unquoted, so the shell expands it:
 
 ```sh
