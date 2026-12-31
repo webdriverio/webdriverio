@@ -6,13 +6,14 @@ import logger from '@wdio/logger'
 import { initializeWorkerService, initializePlugin, executeHooksWithArgs, sleep, specFilePath, TimingTracker } from '@wdio/utils'
 import { ConfigParser } from '@wdio/config/node'
 import { _setGlobal } from '@wdio/globals'
-import { expect, setDefaultOptions, getDefaultOptions, wdioCustomMatchers, SnapshotService, SoftAssertionService } from 'expect-webdriverio'
+import { expect, setDefaultOptions, getDefaultOptions, wdioCustomMatchers, SnapshotService } from 'expect-webdriverio'
 import { attach, PARALLEL_CONTEXT_STORE_KEY } from 'webdriverio'
 import type { Browser, Selector } from 'webdriverio'
 import type { Options, Capabilities, CustomCommands } from '@wdio/types'
 
 import BrowserFramework from './browser.js'
 import BaseReporter from './reporter.js'
+import { RunnerSoftAssertionService } from './softAssertions.js'
 import { sendToParent } from './ipc.js'
 import { initializeInstance, getInstancesData } from './utils.js'
 import type {
@@ -259,7 +260,7 @@ export default class Runner extends EventEmitter {
         /**
          * add built-in services
          */
-        const softAssertionService = new SoftAssertionService({
+        const softAssertionService = new RunnerSoftAssertionService({
             autoAssertOnTestEnd: this._config.autoAssertOnTestEnd ?? true
         })
 

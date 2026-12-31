@@ -1026,6 +1026,30 @@ describe('CucumberAdapter', () => {
         )
     })
 
+    describe('an error that an afterStep service sets on the result', () => {
+        const error = new Error('1 soft assertion failure')
+        const runAfterStep = async (status: string, config = {}) => {
+            const adapter = await CucumberAdapter.init!('0-0', { cucumberOpts: { format: [] } }, ['/foo/bar'], {}, {}, {}, false, 'progress')
+            const AfterStep = vi.fn()
+            const methods = { BeforeAll: vi.fn(), Before: vi.fn(), BeforeStep: vi.fn(), AfterStep, After: vi.fn(), AfterAll: vi.fn() }
+            adapter.addWdioHooks({ afterStep: [], ...config } as any, { methods } as any)
+            vi.mocked(executeHooksWithArgs).mockImplementationOnce(async (_, __, args: any) => {
+                args[2].error = error
+                return []
+            })
+            return AfterStep.mock.calls[0][0].call({}, { pickle: 'scenario', pickleStep: 'step', result: { status } })
+        }
+
+        it('fails a passed step', async () => {
+            await expect(runAfterStep('PASSED')).rejects.toBe(error)
+        })
+
+        it('is ignored for a failed step and without autoAssertOnTestEnd', async () => {
+            await expect(runAfterStep('FAILED')).resolves.toBeUndefined()
+            await expect(runAfterStep('PASSED', { autoAssertOnTestEnd: false })).resolves.toBeUndefined()
+        })
+    })
+
     it('can run when filtering by tag at Feature level', async () => {
         const adapter = await CucumberAdapter.init!(
             '0-0',

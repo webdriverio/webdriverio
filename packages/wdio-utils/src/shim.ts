@@ -760,6 +760,17 @@ function withAttempt (err: Error, attempt: number, totalAttempts: number) {
     return err
 }
 
+let onTestRetry: (() => void) | undefined
+
+/**
+ * Set a function that is called before a test or step runs again for a WebdriverIO retry.
+ * `beforeTest` and `afterTest` are called once for all attempts, so state that belongs to
+ * one attempt (e.g. its soft assertion failures) has to be reset here.
+ */
+export function setTestRetryListener (listener: (() => void) | undefined) {
+    onTestRetry = listener
+}
+
 /**
  * execute test or hook asynchronously
  *
@@ -901,6 +912,7 @@ export async function executeAsync(
         }
         if (retries.limit > retries.attempts && !mochaTimedOut) {
             retries.attempts++
+            onTestRetry?.()
             return await executeAsync.call(this, fn, retries, args, timeout, title)
         }
 

@@ -1644,6 +1644,30 @@ const severeErrorTest = async () => {
 }
 
 /**
+ * a failed `expect.soft` fails its test or step, but not a retry that passes
+ */
+const softAssertions = async () => {
+    const logFile = path.resolve(__dirname, 'helpers', 'soft-assertions.log')
+    const run = async (framework, spec, args = {}) => {
+        await fs.rm(logFile, { force: true })
+        const hasFailed = await launch(
+            `softAssertions (${framework})`,
+            path.resolve(__dirname, 'helpers', 'soft-assertions.conf.js'),
+            { framework, specs: [path.resolve(__dirname, ...spec)], ...args }
+        ).then(() => false, () => true)
+        return { hasFailed, failures: Number(await fs.readFile(logFile, 'utf-8')) }
+    }
+
+    const mochaSpec = ['mocha', 'soft-assertions.js']
+    const feature = ['cucumber', 'soft-assertions', 'soft-assertions.feature']
+    assert.deepEqual(await run('mocha', mochaSpec), { hasFailed: true, failures: 1 })
+    assert.deepEqual(await run('cucumber', feature), { hasFailed: true, failures: 1 })
+    assert.deepEqual(await run('mocha', mochaSpec, { autoAssertOnTestEnd: false }), { hasFailed: false, failures: 0 })
+    assert.deepEqual(await run('cucumber', feature, { autoAssertOnTestEnd: false }), { hasFailed: false, failures: 0 })
+    await fs.rm(logFile, { force: true })
+}
+
+/**
  * test usage of globals package
  */
 const nonGlobalTestrunner = async () => {
@@ -2197,6 +2221,7 @@ const jasmineAfterHookArgsValidation = async () => {
         htmlReporterCucumber,
         htmlReporterCjs,
         severeErrorTest,
+        softAssertions,
         nonGlobalTestrunner,
         mochaHooksTestrunner,
         runSpecsWithFlagAllPassed,

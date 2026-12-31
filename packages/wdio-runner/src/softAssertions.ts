@@ -1,0 +1,28 @@
+import { SoftAssertService, SoftAssertionService } from 'expect-webdriverio'
+
+import { setTestRetryListener } from '@wdio/utils'
+import type { Frameworks } from '@wdio/types'
+
+/**
+ * The service keeps the soft failures of a test or step that failed for another reason, as it
+ * only asserts passed ones. Drop them when it runs again, else a retry that passes fails with
+ * the soft failures of an earlier attempt.
+ */
+const clearFailures = () => SoftAssertService.getInstance().clearFailures()
+
+export class RunnerSoftAssertionService extends SoftAssertionService {
+    constructor (options: ConstructorParameters<typeof SoftAssertionService>[0]) {
+        super(options)
+        setTestRetryListener(clearFailures)
+    }
+
+    beforeTest (test: Frameworks.Test) {
+        super.beforeTest(test)
+        clearFailures()
+    }
+
+    beforeStep (...args: Parameters<SoftAssertionService['beforeStep']>) {
+        super.beforeStep(...args)
+        clearFailures()
+    }
+}

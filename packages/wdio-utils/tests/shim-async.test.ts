@@ -2,7 +2,7 @@ import path from 'node:path'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 
-import { executeHooksWithArgs, executeAsync, wrapCommand, setCommandHookStore } from '../src/shim.js'
+import { executeHooksWithArgs, executeAsync, wrapCommand, setCommandHookStore, setTestRetryListener } from '../src/shim.js'
 
 const globalAny: any = global
 
@@ -62,6 +62,23 @@ describe('executeHooksWithArgs', () => {
 })
 
 describe('executeAsync', () => {
+    it('should call the retry listener before every retry', async () => {
+        const calls: string[] = []
+        setTestRetryListener(() => calls.push('retry'))
+        try {
+            const fn = async () => {
+                calls.push('run')
+                if (calls.length < 5) {
+                    throw new Error('ups')
+                }
+            }
+            await executeAsync.call({}, fn, { limit: 3, attempts: 0 })
+            expect(calls).toEqual(['run', 'retry', 'run', 'retry', 'run'])
+        } finally {
+            setTestRetryListener(undefined)
+        }
+    })
+
     it('should pass with default values and fn returning synchronous value', async () => {
         const result = await executeAsync.call({}, async () => 'foo', { limit: 0, attempts: 0 })
         expect(result).toEqual('foo')

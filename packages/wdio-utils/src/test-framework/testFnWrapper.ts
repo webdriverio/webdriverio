@@ -207,14 +207,15 @@ export const testFrameworkFnWrapper = async function (
     const afterArgs = (identitySnapshot && identitySnapshot.length > 0)
         ? [identitySnapshot[0], ...liveAfterArgs.slice(1)]
         : liveAfterArgs
-    afterArgs.push({
+    const report: { error?: unknown, passed: boolean, [key: string]: unknown } = {
         retries,
         error,
         result,
         duration,
         passed: !error && !skip,
         skipped: skip
-    })
+    }
+    afterArgs.push(report)
 
     if (type === 'Hook' && hookName) {
         afterArgs.push(hookName)
@@ -233,11 +234,8 @@ export const testFrameworkFnWrapper = async function (
             } catch (closeErr) {
                 const closed = closeErr instanceof Error ? closeErr : new Error(String(closeErr))
                 error = closed
-                const report = afterArgs[afterArgs.length - 1] as { error?: unknown, passed?: boolean }
-                if (report && typeof report === 'object') {
-                    report.error = closed
-                    report.passed = false
-                }
+                report.error = closed
+                report.passed = false
             }
         }
     }
@@ -247,9 +245,13 @@ export const testFrameworkFnWrapper = async function (
      * A `SevereServiceError` from `afterTest` fails a test that passed. A test that failed
      * keeps its own error (also a Jasmine expectation failure, which is not thrown below),
      * and a skipped test stays skipped; the hook error is then only logged.
+     *
+     * The soft assertion service does not throw in `afterTest`, it sets the error on the report.
      */
-    const afterTestFailure = type === 'Test' && !error && !skip ? getSevereServiceError(afterResults) : undefined
-    await logHookError(`After${type}`, afterTestFailure ? afterResults.filter((result) => result !== afterTestFailure) : afterResults, cid)
+    const severeError = type === 'Test' && !error && !skip ? getSevereServiceError(afterResults) : undefined
+    const reportedError = type === 'Test' && !error && !skip && report.error instanceof Error ? report.error : undefined
+    const afterTestFailure = severeError ?? reportedError
+    await logHookError(`After${type}`, severeError ? afterResults.filter((result) => result !== severeError) : afterResults, cid)
 
     if (error && !error.matcherName) {
         throw error
