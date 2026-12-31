@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
 import url from 'node:url'
@@ -60,7 +61,10 @@ vi.mock('get-port', () => ({
 }))
 
 vi.mock('tree-kill', () => ({
-    default: vi.fn()
+    default: vi.fn((_pid: number, _signal?: string | ((error?: Error) => void), cb?: (error?: Error) => void) => {
+        const done = typeof _signal === 'function' ? _signal : cb
+        done?.()
+    })
 }))
 
 class MockProcess implements Partial<ChildProcessByStdio<null, Readable, Readable>> {
@@ -879,6 +883,12 @@ describe('Appium launcher', () => {
                 .rejects
                 .toEqual(new Error('No Appium process to redirect log stream'))
         })
+
+        test('onPrepare awaits _redirectLogStream failures', async () => {
+            const launcher = new AppiumLauncher({ logPath: './' }, [{ 'appium:deviceName': 'baz' }], {} as any)
+            launcher['_redirectLogStream'] = vi.fn().mockRejectedValue(new Error('mkdir failed'))
+            await expect(launcher.onPrepare()).rejects.toThrow('mkdir failed')
+        })
     })
 
     describe('server logging', () => {
@@ -1097,6 +1107,128 @@ describe('Appium launcher', () => {
                 ['-e', '(() => { setTimeout(() => { console.log(JSON.stringify({message: \'Appium REST http interface listener started\'})); }, 3000); })()'],
                 5000
             )).resolves.toEqual(expect.objectContaining({ spawnargs: expect.arrayContaining(['-e', expect.any(String)]) }))
+        })
+
+        const makeProcess = (pid?: number) => {
+            const proc = new EventEmitter() as EventEmitter & {
+                pid?: number
+                stdout: EventEmitter
+                stderr: EventEmitter
+                kill: ReturnType<typeof vi.fn>
+            }
+            proc.pid = pid
+            proc.stdout = new EventEmitter()
+            proc.stderr = new EventEmitter()
+            proc.kill = vi.fn()
+            return proc
+        }
+
+        test('should reject and detach listeners on spawn error', async () => {
+            const proc = makeProcess(undefined)
+            vi.mocked(spawn).mockReturnValueOnce(proc as unknown as cp.ChildProcess)
+            const mockLogWarn = vi.spyOn(log, 'warn')
+            mockLogWarn.mockClear()
+            const launcher = new AppiumLauncher({}, [], {} as any)
+            const promise = launcher['_startAppium']('nonexistent-appium', [], 2000)
+
+            const spawnErr = Object.assign(new Error('spawn nonexistent-appium ENOENT'), { code: 'ENOENT' })
+            proc.emit('error', spawnErr)
+
+            await expect(promise).rejects.toBe(spawnErr)
+            expect(proc.stdout.listenerCount('data')).toBe(0)
+            expect(proc.stderr.listenerCount('data')).toBe(0)
+            expect(proc.listenerCount('exit')).toBe(0)
+            // Keep error listener attached so late spawn/kill errors cannot crash Node.
+            expect(proc.listenerCount('error')).toBe(1)
+            expect(() => proc.emit('error', new Error('late error'))).not.toThrow()
+            expect(mockLogWarn).toHaveBeenCalledWith(expect.stringContaining('after startup settled: late error'))
+            mockLogWarn.mockRestore()
+        })
+
+        test('should kill orphaned process tree and detach listeners on startup timeout', async () => {
+            const proc = makeProcess(4321)
+            vi.mocked(spawn).mockReturnValueOnce(proc as unknown as cp.ChildProcess)
+            vi.mocked(treeKill).mockClear()
+            vi.mocked(treeKill).mockImplementationOnce((_pid, _signal, cb) => {
+                cb?.()
+                return undefined
+            })
+            const launcher = new AppiumLauncher({}, [], {} as any)
+
+            await expect(launcher['_startAppium']('node', [], 30)).rejects.toThrow(
+                'Timeout: Appium did not start within expected time'
+            )
+            expect(treeKill).toHaveBeenCalledWith(4321, 'SIGKILL', expect.any(Function))
+            expect(proc.stdout.listenerCount('data')).toBe(0)
+            expect(proc.stderr.listenerCount('data')).toBe(0)
+            expect(proc.listenerCount('exit')).toBe(0)
+            expect(proc.listenerCount('error')).toBe(1)
+        })
+
+        test('should fall back to direct kill and log warning when treeKill fails on startup timeout', async () => {
+            const proc = makeProcess(4321)
+            vi.mocked(spawn).mockReturnValueOnce(proc as unknown as cp.ChildProcess)
+            vi.mocked(treeKill).mockClear()
+            vi.mocked(treeKill).mockImplementationOnce((_pid, _signal, cb) => {
+                cb?.(new Error('treeKill failed'))
+                return undefined
+            })
+            const mockLogWarn = vi.spyOn(log, 'warn')
+            mockLogWarn.mockClear()
+            const launcher = new AppiumLauncher({}, [], {} as any)
+
+            await expect(launcher['_startAppium']('node', [], 30)).rejects.toThrow(
+                'Timeout: Appium did not start within expected time'
+            )
+            expect(treeKill).toHaveBeenCalledWith(4321, 'SIGKILL', expect.any(Function))
+            expect(mockLogWarn).toHaveBeenCalledWith(
+                'Failed to kill timed-out Appium process tree, attempting direct SIGKILL:',
+                expect.any(Error)
+            )
+            expect(proc.kill).toHaveBeenCalledWith('SIGKILL')
+            expect(proc.stdout.listenerCount('data')).toBe(0)
+            expect(proc.stderr.listenerCount('data')).toBe(0)
+            expect(proc.listenerCount('exit')).toBe(0)
+            expect(proc.listenerCount('error')).toBe(1)
+            mockLogWarn.mockRestore()
+        })
+
+        test('should fall back to direct kill on startup timeout when pid is missing', async () => {
+            const proc = makeProcess(undefined)
+            vi.mocked(spawn).mockReturnValueOnce(proc as unknown as cp.ChildProcess)
+            vi.mocked(treeKill).mockClear()
+            const launcher = new AppiumLauncher({}, [], {} as any)
+
+            await expect(launcher['_startAppium']('node', [], 30)).rejects.toThrow(
+                'Timeout: Appium did not start within expected time'
+            )
+            expect(treeKill).not.toHaveBeenCalled()
+            expect(proc.kill).toHaveBeenCalledWith('SIGKILL')
+            expect(proc.stdout.listenerCount('data')).toBe(0)
+            expect(proc.stderr.listenerCount('data')).toBe(0)
+            expect(proc.listenerCount('exit')).toBe(0)
+            expect(proc.listenerCount('error')).toBe(1)
+        })
+
+        test('should detach startup exit listener after Appium starts while keeping error guard', async () => {
+            const proc = makeProcess(1234)
+            vi.mocked(spawn).mockReturnValueOnce(proc as unknown as cp.ChildProcess)
+            const mockLogError = vi.spyOn(log, 'error')
+            mockLogError.mockClear()
+            const launcher = new AppiumLauncher({}, [], {} as any)
+
+            const promise = launcher['_startAppium']('node', [], 2000)
+            proc.stdout.emit('data', Buffer.from('Appium REST http interface listener started'))
+            await promise
+
+            expect(proc.stdout.listenerCount('data')).toBe(0)
+            expect(proc.stderr.listenerCount('data')).toBe(0)
+            expect(proc.listenerCount('exit')).toBe(0)
+            expect(proc.listenerCount('error')).toBe(1)
+
+            proc.emit('exit', 1)
+            expect(mockLogError).not.toHaveBeenCalledWith(expect.stringContaining('Appium exited before timeout'))
+            mockLogError.mockRestore()
         })
     })
 
