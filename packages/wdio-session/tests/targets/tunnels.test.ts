@@ -175,6 +175,15 @@ const libOps = (lib: string) => rec.__tunnelCalls.filter((c) => c.lib === lib).m
 const libStarts = (lib: string) => rec.__tunnelCalls.filter((c) => c.lib === lib && c.op === 'start')
 const libPlan = (provider: TunnelPlan['provider'], file: string, name: string, extra: Partial<TunnelPlan> = {}): TunnelPlan => ({ provider, package: file, entry: path.join(dir, file), name, ...extra })
 
+// checkBinary searches java.cmd on win32 (PATHEXT) and plain java elsewhere
+const stubJavaOnPath = () => {
+    const bin = path.join(dir, 'bin')
+    fs.mkdirSync(bin)
+    const win = process.platform === 'win32'
+    fs.writeFileSync(path.join(bin, win ? 'java.cmd' : 'java'), win ? '@echo off\r\n' : '#!/bin/sh\n', { mode: 0o755 })
+    vi.stubEnv('PATH', bin)
+}
+
 const SAUCE_FAKE = `class SauceLabs {
     constructor (opts) { globalThis.__tunnelCalls.push({ lib: 'saucelabs', op: 'new', opts }) }
     startSauceConnect (opts) {
@@ -260,10 +269,7 @@ describe('acquireTunnel (Sauce Labs, TestingBot, LambdaTest)', () => {
     })
 
     it('starts the TestingBot tunnel with its identifier and closes it on the last release', async () => {
-        const bin = path.join(dir, 'bin')
-        fs.mkdirSync(bin)
-        fs.writeFileSync(path.join(bin, 'java'), '#!/bin/sh\n', { mode: 0o755 })
-        vi.stubEnv('PATH', bin)
+        stubJavaOnPath()
         const a = await acquireTunnel(libPlan('testingbot', 'testingbot.cjs', 'tb-1'), CREDS)
         const b = await acquireTunnel(libPlan('testingbot', 'testingbot.cjs', 'tb-1'), CREDS)
         expect(libStarts('testingbot')).toEqual([{ lib: 'testingbot', op: 'start', opts: { apiKey: 'bs-user', apiSecret: 'bs-key', 'tunnel-identifier': 'tb-1', 'se-port': expect.any(Number), metricsPort: expect.any(Number) } }])
@@ -302,10 +308,7 @@ describe('acquireTunnel (Sauce Labs, TestingBot, LambdaTest)', () => {
     })
 
     it('does not wait for a TestingBot tunnel that already exited', async () => {
-        const bin = path.join(dir, 'bin')
-        fs.mkdirSync(bin)
-        fs.writeFileSync(path.join(bin, 'java'), '#!/bin/sh\n', { mode: 0o755 })
-        vi.stubEnv('PATH', bin)
+        stubJavaOnPath()
         rec.__tbExited = true
         const release = await acquireTunnel(libPlan('testingbot', 'testingbot.cjs', 'tb-exited'), CREDS)
         await release()
