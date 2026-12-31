@@ -726,7 +726,17 @@ export default class Runner extends EventEmitter {
          * session, see packages/wdio-local-runner/src/index.ts,
          * therefore we need to attach to the session to kill it
          */
-        if (!hasSessionId && payload?.args.config.sessionId) {
+        if (!hasSessionId && payload?.args.isMultiRemote && payload.args.instances) {
+            const { config, capabilities, instances } = payload.args
+            /**
+             * an instance that `wdio:exclude` filtered out has no session
+             */
+            const sessionCaps = Object.fromEntries(
+                Object.entries(capabilities as Capabilities.RequestedMultiRemoteCapabilities).filter(([browserName]) => browserName in instances)
+            )
+            this._isMultiRemote = true
+            this._browser = await initializeInstance({ ...config, instances }, sessionCaps, true) as unknown as WebdriverIO.Browser
+        } else if (!hasSessionId && payload?.args.config.sessionId) {
             this._browser = await attach({
                 ...payload.args.config,
                 capabilities: payload?.args.capabilities
