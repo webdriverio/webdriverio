@@ -1,4 +1,7 @@
 import type { Capabilities } from '@wdio/types'
+import type { SerializedSelectorProvider } from '@wdio/snapshot'
+
+import type { TunnelPlan } from './targets/tunnels.js'
 
 /**
  * Applicability of an action: web (browsers, Electron renderer, mobile web),
@@ -116,11 +119,15 @@ export interface OpenPlan {
     display?: boolean
     visualOptions?: Record<string, unknown>
     configPath?: string
+    /**
+     * serialized in the plan so the daemon never imports provider modules
+     */
+    selectorProviders?: SerializedSelectorProvider[]
     provider?: string
     /**
-     * a tunnel this session should start (BrowserStack Local)
+     * a tunnel this session starts or reuses
      */
-    tunnel?: { package: string, entry: string, name?: string }
+    tunnel?: TunnelPlan
     /**
      * original `open` arguments, used by `restart`
      */

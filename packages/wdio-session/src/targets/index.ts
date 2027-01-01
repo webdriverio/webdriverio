@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { loadSelectorProviders, serializeSelectorProviders } from '@wdio/snapshot/providers'
 import { DEFAULT_IDLE_TIMEOUT, DEFAULT_LAUNCH_TIMEOUT } from '../constants.js'
 import { usage } from '../errors.js'
 import { parseDuration } from '../daemon/events.js'
@@ -8,8 +9,8 @@ import { BROWSER_TARGETS, browserPlan, type BrowserTarget } from './browser.js'
 import { applyCloudProvider } from './cloud.js'
 import { configPlan } from './config.js'
 import { absolutizeElectronPaths, electronPlan } from './electron.js'
-import { MOBILE_SESSION_START_TIMEOUT, appiumTargetPlan } from './mobile.js'
-import { deepMerge, parseCapabilitiesFlag, parseRemoteUrl, type OpenArgs } from './utils.js'
+import { MOBILE_SESSION_START_TIMEOUT, appiumTargetPlan, assertMobileApp, assertRemoteApp, hasAppSource } from './mobile.js'
+import { deepMerge, parseCapabilitiesFlag, parseRemoteUrl, toArray, type OpenArgs } from './utils.js'
 import { nativeWebviewPlan } from './webview.js'
 import type { OpenPlan } from '../types.js'
 
@@ -67,6 +68,15 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
         url: typeof args.url === 'string' ? args.url : undefined
     }
 
+    let extra: Record<string, unknown> = {}
+    let extraError: unknown
+    try {
+        extra = parseCapabilitiesFlag(args.capabilities, ctx.cwd)
+    } catch (err) {
+        extraError = err
+    }
+    const capabilitiesBrowser = typeof extra.browserName === 'string' && !hasAppSource(args, extra) ? extra.browserName : undefined
+
     let plan: OpenPlan
     if ((BROWSER_TARGETS as readonly string[]).includes(target)) {
         plan = { ...base, ...browserPlan(target as BrowserTarget, args, { cwd: ctx.cwd, platform: ctx.platform, env }) }
@@ -74,10 +84,12 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
             plan = await applyCloudProvider(plan, args, env)
         }
     } else if ((APPIUM_TARGETS as readonly string[]).includes(target)) {
-        const mobile = await appiumTargetPlan(target as typeof APPIUM_TARGETS[number], args, { ...ctx, env })
+        const mobileArgs = target === 'android' || target === 'ios' ? { ...args, browser: args.browser || capabilitiesBrowser } : args
+        const mobile = await appiumTargetPlan(target as typeof APPIUM_TARGETS[number], mobileArgs, { ...ctx, env })
         plan = { ...base, url: undefined, ...mobile, remote: { ...base.remote, ...(mobile.remote || {}) } }
         if (target === 'android' || target === 'ios') {
-            plan.url = args.browser && typeof args.url === 'string' ? args.url : undefined
+            assertMobileApp(target, deepMerge(plan.capabilities as Record<string, unknown>, extra))
+            plan.url = mobileArgs.browser && typeof args.url === 'string' ? args.url : undefined
             // UiAutomator2 installs a server and waits for io.appium.settings.
             // That is slower than a browser launch, and the 120s WebDriver
             // request timeout aborts it while Appium is still starting.
@@ -94,6 +106,9 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
             }
         }
         if (args.provider) {
+            if (target === 'android' || target === 'ios') {
+                assertRemoteApp(extra, String(args.provider), ctx.cwd)
+            }
             plan = await applyCloudProvider(plan, args, env)
         }
     } else if (target === 'electron') {
@@ -111,7 +126,16 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
         throw usage(`Unknown target "${target}".`, `Use one of ${ALL_TARGETS.join(', ')} or a path to a wdio config file.`)
     }
 
-    const extra = parseCapabilitiesFlag(args.capabilities, ctx.cwd)
+    const flagged = await loadSelectorProviders(toArray(args.selectorProvider), { cwd: ctx.cwd })
+    plan.selectorProviders = [...(plan.selectorProviders ?? []), ...serializeSelectorProviders(flagged)]
+    const names = plan.selectorProviders.map((provider) => provider.name)
+    const duplicate = names.find((name, i) => names.indexOf(name) !== i)
+    if (duplicate) {
+        throw usage(`Selector provider "${duplicate}" is loaded more than once.`, 'Remove one of the entries that load it from snapshots, services or --selector-provider.')
+    }
+    if (extraError) {
+        throw extraError
+    }
     if (Object.keys(extra).length) {
         plan.capabilities = deepMerge(plan.capabilities as Record<string, unknown>, extra) as OpenPlan['capabilities']
         if (target === 'electron') {

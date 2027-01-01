@@ -284,3 +284,32 @@ describe('generateSpec', () => {
         expect(spec.contents).not.toContain("from './helpers/login.ts'")
     })
 })
+
+describe('selector providers', () => {
+    it('registers a loaded provider locator before the steps', () => {
+        const [spec] = generateSpec([step({ code: "await browser.custom$('ui5', 'x').click()" })], { title: 't', selectorProviders: [{ name: 'ui5', locator: '() => null' }] })
+        expect(spec.contents).toContain('browser.strategies.delete("ui5"); browser.addLocatorStrategy("ui5", function () { return (() => null).apply(this, arguments) });')
+    })
+
+    it('registers a provider locator again without throwing, and the latest spec\'s locator wins in a shared browser', () => {
+        const registrationFor = (locator: string) => {
+            const [spec] = generateSpec([step({ code: "await browser.custom$('ui5', 'x').click()" })], { title: 't', selectorProviders: [{ name: 'ui5', locator }] })
+            return spec.contents.split('\n').find((line) => line.includes('addLocatorStrategy'))!
+        }
+        const strategies = new Map<string, () => unknown>()
+        const browser = {
+            strategies,
+            addLocatorStrategy (name: string, fn: unknown) {
+                if (strategies.has(name)) {
+                    throw new Error(`Strategy ${name} already exists`)
+                }
+                strategies.set(name, fn as () => unknown)
+            }
+        }
+        new Function('browser', registrationFor('() => "a"'))(browser)
+        new Function('browser', registrationFor('() => "a"'))(browser)
+        new Function('browser', registrationFor('() => "b"'))(browser)
+        expect([...strategies.keys()]).toEqual(['ui5'])
+        expect(strategies.get('ui5')!()).toBe('b')
+    })
+})
