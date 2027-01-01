@@ -509,20 +509,21 @@ module.exports = function myCustomQunit(suite) {
 import Mocha from ${JSON.stringify(mochaModuleUrl)}
 await Promise.resolve()
 export default function myCustomTdd(suite) {
+    const suites = [suite]
     suite.on('pre-require', function (context, file) {
         context.suite = function (title, fn) {
-            const s = Mocha.Suite.create(suite, title)
+            const s = Mocha.Suite.create(suites[0], title)
             s.file = file
-            const prev = context.test
-            context.test = function (testTitle, testFn) {
-                const t = new Mocha.Test(testTitle, testFn)
-                t.file = file
-                s.addTest(t)
-                return t
-            }
+            suites.unshift(s)
             fn()
-            context.test = prev
+            suites.shift()
             return s
+        }
+        context.test = function (testTitle, testFn) {
+            const t = new Mocha.Test(testTitle, testFn)
+            t.file = file
+            suites[0].addTest(t)
+            return t
         }
     })
 }
@@ -534,13 +535,19 @@ suite('ESM Custom Suite', () => {
 })
 `)
 
+        const beforeTest = vi.fn()
+        const afterTest = vi.fn()
         const { failures, out } = await runWithReporters({
             rootDir: dir,
             specs: [specFile],
-            mochaOpts: { ui: './my-custom-tdd.mjs' }
+            mochaOpts: { ui: './my-custom-tdd.mjs' },
+            beforeTest: [beforeTest],
+            afterTest: [afterTest]
         })
 
         expect(failures).toBe(0)
+        expect(beforeTest).toHaveBeenCalledTimes(1)
+        expect(afterTest).toHaveBeenCalledTimes(1)
         expect(out.spec).toContain('ESM Custom Suite')
         expect(out.spec).toContain('custom esm ui test')
         expect(out.junit).toContain('custom esm ui test')
@@ -678,5 +685,93 @@ module.exports = function protoNamedUi(suite) {
         expect(failures).toBe(0)
         expect(out.spec).toContain('proto named ui test')
         expect(out.junit).toContain('proto named ui test')
+    })
+
+    test('loads a bare third-party UI package with import-only exports and keeps CommonJS fallback', async () => {
+        const dir = makeTempDir()
+        const esmPkgDir = path.join(dir, 'node_modules', 'mocha-esm-exports-qunit')
+        fs.mkdirSync(esmPkgDir, { recursive: true })
+        fs.writeFileSync(path.join(esmPkgDir, 'package.json'), JSON.stringify({
+            name: 'mocha-esm-exports-qunit',
+            version: '1.0.0',
+            type: 'module',
+            exports: {
+                '.': {
+                    import: './index.mjs'
+                }
+            }
+        }))
+        fs.writeFileSync(path.join(esmPkgDir, 'index.mjs'), `
+import Mocha from ${JSON.stringify(mochaModuleUrl)}
+await Promise.resolve()
+export default function esmExportsQunit(suite) {
+    suite.on('pre-require', function (context, file) {
+        context.test = function (title, fn) {
+            const t = new Mocha.Test(title, fn)
+            t.file = file
+            suite.addTest(t)
+            return t
+        }
+    })
+}
+`)
+
+        const cjsPkgDir = path.join(dir, 'node_modules', 'mocha-cjs-exports-qunit')
+        fs.mkdirSync(cjsPkgDir, { recursive: true })
+        fs.writeFileSync(path.join(cjsPkgDir, 'package.json'), JSON.stringify({
+            name: 'mocha-cjs-exports-qunit',
+            version: '1.0.0',
+            exports: {
+                '.': {
+                    require: './index.cjs'
+                }
+            }
+        }))
+        fs.writeFileSync(path.join(cjsPkgDir, 'index.cjs'), `
+const Mocha = require(${JSON.stringify(mochaModulePath)})
+module.exports = function cjsExportsQunit(suite) {
+    suite.on('pre-require', function (context, file) {
+        context.test = function (title, fn) {
+            const t = new Mocha.Test(title, fn)
+            t.file = file
+            suite.addTest(t)
+            return t
+        }
+    })
+}
+`)
+
+        const specFile = path.join(dir, 'exports-ui.spec.cjs')
+        fs.writeFileSync(specFile, 'test(\'exports ui test\', () => {})\n')
+
+        const esmBeforeTest = vi.fn()
+        const esmAfterTest = vi.fn()
+        const esmRun = await runWithReporters({
+            rootDir: dir,
+            specs: [specFile],
+            mochaOpts: { ui: 'mocha-esm-exports-qunit' },
+            beforeTest: [esmBeforeTest],
+            afterTest: [esmAfterTest]
+        })
+        expect(esmRun.failures).toBe(0)
+        expect(esmBeforeTest).toHaveBeenCalledTimes(1)
+        expect(esmAfterTest).toHaveBeenCalledTimes(1)
+        expect(esmRun.out.spec).toContain('exports ui test')
+        expect(esmRun.out.junit).toContain('exports ui test')
+
+        const cjsBeforeTest = vi.fn()
+        const cjsAfterTest = vi.fn()
+        const cjsRun = await runWithReporters({
+            rootDir: dir,
+            specs: [specFile],
+            mochaOpts: { ui: 'mocha-cjs-exports-qunit' },
+            beforeTest: [cjsBeforeTest],
+            afterTest: [cjsAfterTest]
+        })
+        expect(cjsRun.failures).toBe(0)
+        expect(cjsBeforeTest).toHaveBeenCalledTimes(1)
+        expect(cjsAfterTest).toHaveBeenCalledTimes(1)
+        expect(cjsRun.out.spec).toContain('exports ui test')
+        expect(cjsRun.out.junit).toContain('exports ui test')
     })
 })

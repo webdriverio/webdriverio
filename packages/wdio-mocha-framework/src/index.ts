@@ -11,6 +11,7 @@ import { handleRequires } from 'mocha/lib/cli/run-helpers.cjs'
 
 import logger from '@wdio/logger'
 import { executeHooksWithArgs, specFilePath, type ParallelMode } from '@wdio/utils'
+import { resolveOptionalDependency } from '@wdio/utils/node'
 import type { Services } from '@wdio/types'
 
 import { applyMochaDefaults, formatMessage, rootSuiteTitle, setupEnv } from './common.js'
@@ -284,7 +285,12 @@ class MochaAdapter {
             return ui
         }
 
-        const resolved = this._resolveModule(ui)
+        const rootDir = this._config.rootDir || process.cwd()
+        const candidatePath = path.resolve(rootDir, ui)
+        const resolved = (path.isAbsolute(ui) || ui.startsWith('.') || fs.existsSync(candidatePath))
+            ? candidatePath
+            : (await resolveOptionalDependency(ui, { cwd: rootDir, from: import.meta.url }) ?? this._resolveModule(ui))
+
         if (!path.isAbsolute(resolved) || !fs.existsSync(resolved)) {
             return resolved
         }
