@@ -508,7 +508,7 @@ function dedupeDeclarations (steps: string[]): string[] {
                 if (alreadySeen || redeclared.has(name)) {
                     seen.add(name)
                     const fnDecl = code.slice(node.start, node.end)
-                    const prefix = alreadySeen ? `${name} = ` : `let ${name} = `
+                    const prefix = alreadySeen ? `${name} = ` : `var ${name} = `
                     hoistedFunctions.push(`${prefix}(() => { ${fnDecl}\nreturn ${name} })();`)
                     const tail = code.slice(node.end).trimStart()
                     const hasLeadingStmt = code.slice(0, node.start).trim().length > 0
