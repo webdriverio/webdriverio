@@ -760,15 +760,25 @@ function withAttempt (err: Error, attempt: number, totalAttempts: number) {
     return err
 }
 
-let onTestRetry: (() => void) | undefined
-
 /**
- * Set a function that is called before a test or step runs again for a WebdriverIO retry.
- * `beforeTest` and `afterTest` are called once for all attempts, so state that belongs to
- * one attempt (e.g. its soft assertion failures) has to be reset here.
+ * `beforeTest` and `afterTest` are called once for all attempts of a WebdriverIO retry, so
+ * state that belongs to one attempt (e.g. its soft assertion failures) is handled here.
  */
-export function setTestRetryListener (listener: (() => void) | undefined) {
-    onTestRetry = listener
+export interface AttemptListener {
+    /**
+     * called when an attempt passed that can be retried, an error thrown here fails the attempt
+     */
+    onPass: () => void
+    /**
+     * called before the function runs again
+     */
+    onRetry: () => void
+}
+
+let attemptListener: AttemptListener | undefined
+
+export function setAttemptListener (listener: AttemptListener | undefined) {
+    attemptListener = listener
 }
 
 /**
@@ -896,7 +906,11 @@ export async function executeAsync(
             result.catch((err: unknown) => err)
         }
 
-        return await result
+        const value = await result
+        if (retries.limit > retries.attempts) {
+            attemptListener?.onPass()
+        }
+        return value
     } catch (err) {
         done = true
         /**
@@ -912,7 +926,7 @@ export async function executeAsync(
         }
         if (retries.limit > retries.attempts && !mochaTimedOut) {
             retries.attempts++
-            onTestRetry?.()
+            attemptListener?.onRetry()
             return await executeAsync.call(this, fn, retries, args, timeout, title)
         }
 

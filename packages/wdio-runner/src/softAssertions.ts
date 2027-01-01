@@ -1,6 +1,6 @@
 import { SoftAssertService, SoftAssertionService } from 'expect-webdriverio'
 
-import { setTestRetryListener } from '@wdio/utils'
+import { setAttemptListener } from '@wdio/utils'
 import type { Frameworks } from '@wdio/types'
 
 /**
@@ -11,9 +11,20 @@ import type { Frameworks } from '@wdio/types'
 const clearFailures = () => SoftAssertService.getInstance().clearFailures()
 
 export class RunnerSoftAssertionService extends SoftAssertionService {
-    constructor (options: ConstructorParameters<typeof SoftAssertionService>[0]) {
+    constructor (options: { autoAssertOnTestEnd: boolean }) {
         super(options)
-        setTestRetryListener(clearFailures)
+        setAttemptListener({
+            /**
+             * `afterTest` and `afterStep` are too late for a retry. Hooks have no current test.
+             */
+            onPass: () => {
+                const store = SoftAssertService.getInstance()
+                if (options.autoAssertOnTestEnd && store.getCurrentTestId()) {
+                    store.assertNoFailures()
+                }
+            },
+            onRetry: clearFailures
+        })
     }
 
     beforeTest (test: Frameworks.Test) {

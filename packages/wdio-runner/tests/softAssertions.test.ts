@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SoftAssertService } from 'expect-webdriverio'
-import { executeAsync, setTestRetryListener } from '@wdio/utils'
+import { executeAsync, setAttemptListener } from '@wdio/utils'
 import type { Frameworks } from '@wdio/types'
 
 import { RunnerSoftAssertionService } from '../src/softAssertions.js'
@@ -14,13 +14,13 @@ const newResult = () => ({ passed: true, error: undefined }) as unknown as Frame
 
 describe('RunnerSoftAssertionService', () => {
     afterEach(() => {
-        setTestRetryListener(undefined)
+        setAttemptListener(undefined)
         store.failureMap.clear()
         store.clearCurrentTest()
     })
 
     it('sets the soft failures on the result of a test', () => {
-        const service = new RunnerSoftAssertionService({})
+        const service = new RunnerSoftAssertionService({ autoAssertOnTestEnd: true })
         const result = newResult()
         service.beforeTest(test)
         fail()
@@ -30,7 +30,7 @@ describe('RunnerSoftAssertionService', () => {
     })
 
     it('drops the soft failures of a failed attempt when the framework runs the test again', () => {
-        const service = new RunnerSoftAssertionService({})
+        const service = new RunnerSoftAssertionService({ autoAssertOnTestEnd: true })
         service.beforeTest(test)
         fail()
         service.afterTest(test, undefined, { ...newResult(), passed: false, error: new Error('hard') })
@@ -42,7 +42,7 @@ describe('RunnerSoftAssertionService', () => {
     })
 
     it('drops the soft failures of a failed step when the scenario runs again', () => {
-        const service = new RunnerSoftAssertionService({})
+        const service = new RunnerSoftAssertionService({ autoAssertOnTestEnd: true })
         service.beforeStep(step, scenario)
         fail()
         service.afterStep(step, scenario, { passed: false, error: new Error('hard') })
@@ -54,7 +54,7 @@ describe('RunnerSoftAssertionService', () => {
     })
 
     it('drops the soft failures of a failed attempt when WebdriverIO runs the test again', async () => {
-        const service = new RunnerSoftAssertionService({})
+        const service = new RunnerSoftAssertionService({ autoAssertOnTestEnd: true })
         const result = newResult()
         const specFn = vi.fn()
             .mockImplementationOnce(async () => {
@@ -66,5 +66,41 @@ describe('RunnerSoftAssertionService', () => {
         service.afterTest(test, undefined, result)
         expect(specFn).toBeCalledTimes(2)
         expect(result).toEqual({ passed: true, error: undefined })
+    })
+
+    describe('a test with a WebdriverIO retry that only fails softly', () => {
+        const run = async (specFn: Function, autoAssertOnTestEnd = true) => {
+            const service = new RunnerSoftAssertionService({ autoAssertOnTestEnd })
+            const result = newResult()
+            service.beforeTest(test)
+            await executeAsync.call({} as WebdriverIO.Browser, specFn, { limit: 1, attempts: 0 })
+            service.afterTest(test, undefined, result)
+            return result
+        }
+
+        it('runs again', async () => {
+            const specFn = vi.fn().mockImplementationOnce(async () => fail())
+            expect((await run(specFn)).passed).toBe(true)
+            expect(specFn).toBeCalledTimes(2)
+        })
+
+        it('fails with the soft failures of the last attempt', async () => {
+            const specFn = vi.fn(async () => fail())
+            expect((await run(specFn)).error.message).toContain('1 soft assertion failure')
+            expect(specFn).toBeCalledTimes(2)
+        })
+
+        it('does not run again without autoAssertOnTestEnd', async () => {
+            const specFn = vi.fn(async () => fail())
+            expect((await run(specFn, false)).passed).toBe(true)
+            expect(specFn).toBeCalledTimes(1)
+        })
+    })
+
+    it('does not fail a hook that can be retried', async () => {
+        new RunnerSoftAssertionService({ autoAssertOnTestEnd: true })
+        const hook = vi.fn(async () => fail())
+        await executeAsync.call({} as WebdriverIO.Browser, hook, { limit: 1, attempts: 0 })
+        expect(hook).toBeCalledTimes(1)
     })
 })
