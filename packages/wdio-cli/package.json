@@ -20,7 +20,18 @@
     "webdriver",
     "webdriverio",
     "wdio",
-    "cli"
+    "cli",
+    "testrunner",
+    "e2e",
+    "testing",
+    "browser",
+    "mobile",
+    "desktop",
+    "appium",
+    "ios",
+    "android",
+    "electron",
+    "tauri"
   ],
   "bugs": {
     "url": "https://github.com/webdriverio/webdriverio/issues"

@@ -44,6 +44,21 @@ npx wdio session get text e9
 
 Run `npx wdio session <action> --help` only when an action fails or you need a flag that isn't shown here.
 
+## Mobile and desktop apps
+
+```sh
+npx wdio session doctor android
+npx wdio session open android --app ./app.apk
+npx wdio session tap e3
+npx wdio session fill "~input-email" ada@example.com
+```
+
+- **Run `doctor <target>` first.** It names a missing Appium server, driver or binary with the install command. Boot the emulator or simulator before `open`.
+- **Open:** `open android --app ./app.apk` or `--package <id> --activity <name>` · `open ios --bundle-id <id>` · `open macos --bundle-id <id>` · `open windows --app <id or .exe>` · `open electron ./main.js` · `open tauri ./my-app` · `open dioxus ./my-app`.
+- **Electron, Tauri and Dioxus are web pages:** every action above works. Native Android, iOS, macOS and Windows apps take refs or an accessibility id (`"~Login"`).
+- **Mobile adds** `tap` · `long-press` · `swipe up` · `contexts` and `contexts switch <name>` (WebView) · `deeplink <url>` · `rotate landscape` · `keyboard hide` · `background 5` · `app launch|terminate|install|state <id>`.
+- **Native apps have no** `get`, `is`, `wait`, `scroll`, `select`, `check` or `navigate`. Read with `snapshot` or `find`, scroll a mobile screen with `swipe`, and assert in `exec`: `exec -e 'await expect($("~status")).toHaveText("Saved")'`.
+
 ## Code
 
 Use `exec` for loops, conditions and assertions. It runs in Node with `browser` and `$` in scope; page code goes in `await browser.execute(() => …)`. Pipe longer code on stdin:

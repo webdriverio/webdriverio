@@ -1,14 +1,14 @@
 ---
 id: desktop
 title: Desktop Apps
-description: Pick the right WebdriverIO setup for native macOS apps and for Electron, Tauri and Dioxus apps on macOS, Windows and Linux, and run a first test.
+description: Pick the right WebdriverIO setup for native macOS and Windows apps and for Electron, Tauri and Dioxus apps on macOS, Windows and Linux, and run a first test.
 ---
 
-How WebdriverIO automates a desktop app depends on how the app is built. Native macOS apps are automated through [Appium](/docs/appium) with the Mac2 driver (`'appium:automationName': 'Mac2'`), which requires Xcode. Apps built with a web-based framework are driven through their embedded browser engine by a dedicated WebdriverIO service. The [Electron service](/docs/desktop-testing/electron) uses Chromium via an auto-installed Chromedriver and can also call Electron main-process APIs. The [Tauri service](/docs/desktop-testing/tauri) and the [Dioxus service](/docs/desktop-testing/dioxus) drive the operating system webview: WebView2 on Windows, WKWebView on macOS and WebKitGTK on Linux. These three services run the same suite on Windows, macOS and Linux. Native Windows apps have no recommended driver today: Appium's Windows Driver is built on Microsoft's WinAppDriver, which is no longer maintained. There is no documented support for automating arbitrary native Linux apps.
+How WebdriverIO automates a desktop app depends on how the app is built. Native macOS apps are automated through [Appium](/docs/appium) with the Mac2 driver (`'appium:automationName': 'Mac2'`), which requires Xcode. Apps built with a web-based framework are driven through their embedded browser engine by a dedicated WebdriverIO service. The [Electron service](/docs/desktop-testing/electron) uses Chromium via an auto-installed Chromedriver and can also call Electron main-process APIs. The [Tauri service](/docs/desktop-testing/tauri) and the [Dioxus service](/docs/desktop-testing/dioxus) drive the operating system webview: WebView2 on Windows, WKWebView on macOS and WebKitGTK on Linux. These three services run the same suite on Windows, macOS and Linux. Native Windows apps are automated through Appium with the [Windows Driver](/docs/desktop-testing/windows). It builds on Microsoft's WinAppDriver, which is no longer maintained, so check its limits before you commit to it. There is no documented support for automating arbitrary native Linux apps.
 
 | App type | macOS | Windows | Linux | How |
 |----------|-------|---------|-------|-----|
-| Native app | Yes | Not recommended | Not documented | Appium Mac2 driver |
+| Native app | Yes | Yes, with limits | Not documented | Appium Mac2 driver (macOS), Appium Windows Driver (Windows) |
 | Electron | Yes | Yes | Yes | `@wdio/electron-service` (Chromedriver) |
 | Tauri | Yes | Yes | Yes | `@wdio/tauri-service` (embedded plugin, `tauri-driver` or CrabNebula) |
 | Dioxus | Yes | Yes | Yes | `@wdio/dioxus-service` (embedded driver; external driver on Windows only) |
@@ -110,7 +110,7 @@ Both need a Rust-side addition to your app, so follow their quick starts:
 ## Choose your path
 
 - [macOS](/docs/desktop-testing/macos): native macOS apps with Appium and the Mac2 driver.
-- [Windows](/docs/desktop-testing/windows): current state of native Windows app automation.
+- [Windows](/docs/desktop-testing/windows): native Windows apps with Appium and the Windows Driver.
 - [Electron](/docs/desktop-testing/electron): setup, then [configuration](/docs/desktop-testing/electron/configuration) (including binary paths per OS), [accessing Electron APIs](/docs/desktop-testing/electron/api), [API reference and mocking](/docs/desktop-testing/electron/api-reference), [window management](/docs/desktop-testing/electron/window-management), [deeplinks](/docs/desktop-testing/electron/deeplink-testing), [standalone mode](/docs/desktop-testing/electron/standalone) and [debugging](/docs/desktop-testing/electron/debugging).
 - [Tauri](/docs/desktop-testing/tauri): [platform support](/docs/desktop-testing/tauri/platform-support), [configuration](/docs/desktop-testing/tauri/configuration), [plugin setup](/docs/desktop-testing/tauri/plugin-setup), [CrabNebula](/docs/desktop-testing/tauri/crabnebula-setup), [Edge WebDriver on Windows](/docs/desktop-testing/tauri/edge-webdriver-windows), [usage examples](/docs/desktop-testing/tauri/usage-examples) and the [API reference](/docs/desktop-testing/tauri/api).
 - [Dioxus](/docs/desktop-testing/dioxus): [platform support](/docs/desktop-testing/dioxus/platform-support), [configuration](/docs/desktop-testing/dioxus/configuration), [bridge setup](/docs/desktop-testing/dioxus/plugin-setup), [browser mode](/docs/desktop-testing/dioxus/browser-mode) (frontend-only tests in Chrome with mocked commands), [usage examples](/docs/desktop-testing/dioxus/usage-examples) and the [API reference](/docs/desktop-testing/dioxus/api).

@@ -6,6 +6,37 @@ description: "Browse community boilerplate projects for WebdriverIO with Mocha, 
 
 Over time, our community has developed several projects that you can use as inspiration to set up your own test suite.
 
+# v10 Boilerplate Projects
+
+## [webdriverio/appium-boilerplate](https://github.com/webdriverio/appium-boilerplate/)
+
+Boilerplate project to run Appium 3 tests with WebdriverIO v10 for:
+
+- iOS/Android Native Apps
+- iOS/Android Hybrid Apps
+- Android Chrome and iOS Safari browser
+
+The app under test is the [WebdriverIO native demo app](https://github.com/webdriverio/native-demo-app), an Expo and React Native app, so the configs, selectors and helpers carry over to Expo and React Native projects.
+
+This boilerplate includes the following:
+
+- Framework: Mocha
+- Features:
+    - Configs for:
+        - iOS and Android app
+        - iOS and Android browsers
+    - Helpers for:
+        - WebView
+        - Gestures
+        - Native alerts
+        - Pickers
+     - Tests examples for:
+        - WebView
+        - Login
+        - Forms
+        - Swipe
+        - Browsers
+
 # v9 Boilerplate Projects
 
 ## [webdriverio/cucumber-boilerplate](https://github.com/webdriverio/cucumber-boilerplate)
@@ -254,33 +285,6 @@ Boilerplate project to run WebdriverIO tests in Headspin Cloud (https://www.head
 
 # v7 Boilerplate Projects
 ---
-
-## [webdriverio/appium-boilerplate](https://github.com/webdriverio/appium-boilerplate/)
-
-Boilerplate project to run Appium tests with WebdriverIO for:
-
-- iOS/Android Native Apps
-- iOS/Android Hybrid Apps
-- Android Chrome and iOS Safari browser
-
-This boilerplate includes the following:
-
-- Framework: Mocha
-- Features:
-    - Configs for:
-        - iOS and Android app
-        - iOS and Android browsers
-    - Helpers for:
-        - WebView
-        - Gestures
-        - Native alerts
-        - Pickers
-     - Tests examples for:
-        - WebView
-        - Login
-        - Forms
-        - Swipe
-        - Browsers
 
 ## [serhatbolsu/webdriverio-mocha-uiautomation-boiler](https://github.com/serhatbolsu/webdriverio-mocha-uiautomation-boiler)
 ATDD WEB tests with Mocha, WebdriverIO v6 with PageObject

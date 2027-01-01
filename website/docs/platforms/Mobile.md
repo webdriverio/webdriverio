@@ -32,7 +32,6 @@ export const config: WebdriverIO.Config = {
     capabilities: [{
         platformName: 'Android',
         'appium:deviceName': 'Android GoogleAPI Emulator',
-        'appium:platformVersion': '12.0',
         'appium:automationName': 'UiAutomator2',
         'appium:app': './path/to/app.apk'
     }],
@@ -76,7 +75,6 @@ Other targets only change the capabilities:
 {
     platformName: 'iOS',
     'appium:deviceName': 'iPhone Simulator',
-    'appium:platformVersion': '16.4',
     'appium:automationName': 'XCUITest',
     'appium:app': './path/to/MyApp.app' // .app for simulators, signed .ipa for real devices
 }
@@ -87,7 +85,6 @@ Other targets only change the capabilities:
     platformName: 'Android',
     browserName: 'Chrome',
     'appium:deviceName': 'Android GoogleAPI Emulator',
-    'appium:platformVersion': '12.0',
     'appium:automationName': 'UiAutomator2'
 }
 ```

@@ -47,6 +47,12 @@ npx wdio session skill --install .
 
 That writes `.agents/skills/wdio-session/SKILL.md`. `npm init wdio` writes the same file when you accept coding agent support, and adds the project rules below.
 
+The [skills CLI](https://skills.sh) installs the same skill for the agent you use, in a project that has no WebdriverIO dependency yet:
+
+```sh
+npx skills add webdriverio/webdriverio --full-depth --skill wdio-session
+```
+
 An agent can create the project itself. The wizard takes a flag for every question, and `--yes` fills in the defaults for the rest, so it never waits for input:
 
 ```sh

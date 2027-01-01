@@ -41,7 +41,17 @@
     "jasmine",
     "assert",
     "cucumber",
-    "testingbot"
+    "testingbot",
+    "browser",
+    "mobile",
+    "desktop",
+    "ios",
+    "android",
+    "electron",
+    "tauri",
+    "e2e",
+    "testing",
+    "automation"
   ],
   "main": "./build/index.cjs",
   "type": "module",

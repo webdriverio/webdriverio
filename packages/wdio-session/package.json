@@ -51,7 +51,17 @@
     "session",
     "cli",
     "agent",
-    "automation"
+    "automation",
+    "browser",
+    "mobile",
+    "desktop",
+    "appium",
+    "ios",
+    "android",
+    "electron",
+    "tauri",
+    "ai-agent",
+    "coding-agent"
   ],
   "bugs": {
     "url": "https://github.com/webdriverio/webdriverio/issues"
