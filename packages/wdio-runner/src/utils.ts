@@ -181,10 +181,11 @@ type BrowserData = {
     port: number
     path: string
     queryParams: Record<string, string>
+    capabilities?: WebdriverIO.Capabilities
 }
 
 /**
- * Gets { sessionId, protocol, hostname, port, path, queryParams } of every MultiRemote instance
+ * Gets { sessionId, protocol, hostname, port, path, queryParams, capabilities } of every MultiRemote instance
  * @param {object} browser browser
  * @param {boolean} isMultiRemote isMultiRemote
  * @return {object}
@@ -200,10 +201,19 @@ export function getInstancesData (
     const multiRemoteBrowser = browser as WebdriverIO.MultiRemoteBrowser
     const instances: Record<string, Partial<BrowserData>> = {}
     multiRemoteBrowser.instances.forEach((browserName: string) => {
-        const { protocol, hostname, port, path, queryParams } = multiRemoteBrowser.getInstance(browserName).options
-        const { sessionId } = multiRemoteBrowser.getInstance(browserName)
+        const instance = multiRemoteBrowser.getInstance(browserName)
+        const { protocol, hostname, port, path, queryParams } = instance.options
+        const { sessionId, capabilities } = instance
 
-        instances[browserName] = { sessionId, protocol, hostname, port, path, queryParams }
+        instances[browserName] = {
+            sessionId,
+            protocol,
+            hostname,
+            port,
+            path,
+            queryParams,
+            ...(capabilities ? { capabilities } : {})
+        }
     })
 
     return instances

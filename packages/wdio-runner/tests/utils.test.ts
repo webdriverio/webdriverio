@@ -265,6 +265,29 @@ describe('utils', () => {
                 .toEqual({ foo: { sessionId, protocol, hostname, port, path, queryParams } })
         })
 
+        it('preserves per-instance capabilities (e.g. wdio:driverPID) when present', () => {
+            expect(getInstancesData({
+                instances: ['foo'],
+                getInstance: vi.fn().mockReturnValue({
+                    sessionId: 'bar',
+                    capabilities: { browserName: 'chrome', 'wdio:driverPID': 4321 },
+                    options: { protocol: 'http', hostname: 'localhost', port: 4441, path: '/', queryParams: {} }
+                })
+            // @ts-expect-error
+            } as unknown as WebdriverIO.MultiRemoteBrowserObject, true))
+                .toEqual({
+                    foo: {
+                        sessionId: 'bar',
+                        protocol: 'http',
+                        hostname: 'localhost',
+                        port: 4441,
+                        path: '/',
+                        queryParams: {},
+                        capabilities: { browserName: 'chrome', 'wdio:driverPID': 4321 }
+                    }
+                })
+        })
+
         it('isMultiRemote = false', () => {
             expect(getInstancesData({} as any, false))
                 .toEqual(undefined)

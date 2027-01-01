@@ -7,14 +7,14 @@ import { initializeWorkerService, initializePlugin, executeHooksWithArgs, sleep,
 import { ConfigParser } from '@wdio/config/node'
 import { _setGlobal } from '@wdio/globals'
 import { expect, setDefaultOptions, getDefaultOptions, wdioCustomMatchers, SnapshotService, SoftAssertionService } from 'expect-webdriverio'
-import { attach, PARALLEL_CONTEXT_STORE_KEY } from 'webdriverio'
+import { attach, attachMultiRemote, PARALLEL_CONTEXT_STORE_KEY, type AttachOptions } from 'webdriverio'
 import type { Browser, Selector } from 'webdriverio'
 import type { Options, Capabilities, CustomCommands } from '@wdio/types'
 
 import BrowserFramework from './browser.js'
 import BaseReporter from './reporter.js'
 import { sendToParent } from './ipc.js'
-import { initializeInstance, getInstancesData } from './utils.js'
+import { initializeInstance, getInstancesData, type InstanceSessionData } from './utils.js'
 import type {
     BeforeArgs, AfterArgs, BeforeSessionArgs, AfterSessionArgs, RunParams,
     TestFramework, SessionStartedMessage, SessionEndedMessage, SnapshotResultMessage,
@@ -728,9 +728,34 @@ export default class Runner extends EventEmitter {
          * session, see packages/wdio-local-runner/src/index.ts,
          * therefore we need to attach to the session to kill it
          */
-        if (!hasSessionId && payload?.args.config.sessionId) {
+        const payloadConfig = payload?.args?.config
+        const payloadInstances = payload?.args?.instances ?? payloadConfig?.instances
+        const multiRemoteSessions = (payload?.args?.isMultiRemote || payloadConfig?.instances) &&
+            payloadInstances &&
+            typeof payloadInstances === 'object'
+            ? Object.entries(payloadInstances as Record<string, InstanceSessionData>)
+                .filter(([, session]) => Boolean(session?.sessionId))
+            : []
+
+        if (!hasSessionId && multiRemoteSessions.length > 0) {
+            const { instances: _ignoredInstances, capabilities: _ignoredCaps, ...baseConfig } = payloadConfig ?? {}
+            const rawCaps = (payload?.args?.capabilities ?? payload?.caps) as Record<string, any> | undefined
+            const attachParams = Object.fromEntries(multiRemoteSessions.map(([browserName, session]) => {
+                const rawInstanceCaps = rawCaps?.[browserName]
+                const instanceConfig = rawInstanceCaps && typeof rawInstanceCaps === 'object' && 'capabilities' in rawInstanceCaps
+                    ? { ...baseConfig, ...rawInstanceCaps }
+                    : {
+                        ...baseConfig,
+                        ...(rawInstanceCaps && typeof rawInstanceCaps === 'object' ? { capabilities: rawInstanceCaps } : {})
+                    }
+                const params = { ...instanceConfig, ...session } as AttachOptions
+                return [browserName, { ...params, options: params }]
+            }))
+            this._browser = await attachMultiRemote(attachParams, payloadConfig)
+            this._isMultiRemote = true
+        } else if (!hasSessionId && payloadConfig?.sessionId) {
             this._browser = await attach({
-                ...payload.args.config,
+                ...payloadConfig,
                 capabilities: payload?.args.capabilities
             })
         } else if (!hasSessionId) {
