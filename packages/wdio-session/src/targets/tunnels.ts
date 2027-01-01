@@ -15,7 +15,7 @@ export interface TunnelPlan {
     package: string
     entry: string
     name: string
-    force: boolean
+    force?: boolean
     region?: string
 }
 

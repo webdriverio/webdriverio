@@ -397,7 +397,7 @@ export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: N
             feature: `open a ${provider.label} tunnel`,
             from: import.meta.url
         })
-        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName!, force: !generatedName, region: provider.id === 'saucelabs' ? region : undefined }
+        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName!, force: provider.id === 'browserstack' ? !generatedName : undefined, region: provider.id === 'saucelabs' ? region : undefined }
     }
 
     const app = caps['appium:app']

@@ -134,6 +134,7 @@ describe('cloud providers', () => {
             expect(sauce.tunnel).toMatchObject({ package: 'saucelabs', region: 'us-west-1', name: expect.stringMatching(/^wdio-session-[0-9a-f]{8}$/) })
             expect(sauce.capabilities).toMatchObject({ 'sauce:options': { tunnelName: sauce.tunnel?.name } })
             expect(sauce.notes.join('\n')).not.toContain('Start the')
+            expect(sauce.tunnel?.force).toBeUndefined()
 
             const testingbot = await buildPlan({ target: 'chrome', provider: 'testingbot', tunnel: 'true' }, { ...ctx, cwd: dir, env })
             expect(testingbot.tunnel).toMatchObject({ package: 'testingbot-tunnel-launcher' })
