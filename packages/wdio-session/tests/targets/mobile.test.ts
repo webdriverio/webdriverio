@@ -132,6 +132,26 @@ describe('mobile targets', () => {
         })
     })
 
+    it('keeps an app session when --capabilities names a browser and an app is given', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-session-app-'))
+        fs.writeFileSync(path.join(dir, 'app.apk'), '')
+        const plan = await buildPlan({ target: 'android', appiumUrl: 'http://localhost:4723/', app: './app.apk', capabilities: '{"browserName":"Chrome"}' }, { ...ctx, cwd: dir })
+        expect(plan.applies).toEqual(['M'])
+        expect(plan.capabilities).toMatchObject({ 'appium:app': path.join(dir, 'app.apk'), browserName: 'Chrome' })
+    })
+
+    it('reports an unknown target before invalid --capabilities JSON', async () => {
+        await expect(buildPlan({ target: 'netscape', capabilities: '{' }, ctx)).rejects.toMatchObject({ message: 'Unknown target "netscape".' })
+    })
+
+    it('reports a missing app before invalid --capabilities JSON', async () => {
+        await expect(buildPlan({ target: 'android', appiumUrl: 'http://localhost:4723/', capabilities: '{' }, ctx)).rejects.toThrow('Pass --app, --package or --browser')
+    })
+
+    it('reports a missing app before missing cloud credentials', async () => {
+        await expect(buildPlan({ target: 'android', appiumUrl: 'http://localhost:4723/', provider: 'saucelabs' }, ctx)).rejects.toThrow('Pass --app, --package or --browser')
+    })
+
     it('accepts an app given only in capabilities', async () => {
         const android = await buildPlan({ target: 'android', appiumUrl: 'http://localhost:4723/', capabilities: '{"appium:app":"bs://uploaded"}' }, ctx)
         expect(android.capabilities).toMatchObject({ 'appium:app': 'bs://uploaded' })

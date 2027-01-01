@@ -108,6 +108,18 @@ describe('cloud providers', () => {
         expect(sauce.notes.join('\n')).toContain('saucectl')
     })
 
+    it('rejects a local app given in capabilities before uploading the --app file', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-cloud-'))
+        const app = path.join(dir, 'app.apk')
+        const other = path.join(dir, 'other.apk')
+        fs.writeFileSync(app, 'apk')
+        fs.writeFileSync(other, 'apk')
+        const fetchMock = vi.fn(async () => new Response(JSON.stringify({ app_url: 'bs://uploaded' }), { status: 200 }))
+        vi.stubGlobal('fetch', fetchMock)
+        await expect(plan({ target: 'android', provider: 'browserstack', app, capabilities: JSON.stringify({ 'appium:app': other }) })).rejects.toMatchObject({ code: 'USAGE' })
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
     it('uploads a local app and rewrites the capability', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-cloud-'))
         const app = path.join(dir, 'app.apk')

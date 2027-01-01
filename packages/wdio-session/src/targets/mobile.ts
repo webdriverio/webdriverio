@@ -113,6 +113,10 @@ function appOption (capabilities: Record<string, unknown>, key: string) {
     return capabilities[`appium:${key}`] || nested?.[key]
 }
 
+export function hasAppSource (args: OpenArgs, capabilities: Record<string, unknown>) {
+    return Boolean(args.app || args.package || args.bundleId) || ['app', 'appPackage', 'bundleId'].some((key) => appOption(capabilities, key))
+}
+
 /** Runs on the merged capabilities, so an app given only through --capabilities counts. */
 export function assertMobileApp (target: 'android' | 'ios', capabilities: Record<string, unknown>) {
     if (capabilities.browserName) {

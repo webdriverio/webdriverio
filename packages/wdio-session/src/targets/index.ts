@@ -9,7 +9,7 @@ import { BROWSER_TARGETS, browserPlan, type BrowserTarget } from './browser.js'
 import { applyCloudProvider } from './cloud.js'
 import { configPlan } from './config.js'
 import { electronPlan } from './electron.js'
-import { MOBILE_SESSION_START_TIMEOUT, appiumTargetPlan, assertMobileApp, assertRemoteApp } from './mobile.js'
+import { MOBILE_SESSION_START_TIMEOUT, appiumTargetPlan, assertMobileApp, assertRemoteApp, hasAppSource } from './mobile.js'
 import { deepMerge, parseCapabilitiesFlag, parseRemoteUrl, toArray, type OpenArgs } from './utils.js'
 import { nativeWebviewPlan } from './webview.js'
 import type { OpenPlan } from '../types.js'
@@ -68,8 +68,14 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
         url: typeof args.url === 'string' ? args.url : undefined
     }
 
-    const extra = parseCapabilitiesFlag(args.capabilities, ctx.cwd)
-    const capabilitiesBrowser = typeof extra.browserName === 'string' ? extra.browserName : undefined
+    let extra: Record<string, unknown> = {}
+    let extraError: unknown
+    try {
+        extra = parseCapabilitiesFlag(args.capabilities, ctx.cwd)
+    } catch (err) {
+        extraError = err
+    }
+    const capabilitiesBrowser = typeof extra.browserName === 'string' && !hasAppSource(args, extra) ? extra.browserName : undefined
 
     let plan: OpenPlan
     if ((BROWSER_TARGETS as readonly string[]).includes(target)) {
@@ -82,6 +88,7 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
         const mobile = await appiumTargetPlan(target as typeof APPIUM_TARGETS[number], mobileArgs, { ...ctx, env })
         plan = { ...base, url: undefined, ...mobile, remote: { ...base.remote, ...(mobile.remote || {}) } }
         if (target === 'android' || target === 'ios') {
+            assertMobileApp(target, deepMerge(plan.capabilities as Record<string, unknown>, extra))
             plan.url = mobileArgs.browser && typeof args.url === 'string' ? args.url : undefined
             // UiAutomator2 installs a server and waits for io.appium.settings.
             // That is slower than a browser launch, and the 120s WebDriver
@@ -99,6 +106,9 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
             }
         }
         if (args.provider) {
+            if (target === 'android' || target === 'ios') {
+                assertRemoteApp(extra, String(args.provider), ctx.cwd)
+            }
             plan = await applyCloudProvider(plan, args, env)
         }
     } else if (target === 'electron') {
@@ -123,14 +133,11 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
     if (duplicate) {
         throw usage(`Selector provider "${duplicate}" is loaded more than once.`, 'Remove one of the entries that load it from snapshots, services or --selector-provider.')
     }
-    if (args.provider && (target === 'android' || target === 'ios')) {
-        assertRemoteApp(extra, String(args.provider), ctx.cwd)
+    if (extraError) {
+        throw extraError
     }
     if (Object.keys(extra).length) {
         plan.capabilities = deepMerge(plan.capabilities as Record<string, unknown>, extra) as OpenPlan['capabilities']
-    }
-    if (target === 'android' || target === 'ios') {
-        assertMobileApp(target, plan.capabilities as Record<string, unknown>)
     }
     if (plan.bidi === false) {
         (plan.capabilities as Record<string, unknown>).webSocketUrl = false
