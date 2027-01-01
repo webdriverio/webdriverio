@@ -177,7 +177,9 @@ export default class WorkerInstance extends EventEmitter implements Workers.Work
                     // Test spec logs are collected only from child stdout stream
                     // and then printed when the worker exits
                     // As a result, there is no pipe to parent stdout stream here
-                    runnerTransformStream(cid, childProcess.stdout, this.logsAggregator)
+                    // Nothing else reads this stream: resume it, or backpressure stops
+                    // the collection once the stream buffers are full
+                    runnerTransformStream(cid, childProcess.stdout, this.logsAggregator).resume()
                 } else {
                     runnerTransformStream(cid, childProcess.stdout).pipe(stdOutStream)
                 }
