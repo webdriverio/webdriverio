@@ -25,14 +25,12 @@ interface ElectronModule {
     getElectronBinaryPath: (appDir: string) => Promise<string>
 }
 
-/**
- * The service's loggers bind console methods when it loads, so swapping console.* has no effect;
- * its lines reach process.stdout.write, which carries the command's JSON payload.
- */
 let redirects = 0
 let stdoutWrite: typeof process.stdout.write | undefined
 
 /**
+ * The service's loggers bind console methods when it loads, so swapping console.* has no effect;
+ * its lines reach process.stdout.write, which carries the command's JSON payload.
  * Nested or concurrent calls share one redirect; the last to finish restores stdout.
  */
 async function withStdoutOnStderr<T> (run: () => Promise<T>): Promise<T> {
