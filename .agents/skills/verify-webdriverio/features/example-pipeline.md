@@ -5,6 +5,7 @@ A user installs WebdriverIO and runs an example. The script starts a real browse
 ## Sub-features
 
 - `example-standalone` starts Chrome headless through `remote()` and prints the loaded URL.
+- `example-multi-remote-close-window` closes one instance's last window and uses the other instance in both BiDi and Classic.
 - `example-css-custom-properties` reads CSS custom properties unchanged in Classic, BiDi and experimental BiDi sessions, including pseudo-elements and held frames.
 - `example-debug` loads a local page object while a standalone session is paused.
 - `example-mocha` runs the Mocha testrunner against Chrome and asserts the WebdriverIO docs title.
@@ -14,6 +15,7 @@ A user installs WebdriverIO and runs an example. The script starts a real browse
 
 ## How to get to it (user POV)
 
+- Standalone scripts: `examples/standalone/sample.js` and `examples/standalone/multi-remote-close-window.js`
 - Standalone script: `examples/standalone/sample.js`
 - CSS custom properties: `node examples/standalone/cssCustomProperties.js`
 - Debug session: call `await browser.debug()` after navigation in a standalone script.
@@ -31,6 +33,7 @@ Preconditions:
 - The machine can reach the URL the script opens.
 
 - **Standalone Chrome.** Run `cd examples/standalone && node sample.js`. Exit 0 and stdout contains `https://webdriver.io/`. The script deletes the session. A thrown error prints `Something went wrong:` and still deletes the session; that is a failure.
+- **Multi-remote last window.** Run `cd examples/standalone && node multi-remote-close-window.js`. Exit 0 and stdout contains both `BiDi: closed A; B remains usable` and `Classic: closed A; B remains usable`. Each mode starts two headless Chrome sessions, closes A, asserts B's title, then deletes the sessions. A failed assertion or cleanup makes the script fail.
 - **CSS custom properties.** Run `node examples/standalone/cssCustomProperties.js`. Exit 0 and stdout contains `PASS classic:`, `PASS bidi:`, `PASS bidi-experimental:`, `PASS bidi held frame:` and `PASS bidi-experimental held frame:`. The script compares custom values to the DOM, including case-sensitive names, numeric and color strings, unset properties, `::before` and `::after`, with regular CSS controls. It opens a local `data:` page and deletes each session. Optional `CHROME_BINARY` and `CHROMEDRIVER_BINARY` select local binaries; `CHROME_NO_SANDBOX=1` disables the browser sandbox when the local environment requires it.
 - **Debug session.** In the working directory, create `page.mjs` with `export default b => b.getTitle()`. At the debug prompt, run `import('./page.mjs').then(m => m.default(browser))`. Check the title. Change the function to return `b.getUrl()` and repeat with `./page.mjs?v=2`. Check the URL and resume with `.exit`.
 - **Mocha testrunner.** Run `cd examples/wdio && pnpm run test:mocha`. Exit 0. The spec reporter shows the title assertion passing. `onPrepare` prints `let's go` and `onComplete` prints `that's it`.

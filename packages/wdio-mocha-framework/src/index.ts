@@ -51,7 +51,10 @@ class MochaAdapter {
     private _browser?: WebdriverIO.Browser
     private _suiteIds: string[] = ['0']
     private _suiteCnt: Map<string, number> = new Map()
+    // read through `this[prop]` in the counter methods below
+    // oxlint-disable-next-line no-unused-private-class-members
     private _hookCnt: Map<string, number> = new Map()
+    // oxlint-disable-next-line no-unused-private-class-members
     private _testCnt: Map<string, number> = new Map()
     /** Mocha test and its uid between its test:start and its test:end */
     private _openTest?: { payload: Record<string, unknown>, uid: string }

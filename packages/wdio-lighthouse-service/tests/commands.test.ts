@@ -50,7 +50,6 @@ const sessionMock = {
     send: vi.fn()
 }
 
-const options = {}
 const browser: any = {
     addCommand: vi.fn(),
     emit: vi.fn(),
@@ -71,7 +70,6 @@ function createHandler () {
     return new CommandHandler(
         sessionMock as unknown as CDPSession,
         pageMock as unknown as Page,
-        options as any,
         browser
     )
 }

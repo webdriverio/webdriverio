@@ -37,5 +37,5 @@ export async function toggleEnrollTouchId(
         throw new Error('The `toggleEnrollTouchId` command is only available for iOS.')
     }
 
-    return executeMobile(browser, 'mobile: enrollBiometric', { enabled })
+    return executeMobile(browser, 'mobile: enrollBiometric', { isEnabled: enabled })
 }

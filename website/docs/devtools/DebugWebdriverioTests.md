@@ -23,7 +23,7 @@ export const config: WebdriverIO.Config = {
 }
 ```
 
-The service needs Node.js 22.23.4+, 24.22.1+ or 26.12.1+ and a browser session with WebDriver BiDi (Chrome 114+, Firefox 130+), which WebdriverIO enables automatically. All options are on the [WebdriverIO DevTools](/docs/devtools/wdio) page.
+The service needs Node.js 22.23.4+, 24.22.1+ or 26.15.1+ and a browser session with WebDriver BiDi (Chrome 114+, Firefox 130+), which WebdriverIO enables automatically. All options are on the [WebdriverIO DevTools](/docs/devtools/wdio) page.
 
 ## Debug a failing test on your machine
 
@@ -50,7 +50,7 @@ The DevTools dashboard opens in a new browser window and fills in as the test ru
 
 To stop at a point in the test and try commands by hand instead, use [`browser.debug()`](/docs/debugging#the-debug-command).
 
-## Debug a test that fails only in CI
+## Debug a test that passes locally but fails in CI
 
 CI has no screen to open a dashboard on, so record a trace instead. Switch to trace mode only in CI, and keep only the tests that failed:
 

@@ -4,10 +4,11 @@ import type { Capabilities } from '@wdio/types'
 
 import { startAppium } from './appium.js'
 import { DEBUGGER_WAIT_TIMEOUT_MS, waitForDebugger } from './browser.js'
-import { markCloudResult, startCloudTunnel } from './cloud.js'
+import { markCloudResult } from './cloud.js'
 import { launchElectron } from './electron.js'
 import { clearOwnedDisplay, setOwnedDisplay, snapshotDisplay } from './display-owner.js'
 import { launchWebview, startDriver } from './webview.js'
+import { acquireTunnel } from './tunnels.js'
 import type { OpenPlan } from '../types.js'
 // a value import would load webdriverio for every `wdio session` command (see cli.ts)
 import type { remote } from 'webdriverio'
@@ -130,8 +131,7 @@ export async function launch (plan: OpenPlan, opts: LaunchOptions = {}): Promise
         }
 
         if (plan.tunnel) {
-            const stop = await startCloudTunnel(plan)
-            cleanups.push(stop)
+            cleanups.push(await acquireTunnel(plan.tunnel, { user: plan.remote.user ?? '', key: plan.remote.key ?? '' }))
         }
 
         if (plan.appium?.main) {

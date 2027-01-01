@@ -36,7 +36,7 @@ const TIPS = [
     'Chain steps with `&&`. A failing step exits non-zero and stops the chain.',
     'Wait for a condition (`wait <ref>`, `--text`, `--url`, `--load`) instead of `sleep`.',
     'Refs come from `snapshot` and `find`. They stay valid while the element exists; act on a fresh snapshot after the page changes.',
-    'Every action prints the WebdriverIO code it ran (`→ …`). `export` turns those steps into a spec.',
+    'Every action except `exec` prints the WebdriverIO code it ran (`→ …`); `exec` prints only its result. `export` turns the recorded steps, `exec` included, into a spec.',
     'For loops, conditions and assertions, pipe WebdriverIO code on stdin (see `exec --help`).'
 ]
 

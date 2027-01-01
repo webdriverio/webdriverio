@@ -20,7 +20,7 @@ export class DialogManager extends SessionManager {
     #handleUserPromptListener = this.#handleUserPrompt.bind(this)
 
     constructor(browser: WebdriverIO.Browser) {
-        super(browser, DialogManager.name)
+        super(browser, 'DialogManager')
         this.#browser = browser
 
         /**

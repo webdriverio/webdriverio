@@ -1,6 +1,6 @@
 {
   "name": "@wdio/snapshot",
-  "version": "10.2.0",
+  "version": "10.3.0",
   "description": "Accessibility-style snapshots of web pages and native apps for WebdriverIO",
   "author": "Vince Graics <wince17@gmail.com>",
   "homepage": "https://github.com/webdriverio/webdriverio/tree/main/packages/wdio-snapshot",
@@ -12,6 +12,11 @@
       "types": "./build/index.d.ts",
       "import": "./build/index.js",
       "source": "./src/index.ts"
+    },
+    "./providers": {
+      "types": "./build/providers.d.ts",
+      "import": "./build/providers.js",
+      "source": "./src/providers.ts"
     },
     "./package.json": "./package.json"
   },

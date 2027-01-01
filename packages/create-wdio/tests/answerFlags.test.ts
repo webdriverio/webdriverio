@@ -30,7 +30,7 @@ describe('ANSWER_FLAGS', () => {
         expect(Object.keys(ANSWER_FLAGS.find((flag) => flag.name === 'preset')!.choices!()))
             .toEqual(['lit', 'vue', 'svelte', 'solid', 'stencil', 'react', 'preact', 'other'])
         expect(Object.keys(ANSWER_FLAGS.find((flag) => flag.name === 'framework')!.choices!()))
-            .toEqual(['mocha', 'serenity-mocha', 'jasmine', 'serenity-jasmine', 'cucumber', 'serenity-cucumber'])
+            .toEqual(['mocha', 'vitest', 'serenity-mocha', 'jasmine', 'serenity-jasmine', 'cucumber', 'serenity-cucumber'])
     })
 
     it('registers kebab-case yargs options without defaults', () => {
@@ -90,7 +90,7 @@ describe('parseAnswerFlags', () => {
     it('rejects an unknown value and lists the valid ones', () => {
         expect(() => parseAnswerFlags({ framework: 'cucumbr' })).toThrow(AnswerFlagError)
         expect(() => parseAnswerFlags({ framework: 'cucumbr' }))
-            .toThrow('Invalid value "cucumbr" for --framework. Use one of: mocha, serenity-mocha, jasmine')
+            .toThrow('Invalid value "cucumbr" for --framework. Use one of: mocha, vitest, serenity-mocha, jasmine')
         expect(() => parseAnswerFlags({ reporters: 'spec,nope' }))
             .toThrow('Invalid value "nope" for --reporters')
     })
@@ -150,6 +150,12 @@ describe('assertAnswerFlagsApply', () => {
         const flags = parseAnswerFlags({ runner: 'desktop', desktopFramework: 'electron', services: 'electron,visual' })
         expect(() => assertAnswerFlagsApply(flags, { ...base, ...flags }))
             .toThrow('--services visual is not available for this setup. Use one of: electron')
+    })
+
+    it('rejects vitest outside plain E2E', () => {
+        const flags = parseAnswerFlags({ runner: 'desktop', desktopFramework: 'electron', framework: 'vitest' })
+        expect(() => assertAnswerFlagsApply(flags, { ...base, ...flags }))
+            .toThrow('--framework vitest is not available for this setup.')
     })
 
     it('accepts a question that is asked under one of several conditions', () => {

@@ -39,8 +39,8 @@ const resolvedVirtualModuleId = '\0' + virtualModuleId
  * functionality
  */
 const MODULES_TO_MOCK = [
-    'import-meta-resolve', 'puppeteer-core', 'glob', 'ws', 'decamelize',
-    'geckodriver', 'safaridriver', 'edgedriver', '@puppeteer/browsers', 'locate-app', 'wait-port',
+    'import-meta-resolve', 'puppeteer-core', 'glob', 'ws',
+    'geckodriver', 'safaridriver', 'edgedriver', '@puppeteer/browsers', 'locate-app',
     'lodash.isequal', '@wdio/repl', 'jszip'
 ]
 

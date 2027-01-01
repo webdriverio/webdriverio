@@ -7,7 +7,6 @@ import log from 'loglevel'
 import type { ColorName } from 'chalk'
 import chalk from 'chalk'
 import prefix from 'loglevel-plugin-prefix'
-import ansiStrip from 'strip-ansi'
 import { mask, parseMaskingPatterns } from './utils.js'
 
 prefix.reg(log)
@@ -70,8 +69,45 @@ interface Loggers {
 const loggers: Loggers = log.getLoggers() as Loggers
 let logLevelsConfig: Record<string, log.LogLevelDesc> = {}
 let maskingPatternsConfig: Record<string, RegExp[] | undefined> = {}
-const logCache = new Set()
+/**
+ * The lines that are logged before the log file exists, to write them into the file once
+ * it is there. A process that never gets a log file (no `outputDir`) must not keep all of
+ * its log output, so above `MAX_LOG_CACHE_LENGTH` characters the oldest lines are dropped.
+ *
+ * The cache is a queue: `logCacheStart` is the index of the oldest line that is still kept,
+ * so that dropping it does not have to move the lines behind it on every log call.
+ */
+let logCache: string[] = []
+let logCacheStart = 0
+let logCacheLength = 0
+const MAX_LOG_CACHE_LENGTH = 1_000_000
 let logFile: fs.WriteStream | null
+
+function cacheLogLine (line: string) {
+    logCache.push(line)
+    logCacheLength += line.length
+    // always keep the newest line, also when it alone is longer than the limit
+    while (logCacheLength > MAX_LOG_CACHE_LENGTH && logCacheStart < logCache.length - 1) {
+        logCacheLength -= logCache[logCacheStart].length
+        // let go of the dropped line now, the array itself is only shortened below
+        logCache[logCacheStart] = ''
+        logCacheStart++
+    }
+    // release the dropped lines once they are the bigger part of the array
+    if (logCacheStart > logCache.length / 2) {
+        logCache = logCache.slice(logCacheStart)
+        logCacheStart = 0
+    }
+}
+
+function flushLogCache (file: fs.WriteStream) {
+    for (let i = logCacheStart; i < logCache.length; i++) {
+        file.write(logCache[i])
+    }
+    logCache = []
+    logCacheStart = 0
+    logCacheLength = 0
+}
 
 const originalFactory = log.methodFactory
 const wdioLoggerMethodFactory = (wdioLogger: LoggerInterface) => function (this: log.Logger, methodName: log.LogLevelNames, logLevel: log.LogLevelNumbers, loggerName: string) {
@@ -103,20 +139,15 @@ const wdioLoggerMethodFactory = (wdioLogger: LoggerInterface) => function (this:
             return arg
         }) as [string, string?, ...unknown[]]
 
-        const unmaskedLogText = ansiStrip(`${util.format.apply(this, args as [format: string, ...params: string[]])}\n`)
+        const unmaskedLogText = util.stripVTControlCharacters(`${util.format.apply(this, args as [format: string, ...params: string[]])}\n`)
         const maskedLogText = mask(unmaskedLogText, wdioLogger.maskingPatterns)
 
         if (logFile && logFile.writable) {
             /**
              * empty logging cache if stuff got logged before
              */
-            if (logCache.size) {
-                logCache.forEach((log) => {
-                    if (logFile) {
-                        logFile.write(log)
-                    }
-                })
-                logCache.clear()
+            if (logCache.length) {
+                flushLogCache(logFile)
             }
 
             if (!logsContainInitPackageError(unmaskedLogText)) {
@@ -126,7 +157,7 @@ const wdioLoggerMethodFactory = (wdioLogger: LoggerInterface) => function (this:
             logFile.write(maskedLogText)
         }
 
-        logCache.add(maskedLogText)
+        cacheLogLine(maskedLogText)
 
         // To not break console color formatting, we use the masked log text only when needed
         if (maskedLogText === unmaskedLogText) {

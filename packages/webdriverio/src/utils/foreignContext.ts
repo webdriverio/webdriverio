@@ -3,6 +3,7 @@ import { BIDI_MASK, ELEMENT_KEY, type remote } from 'webdriver'
 import { getContextManager } from '../session/context.js'
 import { contextIdValue, heldBrowsingContext } from '../session/browsingContext.js'
 import { frameOffset } from './frameOffset.js'
+import { isChromiumSession } from './isChromiumSession.js'
 import { withScreenshotEvents } from './screenshotEvents.js'
 import { GET_VISIBLE_TEXT } from './thirdParty/getVisibleText.js'
 
@@ -739,13 +740,7 @@ export const FOREIGN_ELEMENT_ENDPOINTS: Record<string, Endpoint> = {
             ),
             name
         ) as string
-        /**
-         * `isChromium` misses a Chrome session whose capabilities have no
-         * `goog:chromeOptions`, so the browser name counts as well.
-         */
-        const browserName = (held.browser.capabilities.browserName || '').toLowerCase()
-        const isChromium = held.browser.isChromium || ['chrome', 'chromium', 'chrome-headless-shell', 'msedge', 'microsoftedge'].includes(browserName)
-        return isChromium
+        return isChromiumSession(held.browser)
             ? value.replace(/rgb\((\s*\d+\s*),(\s*\d+\s*),(\s*\d+\s*)\)/g, 'rgba($1,$2,$3, 1)')
             : value
     },

@@ -32,5 +32,5 @@ export async function gsmSignal(
         throw new Error('The `gsmSignal` command is only available for Android.')
     }
 
-    return executeMobile(browser, 'mobile: gsmSignal', { signalStrength })
+    return executeMobile(browser, 'mobile: gsmSignal', { strength: signalStrength })
 }

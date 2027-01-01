@@ -4,7 +4,8 @@ import path from 'node:path'
 import threads from 'node:worker_threads'
 import { describe, it, expect, afterEach } from 'vitest'
 
-import { electronPlan } from '../../src/targets/electron.js'
+import { electronPlan, launchElectron } from '../../src/targets/electron.js'
+import type { OpenPlan } from '../../src/types.js'
 
 /**
  * Vitest runs this file in a worker thread and leaves `workerData` unset.
@@ -131,5 +132,24 @@ describe('electron targets', () => {
         fs.writeFileSync(path.join(bin, 'Xvfb'), '#!/bin/sh\n', { mode: 0o755 })
         const plan = await electronPlan({ target: 'electron', url: binary }, ctx(dir, { PATH: bin }))
         expect(plan.display).toBe(true)
+    })
+})
+
+describe('launchElectron', () => {
+    it('passes one capability object to startWdioSession, as @wdio/electron-service 11 requires', async () => {
+        const dir = tempDir()
+        const pkg = path.join(dir, 'node_modules', '@wdio', 'electron-service')
+        fs.mkdirSync(pkg, { recursive: true })
+        fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name: '@wdio/electron-service', type: 'module', main: 'index.js' }))
+        fs.writeFileSync(path.join(pkg, 'index.js'), [
+            'export async function startWdioSession (...args) { globalThis.__electronStartArgs = args; return { capabilities: {} } }',
+            'export async function cleanupWdioSession () {}',
+            'export function createElectronCapabilities () { return {} }'
+        ].join('\n'))
+        const capabilities = { browserName: 'electron', 'wdio:electronServiceOptions': { appBinaryPath: '/app' } }
+
+        await launchElectron({ cwd: dir, capabilities } as unknown as OpenPlan)
+
+        expect((globalThis as { __electronStartArgs?: unknown }).__electronStartArgs).toEqual([capabilities, { rootDir: dir }])
     })
 })

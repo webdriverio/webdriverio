@@ -35,7 +35,7 @@ module.exports = {
 }
 ```
 
-`'goog:loggingPrefs'` lets the adapter read network requests from Chrome. `webSocketUrl: true` lets it load its page recorder before each page's own scripts run, so the replayed page is accurate right after a navigation. The adapter needs Node.js 22.23.4+, 24.22.1+ or 26.12.1+ and Nightwatch 3 or later. For Cucumber, also register its hooks as shown on the [Nightwatch DevTools](/docs/devtools/nightwatch#cucumber--bdd) page.
+`'goog:loggingPrefs'` lets the adapter read network requests from Chrome. `webSocketUrl: true` lets it load its page recorder before each page's own scripts run, so the replayed page is accurate right after a navigation. The adapter needs Node.js 22.23.4+, 24.22.1+ or 26.15.1+ and Nightwatch 3 or later. For Cucumber, also register its hooks as shown on the [Nightwatch DevTools](/docs/devtools/nightwatch#cucumber--bdd) page.
 
 Your tests stay as they are. This is an ordinary Nightwatch test:
 
@@ -77,7 +77,7 @@ The DevTools dashboard opens in a new browser window and fills in as the test ru
 
 `browser.assert` and `browser.verify` checks, including `.not` ones, are rows of their own carrying the expected and actual values.
 
-## Debug a test that fails only in CI
+## Debug a test that passes locally but fails in CI
 
 CI has no screen to open a dashboard on, so record a trace instead. Switch to trace mode only in CI:
 

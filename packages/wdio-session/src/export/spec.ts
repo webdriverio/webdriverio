@@ -1,10 +1,11 @@
 import path from 'node:path'
 
 import * as acorn from 'acorn'
+import { functionExpression, type SerializedSelectorProvider } from '@wdio/snapshot'
 
 import type { HistoryEntry } from '../types.js'
 import { SessionError } from '../errors.js'
-import { PARSE_OPTIONS, stripTypes } from '../exec/transform.js'
+import { PARSE_OPTIONS, assignmentTarget, stripTypes, walk, writes } from '../exec/transform.js'
 
 export interface ExportOptions {
     title: string
@@ -19,6 +20,10 @@ export interface ExportOptions {
      */
     cwd?: string
     outDir?: string
+    /**
+     * registered at the top of the spec, since the test runner does not load a session's selector providers
+     */
+    selectorProviders?: SerializedSelectorProvider[]
 }
 
 export interface GeneratedFile {
@@ -125,24 +130,6 @@ function parseProgram (code: string): ProgramNode | undefined {
     }
 }
 
-function walk (node: ProgramNode | undefined, visit: (node: ProgramNode) => void) {
-    if (!node || typeof node !== 'object' || typeof node.type !== 'string') {
-        return
-    }
-    visit(node)
-    for (const value of Object.values(node)) {
-        if (Array.isArray(value)) {
-            for (const child of value) {
-                if (child && typeof child === 'object' && typeof (child as ProgramNode).type === 'string') {
-                    walk(child as ProgramNode, visit)
-                }
-            }
-        } else if (value && typeof value === 'object' && typeof (value as ProgramNode).type === 'string') {
-            walk(value as ProgramNode, visit)
-        }
-    }
-}
-
 function relativeImport (source: string, fromDir: string, toDir: string) {
     const absolute = path.resolve(fromDir, source)
     let next = path.relative(toDir, absolute).split(path.sep).join('/')
@@ -184,7 +171,8 @@ function rewriteDynamicImports (code: string, fromDir?: string, toDir?: string) 
         return code
     }
     const edits: { start: number, end: number, next: string }[] = []
-    walk(ast, (node) => {
+    walk(ast, (visited) => {
+        const node = visited as ProgramNode
         if (node.type !== 'ImportExpression' || !node.source || typeof node.source.value !== 'string') {
             return
         }
@@ -209,47 +197,6 @@ interface SelectorEdit {
     start: number
     end: number
     selector: string
-}
-
-/**
- * Whether an assignment target writes `name`: `name`, `[name]`, `{ key: name }`, `name = fallback`, `...name`.
- * A member such as `el.$$` writes a property, not a binding.
- */
-function writes (node: ProgramNode | undefined | null, name: string): boolean {
-    if (!node) {
-        return false
-    }
-    switch (node.type) {
-    case 'Identifier':
-        return node.name === name
-    case 'ArrayPattern':
-        return (node.elements as (ProgramNode | null)[]).some((element) => writes(element, name))
-    case 'ObjectPattern':
-        return (node.properties as ProgramNode[]).some((property) => writes((property.type === 'RestElement' ? property.argument : property.value) as ProgramNode, name))
-    case 'AssignmentPattern':
-        return writes(node.left as ProgramNode, name)
-    case 'RestElement':
-        return writes(node.argument as ProgramNode, name)
-    default:
-        return false
-    }
-}
-
-/**
- * The target that a node writes: `x = …`, `x++`, `for (x of …)`. `for (const x of …)` declares a new binding.
- */
-function assignmentTarget (node: ProgramNode) {
-    switch (node.type) {
-    case 'AssignmentExpression':
-        return node.left as ProgramNode
-    case 'UpdateExpression':
-        return node.argument as ProgramNode
-    case 'ForOfStatement':
-    case 'ForInStatement':
-        return (node.left as ProgramNode).type === 'VariableDeclaration' ? undefined : node.left as ProgramNode
-    default:
-        return undefined
-    }
 }
 
 // `$$` that is not a member name (`el.$$`); a spread (`...$$`) is a reference
@@ -280,7 +227,8 @@ function selectorEdits (code: string) {
     ))
     // a key or a member name is not a reference to the global
     const names = new Set<unknown>()
-    walk(ast, (node) => {
+    walk(ast, (visited) => {
+        const node = visited as ProgramNode
         if (node.type === 'MemberExpression' && !node.computed) {
             names.add(node.property)
         }
@@ -395,9 +343,14 @@ export function generateSpec (entries: HistoryEntry[], opts: ExportOptions): Gen
         ...pages.map((page) => `import ${page}Page from './pageobjects/${page}.page.ts'`)
     ]
     const instances = pages.map((page) => `const ${pageInstanceName(page)} = new ${page}Page()`)
+    // a retry or a later spec in the same browser runs this again, and addLocatorStrategy throws on a name it already has
+    const registrations = (opts.selectorProviders ?? []).flatMap(({ name, locator }) => locator
+        ? [`browser.strategies.delete(${JSON.stringify(name)}); browser.addLocatorStrategy(${JSON.stringify(name)}, function () { return ${functionExpression(locator)}.apply(this, arguments) });`]
+        : [])
     // a block keeps a step's own `let $$` or `const $$` from clashing with the `var $$` copy
     const body = [
         ...instances,
+        ...registrations,
         // the semicolon stops a first step that starts with `(` or `[` from continuing this line
         ...(mutableDollarDollar ? [`var $$ = ${dollarDollarAlias};`] : []),
         ...(mutableDollarDollar && declaresDollarDollar ? [`{\n${indent(rendered.join('\n\n'), 4)}\n}`] : rendered)

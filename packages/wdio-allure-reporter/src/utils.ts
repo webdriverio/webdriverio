@@ -1,4 +1,4 @@
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters as stripAnsi } from 'node:util'
 import { knownFramework, type CommandArgs, type HookStats, type Tag, type TestStats } from '@wdio/reporter'
 import type { Options } from '@wdio/types'
 import type { Label, StatusDetails } from 'allure-js-commons'

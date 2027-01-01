@@ -1,4 +1,4 @@
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters as stripAnsi } from 'node:util'
 import { dialects } from '@cucumber/gherkin'
 import type { HookStats, TestStats } from '@wdio/reporter'
 
