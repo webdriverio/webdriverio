@@ -29,13 +29,24 @@ interface ElectronModule {
  * The service's loggers bind console methods when it loads, so swapping console.* has no effect;
  * its lines reach process.stdout.write, which carries the command's JSON payload.
  */
+let redirects = 0
+let stdoutWrite: typeof process.stdout.write | undefined
+
+/**
+ * Nested or concurrent calls share one redirect; the last to finish restores stdout.
+ */
 async function withStdoutOnStderr<T> (run: () => Promise<T>): Promise<T> {
-    const write = process.stdout.write
-    process.stdout.write = process.stderr.write.bind(process.stderr) as typeof process.stdout.write
+    if (redirects++ === 0) {
+        stdoutWrite = process.stdout.write
+        process.stdout.write = process.stderr.write.bind(process.stderr) as typeof process.stdout.write
+    }
     try {
         return await run()
     } finally {
-        process.stdout.write = write
+        if (--redirects === 0) {
+            process.stdout.write = stdoutWrite!
+            stdoutWrite = undefined
+        }
     }
 }
 

@@ -38,7 +38,7 @@ function write (dir: string, name: string) {
  * whether auto-detection finds a binary; the call's directory is recorded on
  * globalThis so tests can assert on it.
  */
-function installService (dir: string, detects: boolean, detectLog?: string) {
+function installService (dir: string, detects: boolean, detectLog?: string, delayMs = 0) {
     const pkg = path.join(dir, 'node_modules', '@wdio', 'electron-service')
     fs.mkdirSync(pkg, { recursive: true })
     fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name: '@wdio/electron-service', type: 'module', main: 'index.js' }))
@@ -49,6 +49,7 @@ function installService (dir: string, detects: boolean, detectLog?: string) {
         'export async function getElectronBinaryPath (appDir) {',
         '    globalThis.__electronDetectDir = appDir',
         ...(detectLog ? [`    process.stdout.write(${JSON.stringify(detectLog + '\n')})`] : []),
+        `    await new Promise((r) => setTimeout(r, ${delayMs}))`,
         `    if (!${detects}) throw new Error('no build')`,
         '    return appDir + \'/out/my-app\'',
         '}',
@@ -174,6 +175,23 @@ describe('electron targets', () => {
             expect(stdout).not.toHaveBeenCalledWith('INFO electron-service:config: x\n')
             expect(stderr).toHaveBeenCalledWith('INFO electron-service:config: x\n')
             expect(process.stdout.write).toBe(stdout)
+        } finally {
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('restores stdout after concurrent detections finish in either order', async () => {
+        const [a, b] = [tempDir(), tempDir()]
+        installElectron(a)
+        installService(a, true, 'INFO electron-service:config: x', 20)
+        installElectron(b)
+        installService(b, true, 'INFO electron-service:config: x', 80)
+        const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+        vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+        try {
+            await Promise.all([electronPlan({ target: 'electron' }, ctx(a)), electronPlan({ target: 'electron' }, ctx(b))])
+            expect(process.stdout.write).toBe(stdout)
+            expect(stdout).not.toHaveBeenCalled()
         } finally {
             vi.restoreAllMocks()
         }
