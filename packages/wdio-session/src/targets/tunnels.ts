@@ -1,20 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 
-import logger from '@wdio/logger'
-
 import { SessionError } from '../errors.js'
 import type { CloudProviderId } from './cloud.js'
-
-const log = logger('@wdio/session:tunnel')
 
 export interface TunnelPlan {
     provider: CloudProviderId
     package: string
     entry: string
     name: string
-    force?: boolean
-    generatedName?: boolean
     region?: string
 }
 
@@ -28,15 +22,13 @@ interface TunnelHandle {
 }
 
 interface Starter {
-    start: (plan: TunnelPlan, creds: TunnelCreds) => Promise<TunnelHandle | 'external'>
+    start: (plan: TunnelPlan, creds: TunnelCreds) => Promise<TunnelHandle>
 }
 
 interface Tunnel {
-    started: Promise<TunnelHandle | undefined>
+    started: Promise<TunnelHandle>
     users: number
 }
-
-const BS_ALREADY_RUNNING = /another browserstack local client is running|server is listening on port/i
 
 interface BrowserStackLocal {
     start: (opts: Record<string, unknown>, cb: (err?: Error) => void) => void
@@ -53,23 +45,12 @@ const STARTERS: Partial<Record<CloudProviderId, Starter>> = {
                 throw new SessionError('SESSION_START_FAILED', 'browserstack-local did not export Local.')
             }
             const client = new Local()
-            try {
-                await new Promise<void>((resolve, reject) => client.start({
-                    key: creds.key,
-                    localIdentifier: plan.name,
-                    onlyAutomate: true,
-                    ...(plan.force ? { force: true } : {})
-                }, (err) => err ? reject(err) : resolve()))
-            } catch (err) {
-                if (!plan.force && BS_ALREADY_RUNNING.test((err as Error).message)) {
-                    if (plan.generatedName) {
-                        throw new SessionError('SESSION_START_FAILED', `BrowserStack Local could not start "${plan.name}": ${(err as Error).message}. Pass --tunnel-name <shared name> to reuse a tunnel started with that name, or --tunnel-force to replace the running one.`, { cause: err })
-                    }
-                    log.warn(`BrowserStack Local reported that another client or port is busy. Assuming it is a running "${plan.name}" tunnel and reusing it; this is not confirmed. It stops when the process that started it stops it.`)
-                    return 'external'
-                }
-                throw new SessionError('SESSION_START_FAILED', `BrowserStack Local failed to start: ${(err as Error).message}`, { cause: err })
-            }
+            await new Promise<void>((resolve, reject) => client.start({
+                key: creds.key,
+                localIdentifier: plan.name,
+                force: true,
+                onlyAutomate: true
+            }, (err) => err ? reject(err) : resolve()))
             return { stop: () => new Promise((resolve) => client.stop(() => resolve())) }
         }
     }
@@ -94,7 +75,7 @@ export async function acquireTunnel (plan: TunnelPlan, creds: TunnelCreds): Prom
     }
     let tunnel = running.get(key)
     if (!tunnel) {
-        const created: Tunnel = { users: 0, started: starter.start(plan, creds).then((started) => started === 'external' ? undefined : started) }
+        const created: Tunnel = { users: 0, started: starter.start(plan, creds) }
         tunnel = created
         running.set(key, created)
         created.started.catch(() => {
@@ -113,7 +94,7 @@ export async function acquireTunnel (plan: TunnelPlan, creds: TunnelCreds): Prom
         if (running.get(key) === record) {
             running.delete(key)
         }
-        const done = handle?.stop() ?? Promise.resolve()
+        const done = handle.stop()
         stopping.set(key, done)
         try {
             await done

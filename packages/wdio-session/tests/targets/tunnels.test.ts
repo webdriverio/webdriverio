@@ -7,9 +7,6 @@ import type { acquireTunnel as AcquireTunnel, TunnelPlan } from '../../src/targe
 
 let acquireTunnel: typeof AcquireTunnel
 
-const warn = vi.hoisted(() => vi.fn())
-vi.mock('@wdio/logger', () => ({ default: () => ({ warn, info: vi.fn(), debug: vi.fn(), error: vi.fn() }) }))
-
 interface Call { op: 'start' | 'stop', opts?: Record<string, unknown> }
 const fake = globalThis as unknown as { __bsCalls: Call[], __bsStartError?: Error, __bsStartDelayMs?: number, __bsStopHold?: Promise<void> }
 const CREDS = { user: 'bs-user', key: 'bs-key' }
@@ -56,7 +53,6 @@ module.exports = (() => ({ Local }))()\n`)
     delete fake.__bsStartError
     delete fake.__bsStartDelayMs
     delete fake.__bsStopHold
-    warn.mockClear()
 })
 
 afterEach(() => {
@@ -64,15 +60,9 @@ afterEach(() => {
 })
 
 describe('acquireTunnel (BrowserStack)', () => {
-    it('starts Local with the identifier and without force', async () => {
+    it('starts Local with the identifier and force, so it replaces other running Local instances', async () => {
         const release = await acquireTunnel(tunnelPlan('wdio-session-1'), CREDS)
-        expect(starts()).toEqual([{ op: 'start', opts: { key: 'bs-key', localIdentifier: 'wdio-session-1', onlyAutomate: true } }])
-        await release()
-    })
-
-    it('passes force only when the plan asks for it', async () => {
-        const release = await acquireTunnel(tunnelPlan('forced', { force: true }), CREDS)
-        expect(starts()[0].opts).toMatchObject({ force: true })
+        expect(starts()).toEqual([{ op: 'start', opts: { key: 'bs-key', localIdentifier: 'wdio-session-1', force: true, onlyAutomate: true } }])
         await release()
     })
 
@@ -120,26 +110,18 @@ describe('acquireTunnel (BrowserStack)', () => {
         await Promise.all([a(), b()])
     })
 
-    it('reuses a tunnel another process already runs without stopping it', async () => {
-        fake.__bsStartError = new Error('Another BrowserStack Local client is running with this key')
-        const release = await acquireTunnel(tunnelPlan('taken'), CREDS)
-        await release()
-        expect(ops()).toEqual(['start'])
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining('this is not confirmed'))
-    })
-
-    it('fails a generated name instead of reusing a tunnel it cannot confirm', async () => {
-        fake.__bsStartError = new Error('Another BrowserStack Local client is running with this key')
-        await expect(acquireTunnel(tunnelPlan('wdio-session-0a1b2c3d', { generatedName: true }), CREDS)).rejects.toMatchObject({
-            code: 'SESSION_START_FAILED',
-            message: expect.stringMatching(/Another BrowserStack Local client is running with this key\..*--tunnel-name.*--tunnel-force/)
-        })
+    it('rejects when another client holds the key instead of reusing it', async () => {
+        const error = new Error('Another BrowserStack Local client is running with this key')
+        fake.__bsStartError = error
+        await expect(acquireTunnel(tunnelPlan('taken'), CREDS)).rejects.toBe(error)
         expect(ops()).toEqual(['start'])
     })
 
-    it('rejects other start errors and retries on the next acquire', async () => {
-        fake.__bsStartError = new Error('boom')
-        await expect(acquireTunnel(tunnelPlan('broken'), CREDS)).rejects.toMatchObject({ code: 'SESSION_START_FAILED' })
+    it('rejects other start errors as-is and retries on the next acquire', async () => {
+        const error = new Error('boom')
+        fake.__bsStartError = error
+        await expect(acquireTunnel(tunnelPlan('broken'), CREDS)).rejects.toBe(error)
+        expect(starts()).toHaveLength(1)
         delete fake.__bsStartError
         const release = await acquireTunnel(tunnelPlan('broken'), CREDS)
         expect(starts()).toHaveLength(2)

@@ -388,7 +388,7 @@ export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: N
     const external = tunnelValue === 'external'
     const starting = useTunnel && !external
     const explicitName = typeof args.tunnelName === 'string' && args.tunnelName ? args.tunnelName : undefined
-    const valueName = !external && tunnelValue && tunnelValue !== 'true' ? tunnelValue : undefined
+    const valueName = !external && tunnelValue && !(provider.id === 'browserstack' && tunnelValue === 'true') ? tunnelValue : undefined
     const generatedName = starting && provider.id === 'browserstack' && !explicitName && !valueName
     const tunnelName = explicitName || valueName || (generatedName ? defaultTunnelName() : undefined)
     if (starting && provider.id === 'browserstack') {
@@ -397,12 +397,9 @@ export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: N
             feature: `open a ${provider.label} tunnel`,
             from: import.meta.url
         })
-        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName!, force: args.tunnelForce === true, generatedName }
+        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName! }
     } else if (starting) {
         plan.notes.push(`Start the ${provider.tunnelPackage} tunnel${tunnelName ? ` "${tunnelName}"` : ''} before this session, or pass --tunnel external once it is running.`)
-    }
-    if (provider.id !== 'browserstack' && args.tunnelForce === true) {
-        plan.notes.push('--tunnel-force only applies to BrowserStack and has no effect here.')
     }
 
     const app = caps['appium:app']

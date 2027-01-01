@@ -108,7 +108,17 @@ describe('cloud providers', () => {
         expect(sauce.notes.join('\n')).toContain('saucectl')
     })
 
-    it('names a BrowserStack tunnel by default and honours an explicit name and force', async () => {
+    it.each([
+        { provider: 'saucelabs', optionsKey: 'sauce:options', fields: { tunnelName: 'true' }, tunnelPackage: 'saucectl' },
+        { provider: 'testingbot', optionsKey: 'tb:options', fields: { tunnelIdentifier: 'true' }, tunnelPackage: 'testingbot-tunnel-launcher' },
+        { provider: 'testmu', optionsKey: 'LT:Options', fields: { tunnel: true, tunnelName: 'true' }, tunnelPackage: '@lambdatest/node-tunnel' }
+    ])('passes tunnel name "true" for $provider as origin/main does', async ({ provider, optionsKey, fields, tunnelPackage }) => {
+        const built = await plan({ target: 'chrome', provider, tunnel: 'true' })
+        expect(built.capabilities).toMatchObject({ [optionsKey]: fields })
+        expect(built.notes.join('\n')).toContain(`${tunnelPackage} tunnel "true"`)
+    })
+
+    it('names a BrowserStack tunnel by default and honours an explicit name', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-cloud-tunnel-'))
         const pkg = path.join(dir, 'node_modules', 'browserstack-local')
         fs.mkdirSync(pkg, { recursive: true })
@@ -118,19 +128,14 @@ describe('cloud providers', () => {
             const generated = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true' }, { ...ctx, cwd: dir, env })
             expect(generated.tunnel?.name).toMatch(/^wdio-session-[0-9a-f]{8}$/)
             expect(generated.capabilities).toMatchObject({ 'bstack:options': { local: true, localIdentifier: generated.tunnel?.name } })
-            expect(generated.tunnel?.force).toBe(false)
-            expect(generated.tunnel?.generatedName).toBe(true)
 
-            const named = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true', tunnelName: 'ci', tunnelForce: true }, { ...ctx, cwd: dir, env })
-            expect(named.tunnel).toMatchObject({ name: 'ci', force: true, generatedName: false })
+            const named = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true', tunnelName: 'ci' }, { ...ctx, cwd: dir, env })
+            expect(named.tunnel).toMatchObject({ name: 'ci' })
             expect(named.capabilities).toMatchObject({ 'bstack:options': { localIdentifier: 'ci' } })
 
             const external = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'external' }, { ...ctx, cwd: dir, env })
             expect(external.tunnel).toBeUndefined()
             expect(external.capabilities['bstack:options']).not.toHaveProperty('localIdentifier')
-
-            const sauce = await buildPlan({ target: 'chrome', provider: 'saucelabs', tunnel: 'true' }, { ...ctx, cwd: dir, env })
-            expect(sauce.capabilities).not.toMatchObject({ 'sauce:options': { tunnelName: expect.anything() } })
         } finally {
             fs.rmSync(dir, { recursive: true, force: true })
         }
