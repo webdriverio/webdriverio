@@ -375,14 +375,28 @@ const jasmineMultipleFail = async () => {
     assert.ok(error, 'run passed although the spec called fail()')
     const specLogs = (await fs.readFile(logFile)).toString().replace(ansiColorRegex, '')
     await fs.rm(logFile, { force: true })
-    const firstMatches = specLogs.match(/Failed: first failure/g) ?? []
-    assert.strictEqual(
-        firstMatches.length,
-        1,
-        `expected "Failed: first failure" once, got ${firstMatches.length}:\n${specLogs}`
+    const specLines = specLogs
+        .split(/\r?\n/)
+        .map((line) => line.replace(/^\[[^\]]+\]\s*/, ''))
+    const failureHeaders = specLines.filter((line) => /^\d+\)\s/.test(line))
+    assert.deepStrictEqual(
+        failureHeaders,
+        ['1) Jasmine multiple fail() reports each fail() call once'],
+        `expected a single numbered failure header:\n${specLogs}`
     )
-    assert.ok(specLogs.includes('Failed: second failure'), `missing second failure:\n${specLogs}`)
-    assert.ok(specLogs.includes('Failed: third failure'), `missing third failure:\n${specLogs}`)
+    const failureHeaderIdx = specLines.indexOf(failureHeaders[0])
+    const failureEntryLines = specLines
+        .slice(failureHeaderIdx + 1)
+        .filter((line) => /^Failed:\s/.test(line))
+    assert.deepStrictEqual(
+        failureEntryLines,
+        [
+            'Failed: first failure',
+            'Failed: second failure',
+            'Failed: third failure'
+        ],
+        `expected each fail() message once as standalone failure entries:\n${specLogs}`
+    )
     assert.ok(!specLogs.includes('error properties:'), `unexpected rethrown error properties:\n${specLogs}`)
     assert.ok(!specLogs.includes('recordExpectation'), `unexpected recordExpectation frame:\n${specLogs}`)
 }
