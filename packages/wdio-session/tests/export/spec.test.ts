@@ -453,22 +453,25 @@ describe('generateSpec', () => {
         expect(results).toEqual([undefined, 2, 3, undefined, 4, 5])
     })
 
-    it('rewrites repeated FunctionDeclaration as an anonymous function expression so self-reassignment works in strict mode', async () => {
+    it('keeps a writable local binding per repeated FunctionDeclaration for both self-reassignment and saved references', async () => {
         const [spec] = generateSpec([
-            step({ n: 1, kind: 'exec', code: 'function load () { return 1 }\nresults.push(load())' }),
-            step({ n: 2, kind: 'exec', code: 'function load () { load = () => 42; return load() }\nresults.push(load(), load())' }),
-            step({ n: 3, kind: 'exec', code: 'async function fetchVal () { return "v1" }\nresults.push(await fetchVal())' }),
-            step({ n: 4, kind: 'exec', code: 'async function fetchVal () { fetchVal = async () => "v2"; return await fetchVal() }\nresults.push(await fetchVal())' }),
-            step({ n: 5, kind: 'exec', code: 'function* seq () { yield 1 }\nresults.push([...seq()])' }),
-            step({ n: 6, kind: 'exec', code: 'function* seq () { seq = function* () { yield 2; yield 3 }; yield* seq() }\nresults.push([...seq()])' }),
-            step({ n: 7, kind: 'exec', code: 'async function* stream () { yield "a" }\nfor await (const item of stream()) { results.push(item) }' }),
-            step({ n: 8, kind: 'exec', code: 'async function* stream () { stream = async function* () { yield "b" }; yield* stream() }\nfor await (const item of stream()) { results.push(item) }' })
-        ], { title: 'self-replacing-fn' })
+            step({ n: 1, kind: 'exec', code: 'function helper () { return helper }\nconst saved1 = helper' }),
+            step({ n: 2, kind: 'exec', code: 'function helper () { return helper }\nconst saved2 = helper' }),
+            step({ n: 3, kind: 'exec', code: 'function helper () { return "v3" }\nresults.push(saved1() === saved1, saved2() === saved2, helper(), helper.name)' }),
+            step({ n: 4, kind: 'exec', code: 'function load () { return 1 }\nresults.push(load())' }),
+            step({ n: 5, kind: 'exec', code: 'function load () { load = () => 42; return load() }\nresults.push(load(), load())' }),
+            step({ n: 6, kind: 'exec', code: 'async function fetchVal () { return "v1" }\nresults.push(await fetchVal())' }),
+            step({ n: 7, kind: 'exec', code: 'async function fetchVal () { fetchVal = async () => "v2"; return await fetchVal() }\nresults.push(await fetchVal())' }),
+            step({ n: 8, kind: 'exec', code: 'function* seq () { yield 1 }\nresults.push([...seq()])' }),
+            step({ n: 9, kind: 'exec', code: 'function* seq () { seq = function* () { yield 2; yield 3 }; yield* seq() }\nresults.push([...seq()])' }),
+            step({ n: 10, kind: 'exec', code: 'async function* stream () { yield "a" }\nfor await (const item of stream()) { results.push(item) }' }),
+            step({ n: 11, kind: 'exec', code: 'async function* stream () { stream = async function* () { yield "b" }; yield* stream() }\nfor await (const item of stream()) { results.push(item) }' })
+        ], { title: 'local-fn-binding' })
         expect(spec.contents).not.toContain('load = function load')
         expect(spec.contents).not.toContain('fetchVal = async function fetchVal')
         expect(spec.contents).not.toContain('seq = function* seq')
         expect(spec.contents).not.toContain('stream = async function* stream')
         const results = await runSpec(spec.contents, { browser: {}, $: () => {}, expect: () => {} })
-        expect(results).toEqual([1, 42, 42, 'v1', 'v2', [1], [2, 3], 'a', 'b'])
+        expect(results).toEqual([true, true, 'v3', 'helper', 1, 42, 42, 'v1', 'v2', [1], [2, 3], 'a', 'b'])
     })
 })
