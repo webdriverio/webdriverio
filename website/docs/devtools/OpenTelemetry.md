@@ -6,7 +6,7 @@ description: "Push DevTools test results to an OpenTelemetry backend as spans, w
 
 `@wdio/opentelemetry` pushes test results to an OpenTelemetry backend over OTLP, so they sit next to your other telemetry. Each test attempt becomes a span. With trace zips, each action of the final attempt becomes a child span. The zips stay in your own bucket and open in the [Trace Player](/docs/devtools/trace-player) from a replay link on the span.
 
-The package exports standard OTLP/HTTP, so it works with any OTLP backend. The example stack uses Grafana with Tempo.
+The package exports standard OTLP/HTTP, so it works with any OTLP backend. The example stack uses Grafana with Tempo. The Python adapter has no telemetry mode and writes no artifacts manifest, so it cannot push.
 
 ## Install
 
@@ -79,7 +79,7 @@ If the process that starts the run has a `TRACEPARENT` variable, as a CI job can
 Neither has an `otel` option. Record a manifest during the run, then push it with the CLI.
 
 1. Set the mode. `telemetry` writes the manifest only. `trace` writes zips and the manifest.
-   - Nightwatch: `globals: nightwatchDevtools({ mode: 'telemetry' })`. In trace mode, set `emitArtifactsManifest: true`; the manifest is opt-in there. For action spans, Cucumber also needs `traceGranularity: 'test'`. Keep `describe`/`it` and exports-object tests at the default granularity; those tests then get root spans only. Nightwatch runs their per-test hooks once per module, so `'test'` writes one slice keyed to the first test.
+   - Nightwatch: `globals: nightwatchDevtools({ mode: 'telemetry' })`. In trace mode, set `emitArtifactsManifest: true`; the manifest is opt-in there. For action spans, Cucumber also needs `traceGranularity: 'test'`. Keep `describe`/`it` and exports-object tests at the default granularity; those tests then get root spans only. With `'test'`, Nightwatch writes one trace slice per module, keyed to its first test.
    - Selenium: `DevTools.configure({ mode: 'telemetry' })`, from `@wdio/selenium-devtools`. In trace mode, set `traceGranularity: 'test'` and `emitArtifactsManifest: true` unless an Allure runtime enables the manifest.
 2. Push after the run. Leave the glob unquoted, so the shell expands it:
 
@@ -110,7 +110,7 @@ Upload `test-results/` to the bucket with its folder structure intact. A zip's `
 The push reads zips from disk, so it does not wait for the upload. The replay opens the zip in the hosted player: `https://trace.webdriver.io/?trace=<zip URL>`. The player only opens `https:` zips, and the bucket must allow anonymous `GET` and CORS from the player's origin. For a local `http` bucket, download the zip and drop it on the [Trace Player](/docs/devtools/trace-player).
 
 :::warning
-The base URL's query is exported in every `devtools.artifact.url` attribute. Use a container-scoped token, never a per-object pre-signed URL, which cannot be a base. The push adds no redaction of its own: span text is redacted only where `maskInputs` and `secrets` already covered it in the manifest and zips. These are exported: failed-test and failed-action messages, every action's title and selector (with `traceZips` / `--trace-zips`), failed request paths, and console text (with `--console-messages`). Anyone who can reach the bucket can download its zips without credentials. Zips hold what the run typed and displayed, and `maskInputs` and `secrets` redact only what they cover ([Secret redaction](/docs/devtools/dashboard#secret-redaction)).
+The base URL's query is exported in every `devtools.artifact.url` attribute. Use a container-scoped token, never a per-object pre-signed URL, which cannot be a base. The push adds no redaction of its own: span text is redacted only where `maskInputs` and `secrets` already covered it in the manifest and zips. These are exported: failed-test and failed-action messages, every action's title and selector (with `traceZips` / `--trace-zips`), failed request paths, and console text (with `--console-messages`). Anyone who can reach the bucket can download its zips without credentials. Zips hold what the run typed and displayed, and `maskInputs` and `secrets` redact only what they cover ([Masking and Secret Redaction](/docs/devtools/masking)).
 :::
 
 ## Try it locally

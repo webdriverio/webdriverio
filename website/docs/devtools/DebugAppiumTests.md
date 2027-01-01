@@ -162,7 +162,7 @@ def test_open_login(driver):
     driver.find_element(AppiumBy.ACCESSIBILITY_ID, "Login").click()
 ```
 
-The trace options go on the command line in the next section. The adapter needs Python 3.10+ and Node.js on `PATH` for the trace writer. All options are on the [Selenium DevTools](/docs/devtools/selenium) page.
+The trace options go on the command line in the next section. The adapter needs Python 3.10+ and Node.js on `PATH` for the trace writer. All options are on the [Selenium (Python)](/docs/devtools/selenium-python) page.
 
 </TabItem>
 </Tabs>
@@ -274,7 +274,7 @@ The same configuration works in CI, where no window can open. Upload the `test-r
           if-no-files-found: ignore
 ```
 
-Add [secrets](/docs/devtools/dashboard#secret-redaction) for passwords, API tokens and other values before you share a trace.
+Mask passwords, API tokens and other values before you share a trace; see [Masking and Secret Redaction](/docs/devtools/masking).
 
 ## Debug a flaky Appium test
 
@@ -286,7 +286,7 @@ With WebdriverIO or Selenium under Mocha, retry failed tests once and change the
 { mode: 'trace', traceGranularity: 'test', tracePolicy: 'retain-on-failure-and-retries' }
 ```
 
-Each attempt writes its own folder, with a `-retry1` suffix on the retry. Open both and find the first step where the screenshots or the element tree differ. The Python and Nightwatch adapters do not know which attempt they record, so keep every trace on the runs where you hunt the flake: `--devtools-trace-policy on` under pytest. The Nightwatch configuration above already keeps every trace.
+Each attempt writes its own folder, with a `-retry1` suffix on the retry. Open both and find the first step where the screenshots or the element tree differ. Python, and Nightwatch `describe/it` and exports-object tests, do not know which attempt they record, so keep every trace on the runs where you hunt the flake: `--devtools-trace-policy on` under pytest. The Nightwatch configuration above already keeps every trace. Nightwatch Cucumber records each attempt.
 
 ## Watch a run live
 

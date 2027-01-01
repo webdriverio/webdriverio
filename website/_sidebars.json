@@ -394,42 +394,44 @@
             },
             {
               "type": "category",
-              "label": "Live Mode",
+              "label": "Use DevTools",
               "items": [
                 "devtools/dashboard",
-                "devtools/wdio/interactive-test-rerunning",
                 "devtools/wdio/preserve-and-rerun",
-                "devtools/wdio/console-logs",
-                "devtools/wdio/network-logs",
-                "devtools/wdio/metadata",
-                "devtools/wdio/testlens",
-                "devtools/wdio/multi-framework-support",
-                "devtools/wdio/screencast"
-              ]
-            },
-            {
-              "type": "category",
-              "label": "Trace Mode",
-              "items": [
                 "devtools/wdio/trace-mode",
                 "devtools/trace-player",
-                "devtools/allure",
-                "devtools/mobile",
-                "devtools/cross-framework",
-                "devtools/limitations"
+                "devtools/wdio/screencast",
+                "devtools/wdio/network-logs",
+                "devtools/masking",
+                "devtools/mobile"
               ]
             },
-            "devtools/opentelemetry",
             {
               "type": "category",
-              "label": "Frameworks",
+              "label": "Integrations",
+              "items": [
+                "devtools/allure",
+                "devtools/opentelemetry"
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Adapters",
               "items": [
                 "devtools/wdio",
                 "devtools/selenium",
+                "devtools/selenium-python",
                 "devtools/nightwatch"
               ]
             },
-            "devtools/reference"
+            {
+              "type": "category",
+              "label": "Reference",
+              "items": [
+                "devtools/reference",
+                "devtools/cross-framework"
+              ]
+            }
           ]
         },
         "repl",

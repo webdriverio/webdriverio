@@ -145,14 +145,14 @@ pytest --devtools tests/          # live dashboard
 pytest --devtools-trace tests/    # write a trace archive instead
 ```
 
-See the Python tabs on the [Selenium page](/docs/devtools/selenium) for plain scripts, ini options and environment variables.
+See the [Selenium (Python)](/docs/devtools/selenium-python) page for plain scripts, ini options and environment variables.
 
 </TabItem>
 </Tabs>
 
 ## Next steps
 
-- **Debug a failing test**: step-by-step guides for [WebdriverIO](/docs/devtools/debug-webdriverio-tests), [Selenium](/docs/devtools/debug-selenium-tests) and [Nightwatch](/docs/devtools/debug-nightwatch-tests), on your machine and in CI.
+- **Debug a failing test**: step-by-step guides for [WebdriverIO](/docs/devtools/debug-webdriverio-tests), [Selenium](/docs/devtools/debug-selenium-tests), [Nightwatch](/docs/devtools/debug-nightwatch-tests) and [Appium](/docs/devtools/debug-appium-tests), on your machine and in CI.
 - **[Trace Mode](/docs/devtools/wdio/trace-mode)** — set `mode: 'trace'` to skip the UI and produce a portable, offline trace artifact for CI.
 - **[Configuration Reference](/docs/devtools/reference)**: every option across the adapters.
 - **[Mobile Testing](/docs/devtools/mobile)**: capture Appium sessions.

@@ -97,7 +97,7 @@ npx show-trace test-results/
 
 The [trace player](/docs/devtools/trace-player) lists every test with its outcome, failures first. It has the same tabs as the dashboard, plus DOM time-travel, the **A11y** tab for copying a working selector and a scrubbable filmstrip of the run. To open a trace without installing anything, drop the folder on [trace.webdriver.io](https://trace.webdriver.io); the file is read in your browser tab and uploaded nowhere.
 
-Traces mask password fields and the `Authorization`, `Cookie` and `Set-Cookie` headers by default. Add the [`secrets`](/docs/devtools/dashboard#secret-redaction) option for other values, such as API tokens, before you share a trace.
+Traces mask password fields and the `Authorization`, `Cookie` and `Set-Cookie` headers by default. Add the [`secrets`](/docs/devtools/masking) option for other values, such as API tokens, before you share a trace.
 
 ## Debug a flaky test
 
