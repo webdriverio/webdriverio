@@ -129,7 +129,7 @@ export const exec: ActionFn = async (session, args) => {
     }
     const ctx = await getExecContext(session)
     const lines: string[] = [...warnings]
-    ctx.setSink((line) => lines.push(line))
+    let live = true
     ctx.setBaseDir(filename ? path.dirname(filename) : args.$cwd)
     ctx.usedRefs.clear()
 
@@ -141,7 +141,7 @@ export const exec: ActionFn = async (session, args) => {
     try {
         // parsed in the context, so `args` is made of the context's own arrays and objects
         const inner = execArgs && (vm.runInContext('JSON.parse', ctx.context) as (text: string) => unknown)(JSON.stringify(execArgs))
-        const running = run(inner)
+        const running = ctx.withSink((line) => live && lines.push(line), () => run(inner))
         session.trackPending(`exec-${Date.now()}`, running.then(
             () => undefined,
             (err) => log.debug(`exec failed: ${err?.message}`)
@@ -150,10 +150,10 @@ export const exec: ActionFn = async (session, args) => {
             /**
              * The code can't be stopped. Given up on, it no longer changes the
              * session (see `Session.abandon`), and what it prints later is
-             * dropped rather than shown with the next command.
+             * dropped rather than shown with a later command.
              */
             session.abandon?.()
-            ctx.setSink(() => {})
+            live = false
         })
         if (isError(value)) {
             throw value

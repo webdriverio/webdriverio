@@ -3,6 +3,7 @@ import url from 'node:url'
 import vm from 'node:vm'
 import util from 'node:util'
 import module from 'node:module'
+import { AsyncLocalStorage } from 'node:async_hooks'
 
 import { installCommand, resolveOptionalDependency } from '@wdio/utils/node'
 
@@ -17,9 +18,10 @@ export type ConsoleSink = (line: string) => void
 export interface ExecContext {
     context: vm.Context
     /**
-     * route `console` output of the running call
+     * run a call with its own `console` sink; code left running after the call
+     * keeps writing to that sink, never to a later call's
      */
-    setSink: (sink: ConsoleSink) => void
+    withSink: <T>(sink: ConsoleSink, run: () => T) => T
     /**
      * base directory for relative imports of the running call
      */
@@ -97,13 +99,13 @@ export async function getExecContext (session: Session): Promise<ExecContext> {
     g.browser ??= session.browser
     g.driver ??= session.browser
 
-    let sink: ConsoleSink = () => {}
+    const sinks = new AsyncLocalStorage<ConsoleSink>()
     let baseDir = session.cwd
     const usedRefs = new Map<string, WebdriverIO.Element>()
     const write = (prefix: string) => (...args: unknown[]) => {
         const text = util.formatWithOptions({ colors: false, depth: 4 }, ...args)
         for (const line of text.split('\n')) {
-            sink(prefix + line)
+            sinks.getStore()?.(prefix + line)
         }
     }
     const capturedConsole = {
@@ -230,7 +232,7 @@ export async function getExecContext (session: Session): Promise<ExecContext> {
     const context = vm.createContext(globals, { name: `wdio session ${session.name}` })
     const ctx: ExecContext = {
         context,
-        setSink: (fn) => (sink = fn),
+        withSink: (fn, run) => sinks.run(fn, run),
         setBaseDir: (dir) => (baseDir = dir),
         usedRefs
     }

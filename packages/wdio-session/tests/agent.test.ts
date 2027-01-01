@@ -264,6 +264,21 @@ describe('createAgentSession', () => {
             }
         })
 
+        it('keeps what timed-out code prints later out of the next call', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            vi.useFakeTimers()
+            try {
+                const first = agent.run('exec', { code: 'await new Promise((r) => { globalThis.release = r }); console.log(\'late\')' }, { timeout: 3000 })
+                const failed = expect(first).rejects.toMatchObject({ code: 'TIMEOUT' })
+                await vi.advanceTimersByTimeAsync(3000)
+                await failed
+            } finally {
+                vi.useRealTimers()
+            }
+            const second = await agent.run('exec', { code: 'release(); for (let i = 0; i < 5; i++) await null; console.log(\'mine\')' })
+            expect(second.text).toBe('mine')
+        })
+
         it('lets timeout 0 replace a $timeout the caller passed', async () => {
             const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
             const exec = vi.spyOn(IMPLEMENTATIONS, 'exec').mockResolvedValue({ text: '' })
