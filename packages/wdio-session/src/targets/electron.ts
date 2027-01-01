@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import logger from '@wdio/logger'
 import { importOptionalDependency, resolveOptionalDependency } from '@wdio/utils/node'
 
 import { HINT_DOCTOR, checkDisplayServer, findPackageRoot, requirePackage } from '../deps.js'
@@ -11,7 +10,6 @@ import type { OpenPlan, TargetPlan } from '../types.js'
 
 const ENTRY_POINT = /\.(?:mjs|cjs|js)$/i
 const ELECTRON_SERVICE = '@wdio/electron-service'
-const ELECTRON_SERVICE_LOG = 'electron-service'
 
 interface ElectronContext {
     cwd: string
@@ -25,6 +23,19 @@ interface ElectronModule {
     cleanupWdioSession: (browser: WebdriverIO.Browser) => Promise<void>
     createElectronCapabilities: (options: Record<string, unknown>) => Record<string, unknown>
     getElectronBinaryPath: (appDir: string) => Promise<string>
+}
+
+/**
+ * The service logs through console methods, and stdout carries the command's JSON payload.
+ */
+async function withConsoleOnStderr<T> (run: () => Promise<T>): Promise<T> {
+    const saved = { log: console.log, info: console.info, debug: console.debug, warn: console.warn }
+    Object.assign(console, { log: console.error, info: console.error, debug: console.error, warn: console.error })
+    try {
+        return await run()
+    } finally {
+        Object.assign(console, saved)
+    }
 }
 
 function isDirectory (dir: string) {
@@ -121,12 +132,10 @@ export async function electronPlan (args: OpenArgs, ctx: ElectronContext): Promi
         cwd: serviceCwd,
         from: import.meta.url
     }) as ElectronModule
-    // The service logs at info to stdout, which would corrupt the command's JSON payload.
-    logger.setLogLevelsConfig({ [ELECTRON_SERVICE_LOG]: 'silent' })
     let detectedBinary: string | undefined
     if (appPath === undefined && !serviceOptions.electronBuilderConfig) {
         try {
-            detectedBinary = await mod.getElectronBinaryPath(rootDir)
+            detectedBinary = await withConsoleOnStderr(() => mod.getElectronBinaryPath(rootDir))
         } catch (err) {
             throw usage(`No Electron app found from ${rootDir}: ${(err as Error).message}`, 'Build it with Electron Forge or electron-builder, pass the app path (`wdio session open electron ./main.js`), or set wdio:electronServiceOptions.appBinaryPath in --capabilities.')
         }

@@ -3,7 +3,6 @@ import os from 'node:os'
 import path from 'node:path'
 import threads from 'node:worker_threads'
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import logger from '@wdio/logger'
 
 import { buildPlan } from '../../src/targets/index.js'
 import { electronPlan, launchElectron } from '../../src/targets/electron.js'
@@ -39,7 +38,7 @@ function write (dir: string, name: string) {
  * whether auto-detection finds a binary; the call's directory is recorded on
  * globalThis so tests can assert on it.
  */
-function installService (dir: string, detects: boolean) {
+function installService (dir: string, detects: boolean, detectLog?: string) {
     const pkg = path.join(dir, 'node_modules', '@wdio', 'electron-service')
     fs.mkdirSync(pkg, { recursive: true })
     fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name: '@wdio/electron-service', type: 'module', main: 'index.js' }))
@@ -49,6 +48,7 @@ function installService (dir: string, detects: boolean) {
         '}',
         'export async function getElectronBinaryPath (appDir) {',
         '    globalThis.__electronDetectDir = appDir',
+        ...(detectLog ? [`    console.info(${JSON.stringify(detectLog)})`] : []),
         `    if (!${detects}) throw new Error('no build')`,
         '    return appDir + \'/out/my-app\'',
         '}',
@@ -163,14 +163,35 @@ describe('electron targets', () => {
         expect((globalThis as { __electronDetectDir?: string }).__electronDetectDir).toBe(dir)
     })
 
-    it('silences the electron service loggers while detecting the app, so stdout keeps only the payload', async () => {
+    it('sends electron service console output during detection to stderr, then restores console', async () => {
         const dir = tempDir()
         installElectron(dir)
-        installService(dir, true)
-        const setLogLevelsConfig = vi.spyOn(logger, 'setLogLevelsConfig')
+        installService(dir, true, 'INFO electron-service:config: x')
+        const log = vi.spyOn(console, 'log')
+        const info = vi.spyOn(console, 'info')
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const methods = ['log', 'info', 'debug', 'warn'] as const
+        const before = methods.map(m => console[m])
+        const level = process.env.WDIO_LOG_LEVEL
         await electronPlan({ target: 'electron' }, ctx(dir))
-        expect(setLogLevelsConfig).toHaveBeenCalledWith({ 'electron-service': 'silent' })
-        setLogLevelsConfig.mockRestore()
+        expect(info).not.toHaveBeenCalledWith('INFO electron-service:config: x')
+        expect(log).not.toHaveBeenCalledWith('INFO electron-service:config: x')
+        expect(error).toHaveBeenCalledWith('INFO electron-service:config: x')
+        methods.forEach((m, i) => expect(console[m]).toBe(before[i]))
+        expect(process.env.WDIO_LOG_LEVEL).toBe(level)
+        vi.restoreAllMocks()
+    })
+
+    it('restores console when electron service detection throws', async () => {
+        const dir = tempDir()
+        installElectron(dir)
+        installService(dir, false, 'INFO electron-service:config: x')
+        const methods = ['log', 'info', 'debug', 'warn'] as const
+        const before = methods.map(m => console[m])
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        await expect(electronPlan({ target: 'electron' }, ctx(dir))).rejects.toMatchObject({ code: 'USAGE' })
+        methods.forEach((m, i) => expect(console[m]).toBe(before[i]))
+        vi.restoreAllMocks()
     })
 
     it('plans a macOS app bundle directory as the app binary, not the project root', async () => {
