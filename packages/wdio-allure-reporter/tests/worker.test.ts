@@ -107,12 +107,13 @@ describe('offloadAttachment', () => {
 })
 
 describe('ALLURE_REPORTER_SYMBOL', () => {
-    it('marks AllureReporter and its subclasses non-enumerably without matching unrelated classes', () => {
+    it('marks AllureReporter as a non-enumerable own property so direct classes match while subclasses are distinguishable', () => {
         class CustomAllureReporter extends AllureReporter {}
         class OtherReporter {}
 
+        expect(Object.hasOwn(AllureReporter, ALLURE_REPORTER_SYMBOL)).toBe(true)
         expect((AllureReporter as unknown as Record<symbol, unknown>)[ALLURE_REPORTER_SYMBOL]).toBe(true)
-        expect((CustomAllureReporter as unknown as Record<symbol, unknown>)[ALLURE_REPORTER_SYMBOL]).toBe(true)
+        expect(Object.hasOwn(CustomAllureReporter, ALLURE_REPORTER_SYMBOL)).toBe(false)
         expect((OtherReporter as unknown as Record<symbol, unknown>)[ALLURE_REPORTER_SYMBOL]).toBeUndefined()
         expect(Object.getOwnPropertyDescriptor(AllureReporter, ALLURE_REPORTER_SYMBOL)?.enumerable).toBe(false)
     })

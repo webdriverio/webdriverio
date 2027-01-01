@@ -58,7 +58,11 @@ function isAllureReporter(reporter: unknown) {
     if (typeof reporter === 'string') {
         return ALLURE_REPORTER_NAMES.includes(reporter.toLowerCase())
     }
-    return typeof reporter === 'function' && (reporter as unknown as Record<symbol, unknown>)[ALLURE_REPORTER_SYMBOL] === true
+    // Own property only: subclasses can override outputDir in their constructor,
+    // so they fall back to inline transport rather than offloading into the default directory.
+    return typeof reporter === 'function' &&
+        Object.hasOwn(reporter, ALLURE_REPORTER_SYMBOL) &&
+        (reporter as unknown as Record<symbol, unknown>)[ALLURE_REPORTER_SYMBOL] === true
 }
 
 /**

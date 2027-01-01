@@ -201,11 +201,22 @@ describe('toVitestConfig', () => {
             expect(await provided(reporters as never)).toEqual([null, null])
         })
 
-        it('provides the absolute folder when AllureReporter is passed as a class or subclass', async () => {
+        it('provides the absolute folder when AllureReporter is passed directly as a class', async () => {
             expect(await resolveAttachmentDir([MockAllureReporter])).toBe(path.resolve('allure-results'))
             expect(await provided([[MockAllureReporter, { outputDir: 'out/cls' }]])).toEqual([path.resolve('out/cls'), path.resolve('out/cls')])
             expect(await resolveAttachmentDir(['junit', [MockAllureReporter, { resultsDir: 'out/r' }]])).toBe(path.resolve('out/r'))
-            expect(await resolveAttachmentDir([[CustomAllureReporter, { outputDir: 'out/sub' }]])).toBe(path.resolve('out/sub'))
+        })
+
+        it('warns and keeps inline transport for an AllureReporter subclass because its constructor may override outputDir', async () => {
+            const warn = vi.spyOn(logger('@wdio/vitest-framework'), 'warn')
+            warn.mockClear()
+
+            expect(await resolveAttachmentDir([CustomAllureReporter])).toBeNull()
+            expect(await resolveAttachmentDir([[CustomAllureReporter, { outputDir: 'out/sub' }]])).toBeNull()
+            expect(await resolveAttachmentDir([CustomAllureReporter, ['allure', { outputDir: 'a' }]])).toBeNull()
+            expect(warn).toHaveBeenCalledTimes(3)
+            expect(warn.mock.calls[0][0]).toContain('A custom reporter class is configured')
+            expect(warn.mock.calls[2][0]).toContain('sending Allure attachments through the launcher instead')
         })
 
         it('warns and returns null when AllureReporter class is paired with another Allure entry', async () => {
