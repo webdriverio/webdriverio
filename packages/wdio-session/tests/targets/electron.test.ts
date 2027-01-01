@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import threads from 'node:worker_threads'
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import logger from '@wdio/logger'
 
 import { buildPlan } from '../../src/targets/index.js'
 import { electronPlan, launchElectron } from '../../src/targets/electron.js'
@@ -160,6 +161,16 @@ describe('electron targets', () => {
         expect((plan.capabilities as Record<string, unknown>)['wdio:electronServiceOptions']).not.toHaveProperty('appBinaryPath')
         expect(plan.notes).toContain(`Detected app binary: ${dir}/out/my-app`)
         expect((globalThis as { __electronDetectDir?: string }).__electronDetectDir).toBe(dir)
+    })
+
+    it('silences the electron service loggers while detecting the app, so stdout keeps only the payload', async () => {
+        const dir = tempDir()
+        installElectron(dir)
+        installService(dir, true)
+        const setLogLevelsConfig = vi.spyOn(logger, 'setLogLevelsConfig')
+        await electronPlan({ target: 'electron' }, ctx(dir))
+        expect(setLogLevelsConfig).toHaveBeenCalledWith({ 'electron-service': 'silent' })
+        setLogLevelsConfig.mockRestore()
     })
 
     it('plans a macOS app bundle directory as the app binary, not the project root', async () => {

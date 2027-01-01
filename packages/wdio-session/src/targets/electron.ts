@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import logger from '@wdio/logger'
 import { importOptionalDependency, resolveOptionalDependency } from '@wdio/utils/node'
 
 import { HINT_DOCTOR, checkDisplayServer, findPackageRoot, requirePackage } from '../deps.js'
@@ -10,6 +11,7 @@ import type { OpenPlan, TargetPlan } from '../types.js'
 
 const ENTRY_POINT = /\.(?:mjs|cjs|js)$/i
 const ELECTRON_SERVICE = '@wdio/electron-service'
+const ELECTRON_SERVICE_LOG = 'electron-service'
 
 interface ElectronContext {
     cwd: string
@@ -119,6 +121,8 @@ export async function electronPlan (args: OpenArgs, ctx: ElectronContext): Promi
         cwd: serviceCwd,
         from: import.meta.url
     }) as ElectronModule
+    // The service logs at info to stdout, which would corrupt the command's JSON payload.
+    logger.setLogLevelsConfig({ [ELECTRON_SERVICE_LOG]: 'silent' })
     let detectedBinary: string | undefined
     if (appPath === undefined && !serviceOptions.electronBuilderConfig) {
         try {
