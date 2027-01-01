@@ -108,6 +108,39 @@ describe('cloud providers', () => {
         expect(sauce.notes.join('\n')).toContain('saucectl')
     })
 
+    it.each([
+        { provider: 'saucelabs', optionsKey: 'sauce:options', fields: { tunnelName: 'true' }, tunnelPackage: 'saucectl' },
+        { provider: 'testingbot', optionsKey: 'tb:options', fields: { tunnelIdentifier: 'true' }, tunnelPackage: 'testingbot-tunnel-launcher' },
+        { provider: 'testmu', optionsKey: 'LT:Options', fields: { tunnel: true, tunnelName: 'true' }, tunnelPackage: '@lambdatest/node-tunnel' }
+    ])('passes tunnel name "true" for $provider as origin/main does', async ({ provider, optionsKey, fields, tunnelPackage }) => {
+        const built = await plan({ target: 'chrome', provider, tunnel: 'true' })
+        expect(built.capabilities).toMatchObject({ [optionsKey]: fields })
+        expect(built.notes.join('\n')).toContain(`${tunnelPackage} tunnel "true"`)
+    })
+
+    it('names a BrowserStack tunnel by default and honours an explicit name', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-cloud-tunnel-'))
+        const pkg = path.join(dir, 'node_modules', 'browserstack-local')
+        fs.mkdirSync(pkg, { recursive: true })
+        fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name: 'browserstack-local', main: 'index.js' }))
+        fs.writeFileSync(path.join(pkg, 'index.js'), 'module.exports = {}\n')
+        try {
+            const generated = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true' }, { ...ctx, cwd: dir, env })
+            expect(generated.tunnel).toMatchObject({ name: expect.stringMatching(/^wdio-session-[0-9a-f]{8}$/), force: false })
+            expect(generated.capabilities).toMatchObject({ 'bstack:options': { local: true, localIdentifier: generated.tunnel?.name } })
+
+            const named = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true', tunnelName: 'ci' }, { ...ctx, cwd: dir, env })
+            expect(named.tunnel).toMatchObject({ name: 'ci', force: true })
+            expect(named.capabilities).toMatchObject({ 'bstack:options': { localIdentifier: 'ci' } })
+
+            const external = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'external' }, { ...ctx, cwd: dir, env })
+            expect(external.tunnel).toBeUndefined()
+            expect(external.capabilities['bstack:options']).not.toHaveProperty('localIdentifier')
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true })
+        }
+    })
+
     it('uploads a local app and rewrites the capability', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-cloud-'))
         const app = path.join(dir, 'app.apk')

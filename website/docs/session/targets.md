@@ -237,7 +237,9 @@ Repeat `drag` for `r3`, `r1`, `c1`, `c3`, `r2`, `c2`, `l1` and `l3`.
 npx wdio session open chrome https://webdriver.io --provider browserstack
 ```
 
-`--provider` is `browserstack`, `saucelabs`, `testingbot` or `testmu`. Export the provider's username and access key. `doctor <provider>` checks that they are set and does not print the values. `--tunnel` starts the provider's tunnel when the app under test is on your machine.
+`--provider` is `browserstack`, `saucelabs`, `testingbot` or `testmu`. Export the provider's username and access key. `doctor <provider>` checks that they are set and does not print the values. `--tunnel true` starts a BrowserStack Local tunnel automatically when the app under test is on your machine. For Sauce Labs, TestMu AI and TestingBot, start the tunnel yourself; `--tunnel true` only prints a note for those. It also sends the tunnel name `true` in the capabilities, so if your tunnel runs under another name, pass `--tunnel-name <name>`.
+
+`--tunnel true` without a name gives BrowserStack Local a generated identifier (`wdio-session-<id>`) and starts it without `force`, so concurrent unnamed sessions each keep their own tunnel. A named BrowserStack tunnel (`--tunnel <name>` or `--tunnel-name <name>`) starts with `force`, which kills other BrowserStack Local instances on the same key first. Sessions in the same process that name the same tunnel share it, and it stops after the last of them closes.
 
 ## A WebdriverIO config
 
