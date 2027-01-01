@@ -387,10 +387,17 @@ const methods: Record<string, Function> = {
         if (state.resolved) {
             return fromResolved(Array.prototype.slice.call(this, start, end) as ElementList, derivedMetadata(state.metadata))
         }
+        const sliceMetadata = derivedMetadata(state.metadata)
         return fromAsyncCallback(async () => {
             const items = await load(this)
-            return items.slice(start, end)
-        }, derivedMetadata(state.metadata))
+            const sliced = items.slice(start, end)
+            if (sliceMetadata.selector === undefined && state.metadata.selector !== undefined) {
+                sliceMetadata.selector = state.metadata.selector
+            }
+            sliceMetadata.parent = state.metadata.parent
+            sliceMetadata.wrapMultiRemote = state.metadata.wrapMultiRemote
+            return sliced
+        }, sliceMetadata)
     },
     at (this: ElementList, index: number) {
         return readIndex(this, index)

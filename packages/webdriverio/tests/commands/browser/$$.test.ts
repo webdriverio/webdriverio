@@ -368,6 +368,39 @@ describe('elements', () => {
         ])
     })
 
+    it('propagates resolved selector into pending slice() results for browser and element-scoped $$', async () => {
+        const browser = await remote({
+            baseUrl: 'http://foobar.com',
+            capabilities: {
+                browserName: 'foobar'
+            }
+        })
+
+        const awaitedThenSliced = (await browser.$$([browser.$('.item'), browser.$('.item')])).slice(0, 1)
+        const pendingSliced = await browser.$$([browser.$('.item'), browser.$('.item')]).slice(0, 1)
+        expect(pendingSliced).toHaveLength(1)
+        expect(pendingSliced.selector).toBe('.item')
+        expect(pendingSliced.selector).toBe(awaitedThenSliced.selector)
+
+        const nestedPendingSliced = await browser.$$([browser.$('.item'), browser.$('.item')]).slice(0, 2).slice(0, 1)
+        expect(nestedPendingSliced).toHaveLength(1)
+        expect(nestedPendingSliced.selector).toBe('.item')
+
+        const mixedPendingSliced = await browser.$$([browser.$('.item'), browser.$('#foo')]).slice(0, 1)
+        expect(mixedPendingSliced).toHaveLength(1)
+        expect(mixedPendingSliced.selector).toBeUndefined()
+
+        const parent = await browser.$('#foo')
+        const scopedPendingSliced = await parent.$$([parent.$('#subfoo'), parent.$('#subfoo')]).slice(0, 1)
+        expect(scopedPendingSliced).toHaveLength(1)
+        expect(scopedPendingSliced.selector).toBe('#subfoo')
+        expect(scopedPendingSliced[0].elementId).toBe('some-sub-elem-321')
+
+        const chainedPendingSliced = await browser.$('#foo').$$([browser.$('.item'), browser.$('.item')]).slice(0, 1)
+        expect(chainedPendingSliced).toHaveLength(1)
+        expect(chainedPendingSliced.selector).toBe('.item')
+    })
+
     afterEach(() => {
         vi.mocked(fetch).mockClear()
     })

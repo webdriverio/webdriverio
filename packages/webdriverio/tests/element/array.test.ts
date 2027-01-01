@@ -604,4 +604,27 @@ describe('ElementArray', () => {
             process.off('unhandledRejection', onUnhandled)
         }
     })
+
+    it('propagates metadata resolved during load into pending slice() results', async () => {
+        const initialParent = { id: 'initial' } as unknown as WebdriverIO.Browser
+        const resolvedParent = { id: 'resolved' } as unknown as WebdriverIO.Browser
+        const metadata = {
+            selector: [Promise.resolve(element('a'))] as unknown as PromiseLike<WebdriverIO.Element>[],
+            foundWith: '$$',
+            parent: initialParent,
+            props: []
+        }
+
+        const list = ElementArray.fromAsyncCallback(async () => {
+            metadata.selector = '.item' as unknown as PromiseLike<WebdriverIO.Element>[]
+            metadata.parent = resolvedParent
+            return [element('a'), element('b')]
+        }, metadata)
+
+        const sliced = await list.slice(0, 1)
+        expect(sliced).toHaveLength(1)
+        expect(sliced[0].elementId).toBe('a')
+        expect(sliced.selector).toBe('.item')
+        expect(sliced.parent).toBe(resolvedParent)
+    })
 })
