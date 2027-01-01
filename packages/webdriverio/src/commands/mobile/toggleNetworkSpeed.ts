@@ -30,5 +30,5 @@ export async function toggleNetworkSpeed(
         throw new Error('The `toggleNetworkSpeed` command is only available for Android.')
     }
 
-    return executeMobile(browser, 'mobile: networkSpeed', { netspeed })
+    return executeMobile(browser, 'mobile: networkSpeed', { speed: netspeed })
 }

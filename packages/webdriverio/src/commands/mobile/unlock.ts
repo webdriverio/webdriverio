@@ -47,8 +47,10 @@ export async function unlock(
         throw new Error('The `unlock` command is only available for mobile platforms.')
     }
 
-    const args = browser.isAndroid && options
-        ? { ...options }
+    // the Android drivers call these two options `key` and `type`
+    const { unlockKey: key, unlockType: type, ...rest } = options ?? {}
+    const args = browser.isAndroid
+        ? { key, type, ...rest }
         : {}
 
     return executeMobile(browser, 'mobile: unlock', args)

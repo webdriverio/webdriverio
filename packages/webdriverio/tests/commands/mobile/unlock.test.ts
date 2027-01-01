@@ -80,8 +80,8 @@ describe('unlock', () => {
             expect(executeSpy).toHaveBeenCalledWith('mobile: unlock', [{
                 strategy: 'uiautomator',
                 timeoutMs: 5000,
-                unlockKey: '1234',
-                unlockType: 'pin',
+                key: '1234',
+                type: 'pin',
             }])
         })
 

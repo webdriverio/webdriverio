@@ -30,7 +30,7 @@ describe('powerAC', () => {
         })
     })
 
-    describe('modern driver (mobile: powerAC succeeds)', () => {
+    describe('modern driver (mobile: powerAc succeeds)', () => {
         beforeEach(async () => {
             browser = await remote({
                 baseUrl: 'http://foobar.com',
@@ -42,10 +42,10 @@ describe('powerAC', () => {
             })
         })
 
-        it('should call mobile: powerAC with the given state', async () => {
+        it('should call mobile: powerAc with the given state', async () => {
             const executeSpy = vi.spyOn(browser, 'executeScript').mockResolvedValue(undefined)
             await browser.powerAC('on')
-            expect(executeSpy).toHaveBeenCalledWith('mobile: powerAC', [{ state: 'on' }])
+            expect(executeSpy).toHaveBeenCalledWith('mobile: powerAc', [{ state: 'on' }])
         })
 
         it('should re-throw non-unknown-method errors', async () => {
