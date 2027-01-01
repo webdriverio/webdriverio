@@ -6,6 +6,7 @@ import yargs, { type Argv } from 'yargs'
 import { ACTIONS, ACTION_MAP, actionIsMutation, actionTimeout, type ActionSpec } from '../actions/specs.js'
 import { DEFAULT_SESSION, SESSION_NAME_PATTERN } from '../constants.js'
 import { SessionError, usage } from '../errors.js'
+import { parseArgsJson } from '../exec/args.js'
 import type * as Targets from '../targets/index.js'
 import type * as Doctor from '../doctor.js'
 import type * as Skill from '../skill.js'
@@ -281,11 +282,7 @@ async function execArgs (args: Record<string, unknown>, ctx: RunContext) {
     }
     let values: unknown
     if (typeof args.args === 'string') {
-        try {
-            values = JSON.parse(args.args)
-        } catch {
-            throw usage('--args must be a JSON array.')
-        }
+        values = parseArgsJson(args.args)
     }
     return { code, filename, history: args.history !== false, args: values }
 }

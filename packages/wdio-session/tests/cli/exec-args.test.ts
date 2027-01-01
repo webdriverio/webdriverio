@@ -21,7 +21,7 @@ describe('exec --args', () => {
         const stderr = capture()
         const code = await runSessionCli(['exec', '--args', 'nope', '-e', 'x'], { stdout: capture().stream, stderr: stderr.stream, env: { WDIO_SESSION_DIR: '/nonexistent-wdio-session-dir' } })
         expect(code).not.toBe(0)
-        expect(stderr.text()).toContain('--args must be a JSON array.')
+        expect(stderr.text()).toContain('"exec" args must be a JSON array.')
         expect(client.send).not.toHaveBeenCalled()
     })
 

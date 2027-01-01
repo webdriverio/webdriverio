@@ -32,10 +32,19 @@ export function toJsonArgs (value: unknown): JsonValue[] | undefined {
     if (value === undefined) {
         return undefined
     }
-    if (!Array.isArray(value)) {
+    const parsed = typeof value === 'string' ? parseArgsJson(value) : value
+    if (!Array.isArray(parsed)) {
         throw usage('"exec" args must be an array of JSON values.')
     }
-    return jsonValue(value, 'args', new Set()) as JsonValue[]
+    return jsonValue(parsed, 'args', new Set()) as JsonValue[]
+}
+
+export function parseArgsJson (text: string): unknown {
+    try {
+        return JSON.parse(text)
+    } catch {
+        throw usage('"exec" args must be a JSON array.')
+    }
 }
 
 function jsonValue (value: unknown, at: string, seen: Set<object>): JsonValue {

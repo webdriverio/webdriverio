@@ -255,9 +255,9 @@ describe('createAgentSession', () => {
             const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
             vi.useFakeTimers()
             try {
-                const result = agent.run('exec', { code: 'await new Promise(() => {})' }, { timeout: 1500 })
+                const result = agent.run('exec', { code: 'await new Promise(() => {})' }, { timeout: 3000 })
                 const failed = expect(result).rejects.toMatchObject({ code: 'TIMEOUT' })
-                await vi.advanceTimersByTimeAsync(1500)
+                await vi.advanceTimersByTimeAsync(3000)
                 await failed
             } finally {
                 vi.useRealTimers()
@@ -275,9 +275,17 @@ describe('createAgentSession', () => {
             }
         })
 
-        it('rejects a negative timeout with USAGE', async () => {
+        it.each([-1, 0, 1500, 2000])('never times out an explicit timeout of %s', async (timeout) => {
             const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
-            await expect(agent.runAction('exec', { code: 'x' }, { timeout: -1 })).rejects.toMatchObject({ code: 'USAGE' })
+            vi.useFakeTimers()
+            try {
+                let settled = false
+                agent.run('exec', { code: 'await new Promise(() => {})' }, { timeout }).then(() => { settled = true }, () => { settled = true })
+                await vi.advanceTimersByTimeAsync(5000)
+                expect(settled).toBe(false)
+            } finally {
+                vi.useRealTimers()
+            }
         })
 
         it.each([Infinity, NaN, 2 ** 31])('rejects the timeout %s with USAGE', async (timeout) => {
@@ -305,6 +313,11 @@ describe('createAgentSession', () => {
             expect(result.data).toMatchObject({ value: ['#pay', 2, true, true] })
             expect(result.code).toBe('return [\'#pay\', (["#pay",2]).length, Array.isArray((["#pay",2])), (["#pay",2]) instanceof Array]')
             expect(result.code).toBe(agent.history.at(-1)?.code)
+        })
+
+        it('parses args given as a JSON string', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            await expect(agent.runAction('exec', { code: 'return args', args: '["a"]' })).resolves.toMatchObject({ data: { value: ['a'] } })
         })
 
         it('inlines shorthand keys and leaves member names and keys alone', async () => {
@@ -340,7 +353,8 @@ describe('createAgentSession', () => {
             ['NaN', [NaN], '"exec" args[0] is not a JSON value (NaN).'],
             ['a Date', [{ when: new Date(0) }], '"exec" args[0].when is not a JSON value (Date).'],
             ['a cycle', (() => { const cycle: unknown[] = []; cycle.push(cycle); return [cycle] })(), '"exec" args[0][0] is circular; args must be plain JSON.'],
-            ['not an array', 'a', '"exec" args must be an array of JSON values.']
+            ['not JSON', 'a', '"exec" args must be a JSON array.'],
+            ['JSON that is not an array', '{}', '"exec" args must be an array of JSON values.']
         ])('rejects %s with USAGE and the path', async (_, args, message) => {
             const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
             await expect(agent.runAction('exec', { code: 'x', args })).rejects.toMatchObject({ code: 'USAGE', message })

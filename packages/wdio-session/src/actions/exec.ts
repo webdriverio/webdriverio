@@ -74,10 +74,9 @@ const MAX_TIMER_MS = 2_147_483_647
  * ran out of time on the sixth still says what it did.
  */
 async function withinTimeout<T> (running: Promise<T>, timeout: number | undefined, lines: string[], onTimeout: () => void): Promise<T> {
-    if (!timeout) {
+    if (!timeout || timeout <= TIMEOUT_MARGIN_MS * 2) {
         return running
     }
-    const fireAt = timeout > TIMEOUT_MARGIN_MS * 2 ? timeout - TIMEOUT_MARGIN_MS : timeout
     let timer: NodeJS.Timeout | undefined
     try {
         return await Promise.race([
@@ -90,7 +89,7 @@ async function withinTimeout<T> (running: Promise<T>, timeout: number | undefine
                         hint: 'Split the work into smaller steps, or pass --timeout.',
                         details: output.length ? ['Output so far:', ...output].join('\n') : undefined
                     }))
-                }, fireAt)
+                }, timeout - TIMEOUT_MARGIN_MS)
             })
         ])
     } finally {
@@ -117,8 +116,8 @@ function resolveSource (args: ActionArgs) {
 export const exec: ActionFn = async (session, args) => {
     const { source, filename } = resolveSource(args)
     const timeout = typeof args.$timeout === 'number' ? args.$timeout : undefined
-    if (timeout !== undefined && (!Number.isFinite(timeout) || timeout < 0 || timeout > MAX_TIMER_MS)) {
-        throw usage(`"exec" timeout must be a finite number of ms from 0 to ${MAX_TIMER_MS}; 0 means no limit.`)
+    if (timeout !== undefined && (!Number.isFinite(timeout) || timeout > MAX_TIMER_MS)) {
+        throw usage(`"exec" timeout must be a finite number of ms no greater than ${MAX_TIMER_MS}.`)
     }
     const execArgs = toJsonArgs(args.args)
     const { code, warnings, readOnly } = transform(source)
