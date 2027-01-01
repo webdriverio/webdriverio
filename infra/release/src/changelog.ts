@@ -2,13 +2,13 @@
 /// <reference types="../../../@types/lerna-changelog.d.ts" />
 
 /**
- * script to auto update CHANGELOG.md file
+ * Prepare Release: writes the CHANGELOG.md entry of the new version.
+ * NPM Publish makes the GitHub release from it (see notes.ts).
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import chalk from 'chalk'
 import shell from 'shelljs'
-import { Octokit } from '@octokit/rest'
 import { highlight } from 'cli-highlight'
 import { Changelog } from 'lerna-changelog'
 import { load } from 'lerna-changelog/lib/configuration.js'
@@ -31,14 +31,6 @@ export function formatChangelogEntry(newChangelog: string, version: string) {
 
 export function insertChangelog(existing: string, entry: string) {
     return existing.replace('---', '---\n\n' + entry)
-}
-
-/**
- * A version bump with no changelog entries still publishes a GitHub release.
- * The body matches the previous `scripts/changelog.ts` hook.
- */
-export function releaseNotes(entry: string | undefined) {
-    return entry ?? 'No updates!'
 }
 
 export function highlightChangelog(entry: string) {
@@ -84,8 +76,6 @@ export async function generateChangelog (options: ChangelogOptions = {}) {
     shell.exec('git fetch --tags --force')
     const latestRelease = shell.exec('git describe --abbrev=0 --tags').stdout.trim()
 
-    const api = new Octokit({ auth })
-
     /**
      * in case the error check above doesn't has any effect and a release
      * was made without updating changelogs, just put
@@ -102,7 +92,6 @@ export async function generateChangelog (options: ChangelogOptions = {}) {
     })
 
     const entry = formatChangelogEntry(newChangelog, pkg.version)
-    const notes = releaseNotes(entry)
     if (!entry) {
         console.log('No changelog detected, skipping!')
     } else {
@@ -113,18 +102,5 @@ export async function generateChangelog (options: ChangelogOptions = {}) {
         console.log(highlightChangelog(entry), '\n\n')
     }
 
-    /**
-     * make GitHub release for machine readable changelog, including the
-     * "No updates!" body when this version has no changelog entries
-     */
-    await api.repos.createRelease({
-        owner: 'webdriverio',
-        repo: 'webdriverio',
-        tag_name: `v${pkg.version}`,
-        name: `v${pkg.version}`,
-        body: notes
-    })
-
-    return notes
+    return entry
 }
-
