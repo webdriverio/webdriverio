@@ -9,6 +9,7 @@ export interface TunnelPlan {
     package: string
     entry: string
     name: string
+    force: boolean
     region?: string
 }
 
@@ -48,7 +49,7 @@ const STARTERS: Partial<Record<CloudProviderId, Starter>> = {
             await new Promise<void>((resolve, reject) => client.start({
                 key: creds.key,
                 localIdentifier: plan.name,
-                force: true,
+                force: plan.force,
                 onlyAutomate: true
             }, (err) => err ? reject(err) : resolve()))
             return { stop: () => new Promise((resolve) => client.stop(() => resolve())) }

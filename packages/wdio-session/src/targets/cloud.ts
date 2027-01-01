@@ -397,7 +397,7 @@ export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: N
             feature: `open a ${provider.label} tunnel`,
             from: import.meta.url
         })
-        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName! }
+        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName!, force: !generatedName }
     } else if (starting) {
         plan.notes.push(`Start the ${provider.tunnelPackage} tunnel${tunnelName ? ` "${tunnelName}"` : ''} before this session, or pass --tunnel external once it is running.`)
     }

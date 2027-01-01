@@ -126,11 +126,11 @@ describe('cloud providers', () => {
         fs.writeFileSync(path.join(pkg, 'index.js'), 'module.exports = {}\n')
         try {
             const generated = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true' }, { ...ctx, cwd: dir, env })
-            expect(generated.tunnel?.name).toMatch(/^wdio-session-[0-9a-f]{8}$/)
+            expect(generated.tunnel).toMatchObject({ name: expect.stringMatching(/^wdio-session-[0-9a-f]{8}$/), force: false })
             expect(generated.capabilities).toMatchObject({ 'bstack:options': { local: true, localIdentifier: generated.tunnel?.name } })
 
             const named = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true', tunnelName: 'ci' }, { ...ctx, cwd: dir, env })
-            expect(named.tunnel).toMatchObject({ name: 'ci' })
+            expect(named.tunnel).toMatchObject({ name: 'ci', force: true })
             expect(named.capabilities).toMatchObject({ 'bstack:options': { localIdentifier: 'ci' } })
 
             const external = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'external' }, { ...ctx, cwd: dir, env })

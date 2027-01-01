@@ -20,7 +20,7 @@ beforeEach(async () => {
     vi.resetModules()
     acquireTunnel = (await import('../../src/targets/tunnels.js')).acquireTunnel
 })
-const tunnelPlan = (name: string, extra: Partial<TunnelPlan> = {}): TunnelPlan => ({ provider: 'browserstack', package: 'browserstack-local', entry, name, ...extra })
+const tunnelPlan = (name: string, extra: Partial<TunnelPlan> = {}): TunnelPlan => ({ provider: 'browserstack', package: 'browserstack-local', entry, name, force: true, ...extra })
 
 beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-tunnel-'))
@@ -63,6 +63,12 @@ describe('acquireTunnel (BrowserStack)', () => {
     it('starts Local with the identifier and force, so it replaces other running Local instances', async () => {
         const release = await acquireTunnel(tunnelPlan('wdio-session-1'), CREDS)
         expect(starts()).toEqual([{ op: 'start', opts: { key: 'bs-key', localIdentifier: 'wdio-session-1', force: true, onlyAutomate: true } }])
+        await release()
+    })
+
+    it('starts a generated tunnel without force, so concurrent generated names coexist', async () => {
+        const release = await acquireTunnel(tunnelPlan('wdio-session-2', { force: false }), CREDS)
+        expect(starts()).toEqual([{ op: 'start', opts: { key: 'bs-key', localIdentifier: 'wdio-session-2', force: false, onlyAutomate: true } }])
         await release()
     })
 
