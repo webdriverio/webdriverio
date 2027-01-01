@@ -2,11 +2,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import cp, { type ChildProcess } from 'node:child_process'
+import readline from 'node:readline'
 
 import getPort from 'get-port'
-import waitPort from 'wait-port'
 import logger from '@wdio/logger'
-import split2 from 'split2'
 import { deepmerge } from 'deepmerge-ts'
 
 import { start as startSafaridriver } from 'safaridriver'
@@ -14,6 +13,7 @@ import { start as startGeckodriver } from 'geckodriver'
 
 import type { Capabilities } from '@wdio/types'
 
+import { waitForPort } from './waitForPort.js'
 import { parseParams, setupPuppeteerBrowser, setupChromedriver, getCacheDir, generateDefaultPrefs, setDefaultEdgedriverCdnUrl } from './utils.js'
 import { isChrome, isFirefox, isEdge, isSafari, isAppiumCapability, sleep } from '../utils.js'
 import { SUPPORTED_BROWSERNAMES } from '../constants.js'
@@ -301,22 +301,37 @@ export async function startWebDriver(options: Capabilities.RemoteConfig) {
             driverProcess.stderr?.pipe(logStream)
         } else {
             const driverLog = logger(logIdentifier)
-            driverProcess.stdout?.pipe(split2()).on('data', driverLog.info.bind(driverLog))
-            driverProcess.stderr?.pipe(split2()).on('data', driverLog.warn.bind(driverLog))
+            if (driverProcess.stdout) {
+                readline.createInterface({ input: driverProcess.stdout }).on('line', driverLog.info.bind(driverLog))
+            }
+            if (driverProcess.stderr) {
+                readline.createInterface({ input: driverProcess.stderr }).on('line', driverLog.warn.bind(driverLog))
+            }
         }
     } else if (driverProcess.stdout || driverProcess.stderr) {
         const driverLog = logger(logIdentifier)
-        driverProcess.stdout?.pipe(split2()).on('data', driverLog.info.bind(driverLog))
-        driverProcess.stderr?.pipe(split2()).on('data', driverLog.warn.bind(driverLog))
+        if (driverProcess.stdout) {
+            readline.createInterface({ input: driverProcess.stdout }).on('line', driverLog.info.bind(driverLog))
+        }
+        if (driverProcess.stderr) {
+            readline.createInterface({ input: driverProcess.stderr }).on('line', driverLog.warn.bind(driverLog))
+        }
     }
 
-    await waitPort({ port, output: 'silent', timeout: DRIVER_WAIT_TIMEOUT, interval: DRIVER_RETRY_INTERVAL })
-        .catch((e) => {
-            if (detachDriver) {
-                driverProcess.kill?.('SIGKILL')
-            }
-            throw new Error(`Timed out to connect to ${driver}: ${e.message}`)
-        })
+    /**
+     * don't fail if the driver doesn't accept connections in time, the session request
+     * that follows has its own retry and reports the connection error
+     */
+    try {
+        if (!await waitForPort(port, { timeout: DRIVER_WAIT_TIMEOUT, interval: DRIVER_RETRY_INTERVAL })) {
+            log.warn(`${driver} didn't accept connections on port ${port} within ${DRIVER_WAIT_TIMEOUT}ms`)
+        }
+    } catch (err) {
+        if (detachDriver) {
+            driverProcess.kill?.('SIGKILL')
+        }
+        throw err
+    }
 
     if (detachDriver) {
         driverProcess.unref?.()

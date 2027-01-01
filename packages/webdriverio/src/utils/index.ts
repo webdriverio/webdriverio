@@ -1,8 +1,8 @@
 import cssValue from 'css-value'
 import rgb2hex from 'rgb2hex'
-import GraphemeSplitter from 'grapheme-splitter'
 import logger from '@wdio/logger'
-import isPlainObject from 'is-plain-obj'
+import { isPlainObject } from './isPlainObject.js'
+import { splitGraphemes } from './graphemes.js'
 import { type remote, ELEMENT_KEY } from 'webdriver'
 import { UNICODE_CHARACTERS, WDIO_KIND, getBrowserObject, isLoadedElement, isStaleElementError } from '@wdio/utils'
 import type { ElementReference } from '@wdio/protocols'
@@ -135,7 +135,11 @@ function sanitizeCSS(value?: string) {
  * @param  {string} cssProperty      name of css property to parse
  * @return {object}                  parsed css property
  */
-export function parseCSS(cssPropertyValue: string, cssProperty?: string) {
+export function parseCSS(cssPropertyValue: string, cssProperty?: string): ParsedCSSValue {
+    if (cssProperty?.startsWith('--')) {
+        return { property: cssProperty, value: cssPropertyValue, parsed: {} }
+    }
+
     const parsedValue: ParsedCSSValue = {
         property: cssProperty,
         value: cssPropertyValue.toLowerCase().trim(),
@@ -214,7 +218,7 @@ export function checkUnicode(value: string) {
      * by the WebDriver protocol
      */
     if (!Object.prototype.hasOwnProperty.call(UNICODE_CHARACTERS, value)) {
-        return new GraphemeSplitter().splitGraphemes(value)
+        return splitGraphemes(value)
     }
 
     return [UNICODE_CHARACTERS[value as keyof typeof UNICODE_CHARACTERS]]

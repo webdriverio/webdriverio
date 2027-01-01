@@ -1,13 +1,25 @@
 ---
 id: debug-selenium-tests
 title: Debug Selenium Tests
-description: "Debug Selenium WebDriver tests in JavaScript or Python by replaying each command's page, screenshot, network requests and console output, on your machine and in CI."
+description: "Debug Selenium WebDriver tests in JavaScript or Python with pytest by replaying each command's page, screenshot, network requests and console output, on your machine and in CI."
 ---
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
 A failing Selenium test gives you a stack trace, such as a `NoSuchElementException` or a timed-out wait, but not what the page looked like, which request failed or what the browser console said at that moment. [WebdriverIO DevTools](/docs/devtools) records all of that for every WebDriver command of a Selenium test, in JavaScript (Mocha, Jest, Cucumber or a plain script) and Python (pytest or a plain script). Use **live mode** to watch a failing test, inspect each step and rerun it on your machine, and **trace mode** to keep a replayable file of every failure in CI. You do not need to rewrite your tests or switch to WebdriverIO.
+
+## Debug a failing Selenium test in Python with pytest
+
+Python users install `selenium-devtools-py` from PyPI, not the npm package `@wdio/selenium-devtools`. The whole loop is three commands, and your test files stay as they are:
+
+```sh
+pip install selenium-devtools-py
+selenium-devtools install-backend
+pytest --devtools tests/test_login.py
+```
+
+`--devtools` opens the dashboard while the tests run. In CI, add `--devtools-trace-granularity test --devtools-trace-policy retain-on-failure` instead to keep a replayable trace of each failed test. Pick **Python** in the tabs below for the details of each step.
 
 ## Set up DevTools
 
@@ -130,7 +142,7 @@ The DevTools dashboard opens in a new browser window and fills in as the test ru
 
 Assertions, from `node:assert` in JavaScript and plain `assert` under pytest, are rows of their own carrying the expected and actual values, so a wrong value shows up in the list beside the commands that read it.
 
-## Debug a test that fails only in CI
+## Debug a test that passes locally but fails in CI
 
 CI has no screen to open a dashboard on, so record a trace instead, and keep only the tests that failed.
 

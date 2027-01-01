@@ -155,7 +155,10 @@ export default class WebDriver {
         options.hostname = options.hostname || DEFAULTS.hostname.default
         options.port = options.port || DEFAULTS.port.default
         options.path = options.path || DEFAULTS.path.default
-        const environment = sessionEnvironmentDetector({ capabilities: options.capabilities, requestedCapabilities: options.capabilities })
+        const environment = sessionEnvironmentDetector({
+            capabilities: options.capabilities,
+            requestedCapabilities: options.requestedCapabilities || options.capabilities
+        })
         const attachOptions = { ...options }
         delete (attachOptions as { isW3C?: boolean }).isW3C
         options = Object.assign(environment, attachOptions)

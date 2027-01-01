@@ -39,7 +39,11 @@ describe('wdio-runner', () => {
     beforeEach(() => {
         vi.mocked(_setGlobal).mockClear()
         vi.mocked(setDefaultOptions).mockClear()
-        process.send = vi.fn()
+        // as Node, which calls the callback when it wrote the message to the IPC channel
+        process.send = vi.fn((_message: unknown, _handle?: unknown, _options?: unknown, callback?: (err: Error | null) => void) => {
+            callback?.(null)
+            return true
+        }) as unknown as typeof process.send
     })
 
     describe('endSession', () => {
@@ -475,11 +479,12 @@ describe('wdio-runner', () => {
                 updateState: 'do it',
                 resolveSnapshotPath: 'resolve me'
             })
+            // sent with a callback, for the runner to wait until the launcher got it
             expect(process.send).toBeCalledWith({
                 origin: 'worker',
                 name: 'snapshot',
                 content: ['foobar']
-            })
+            }, undefined, undefined, expect.any(Function))
         })
 
         it('should set failures to 1 in case of error', async () => {
@@ -876,6 +881,17 @@ describe('wdio-runner', () => {
                 it('fails the run for a rejection that comes while the reporters write', async () => {
                     vi.spyOn(BaseReporter.prototype, 'waitForSync').mockImplementationOnce(async () => {
                         lateRejection()
+                        return true
+                    })
+                    const { exits, done } = startWith(() => 0)
+                    await done
+                    expect(exits).toEqual([1])
+                })
+
+                it('fails the run for a rejection that Node reports right after the reporters are in sync', async () => {
+                    // Node reports an unhandled rejection, e.g. of an `onRunnerEnd` that rejects, after the promise callbacks that end `waitForSync`
+                    vi.spyOn(BaseReporter.prototype, 'waitForSync').mockImplementationOnce(async () => {
+                        process.nextTick(lateRejection)
                         return true
                     })
                     const { exits, done } = startWith(() => 0)
@@ -1418,6 +1434,84 @@ describe('wdio-runner', () => {
             expect(await runner['_shutdown'](123, 123)).toBe(123)
             expect(runner['_reporter']!.waitForSync).toBeCalledTimes(1)
             expect(runner.emit).toBeCalledWith('exit', 1)
+        })
+
+        describe('worker log file', () => {
+            const reporterStub = (waitForSync = vi.fn().mockResolvedValue(true)) => ({ waitForSync, emit: vi.fn() }) as any
+            const tick = () => new Promise((resolve) => setImmediate(resolve))
+
+            afterEach(() => {
+                vi.mocked(logger.waitForBuffer).mockReset()
+                vi.useRealTimers()
+            })
+
+            it('emits exit only after the log file of the worker is written', async () => {
+                let written!: () => void
+                vi.mocked(logger.waitForBuffer).mockReturnValue(new Promise<void>((resolve) => { written = resolve }))
+                const runner = new WDIORunner()
+                runner['_reporter'] = reporterStub()
+                runner.emit = vi.fn()
+
+                const shutdown = runner['_shutdown'](0, 0)
+                for (let i = 0; i < 5; i++) {
+                    await tick()
+                }
+                expect(runner.emit).not.toBeCalled()
+
+                written()
+                await shutdown
+                expect(runner.emit).toBeCalledWith('exit', 0)
+            })
+
+            it('writes the log file also when the reporters are not in sync', async () => {
+                vi.spyOn(logger('wdio-runner'), 'error').mockImplementation(() => {})
+                const order: string[] = []
+                vi.mocked(logger.waitForBuffer).mockImplementation(async () => { order.push('log written') })
+                const runner = new WDIORunner()
+                runner['_reporter'] = reporterStub(vi.fn().mockRejectedValue(new Error('unsynced')))
+                runner.emit = vi.fn(() => { order.push('exit'); return true })
+
+                await runner['_shutdown'](0, 0)
+                expect(order).toEqual(['log written', 'exit'])
+            })
+
+            it('writes the log file when the worker ends without a reporter', async () => {
+                const order: string[] = []
+                vi.mocked(logger.waitForBuffer).mockImplementation(async () => { order.push('log written') })
+                const runner = new WDIORunner()
+                runner.emit = vi.fn((event: string) => {
+                    if (event === 'exit') {
+                        order.push('exit')
+                    }
+                    return true
+                }) as any
+                vi.spyOn(logger('wdio-runner'), 'error').mockImplementation(() => {})
+
+                // an uncaught exception during the tests ends the worker, here before a reporter exists
+                runner['_testsStarted'] = true
+                runner['_onLateError'](new Error('late'), 'uncaughtException')
+                expect(await runner['_endWorkerRun']).toBe(1)
+                expect(order).toEqual(['log written', 'exit'])
+            })
+
+            it('does not wait longer than 5s for a log file that is never written', async () => {
+                vi.mocked(logger.waitForBuffer).mockReturnValue(new Promise<void>(() => {}))
+                const runner = new WDIORunner()
+                runner['_reporter'] = reporterStub()
+                runner.emit = vi.fn()
+
+                vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+                const shutdown = runner['_shutdown'](0, 0)
+                // the shutdown reaches the log file after two turns of the event loop
+                for (let i = 0; i < 5; i++) {
+                    await tick()
+                }
+                await vi.advanceTimersByTimeAsync(4_999)
+                expect(runner.emit).not.toBeCalled()
+                await vi.advanceTimersByTimeAsync(1)
+                await shutdown
+                expect(runner.emit).toBeCalledWith('exit', 0)
+            })
         })
 
         it('should emit exit when reporter unsync', async () => {

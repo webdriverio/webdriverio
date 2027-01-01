@@ -5,18 +5,20 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 
-import split2 from 'split2'
-import waitPort from 'wait-port'
+import readline from 'node:readline'
 import { start as startSafaridriver } from 'safaridriver'
 import { start as startGeckodriver } from 'geckodriver'
 import { start as startEdgedriver, download as downloadEdgedriver } from 'edgedriver'
 import { install, canDownload, resolveBuildId } from '@puppeteer/browsers'
 
 import { startWebDriver } from '../../src/node/index.js'
+import { waitForPort } from '../../src/node/waitForPort.js'
 import { DEFAULT_EDGEDRIVER_CDN_URL, setupChromedriver, setupEdgedriver } from '../../src/node/utils.js'
 import { SUPPORTED_BROWSERNAMES } from '../../src/constants.js'
 
-vi.mock('split2', () => ({ default: vi.fn() }))
+vi.mock('node:readline', () => ({
+    default: { createInterface: vi.fn().mockReturnValue({ on: vi.fn() }) }
+}))
 
 vi.mock('node:fs/promises', () => ({
     default: {
@@ -71,7 +73,7 @@ vi.mock('edgedriver', () => ({
     findEdgePath: vi.fn().mockReturnValue('/foo/bar/executable')
 }))
 vi.mock('geckodriver', () => ({ start: vi.fn().mockResolvedValue('geckodriver') }))
-vi.mock('wait-port', () => ({ default: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('../../src/node/waitForPort.js', () => ({ waitForPort: vi.fn().mockResolvedValue(true) }))
 vi.mock('get-port', () => ({ default: vi.fn().mockResolvedValue(1234) }))
 
 vi.mock('@puppeteer/browsers', () => ({
@@ -175,7 +177,7 @@ describe('startWebDriver', () => {
             foo: 'bar',
             useTechnologyPreview: false
         })
-        expect(split2).toBeCalledTimes(2)
+        expect(readline.createInterface).toBeCalledTimes(2)
     })
 
     it('should start firefox driver', async () => {
@@ -698,16 +700,16 @@ describe('startWebDriver', () => {
         })
     })
 
-    it('should fail on timeout', async () => {
+    it('should not fail if the driver does not accept connections in time', async () => {
         const options = {
             capabilities: {
                 browserName: 'chrome',
                 'wdio:chromedriverOptions': { foo: 'bar' }
             } as any
         }
-        vi.mocked(waitPort).mockRejectedValueOnce(new Error('timeout'))
-        await expect(startWebDriver(options)).rejects.toThrow('Timed out to connect to Chromedriver')
-        expect(waitPort).toBeCalledWith(expect.objectContaining({ timeout: 10 * 1000 }))
+        vi.mocked(waitForPort).mockResolvedValueOnce(false)
+        await expect(startWebDriver(options)).resolves.toBeDefined()
+        expect(waitForPort).toBeCalledWith(1234, expect.objectContaining({ timeout: 10 * 1000 }))
     })
 
     it('should install Chromedriver for the resolved build id', async () => {
@@ -973,7 +975,7 @@ describe('startWebDriver', () => {
     describe('watch mode driver lifecycle', () => {
         beforeEach(() => {
             vi.stubEnv('WDIO_WATCH_MODE', '1')
-            vi.mocked(split2).mockClear()
+            vi.mocked(readline.createInterface).mockClear()
             vi.mocked(fs.openSync).mockClear()
             vi.mocked(fs.closeSync).mockClear()
             vi.mocked(startSafaridriver).mockClear()
@@ -997,7 +999,7 @@ describe('startWebDriver', () => {
                     env: expect.objectContaining({ NODE_OPTIONS: '' })
                 })
             )
-            expect(split2).not.toHaveBeenCalled()
+            expect(readline.createInterface).not.toHaveBeenCalled()
             expect(fs.createWriteStream).not.toHaveBeenCalled()
             expect(unref).toHaveBeenCalledTimes(1)
         })
@@ -1053,16 +1055,26 @@ describe('startWebDriver', () => {
             expect(safariUnref).toHaveBeenCalledTimes(1)
         })
 
-        it('kills the detached driver process if waitPort times out', async () => {
+        it('kills the detached driver process if waitForPort rejects and unrefs if port wait returns false', async () => {
             const kill = vi.fn()
             const unref = vi.fn()
             vi.mocked(cp.spawn).mockReturnValueOnce({ stdout: null, stderr: null, unref, kill } as any)
-            vi.mocked(waitPort).mockRejectedValueOnce(new Error('timeout'))
+            vi.mocked(waitForPort).mockRejectedValueOnce(new Error('timeout'))
 
             await expect(startWebDriver({ capabilities: { browserName: 'chrome' } } as any))
-                .rejects.toThrow('Timed out to connect to Chromedriver')
+                .rejects.toThrow('timeout')
             expect(kill).toHaveBeenCalledWith('SIGKILL')
             expect(unref).not.toHaveBeenCalled()
+
+            const killSlow = vi.fn()
+            const unrefSlow = vi.fn()
+            vi.mocked(cp.spawn).mockReturnValueOnce({ stdout: null, stderr: null, unref: unrefSlow, kill: killSlow } as any)
+            vi.mocked(waitForPort).mockResolvedValueOnce(false)
+
+            await expect(startWebDriver({ capabilities: { browserName: 'chrome' } } as any))
+                .resolves.toBeDefined()
+            expect(killSlow).not.toHaveBeenCalled()
+            expect(unrefSlow).toHaveBeenCalledTimes(1)
         })
 
         it('enforces detached stdio over user spawnOpts while keeping other user options in watch mode', async () => {
@@ -1088,17 +1100,17 @@ describe('startWebDriver', () => {
                     stdio: 'ignore'
                 })
             )
-            expect(split2).not.toHaveBeenCalled()
+            expect(readline.createInterface).not.toHaveBeenCalled()
             expect(unref).toHaveBeenCalledTimes(1)
         })
 
         it('drains driver output streams in watch mode if a launcher still returns piped stdio', async () => {
-            const stdoutPipe = vi.fn().mockReturnValue({ on: vi.fn() })
-            const stderrPipe = vi.fn().mockReturnValue({ on: vi.fn() })
+            const stdout = {}
+            const stderr = {}
             const unref = vi.fn()
             vi.mocked(startGeckodriver).mockResolvedValueOnce({
-                stdout: { pipe: stdoutPipe },
-                stderr: { pipe: stderrPipe },
+                stdout,
+                stderr,
                 unref
             } as any)
 
@@ -1114,9 +1126,9 @@ describe('startWebDriver', () => {
             expect(startGeckodriver).toHaveBeenCalledWith(expect.objectContaining({
                 spawnOpts: { cwd: '/gecko/dir', detached: true, windowsHide: true, stdio: 'ignore' }
             }))
-            expect(stdoutPipe).toHaveBeenCalledTimes(1)
-            expect(stderrPipe).toHaveBeenCalledTimes(1)
-            expect(split2).toHaveBeenCalledTimes(2)
+            expect(readline.createInterface).toHaveBeenCalledTimes(2)
+            expect(readline.createInterface).toHaveBeenCalledWith({ input: stdout })
+            expect(readline.createInterface).toHaveBeenCalledWith({ input: stderr })
             expect(unref).toHaveBeenCalledTimes(1)
         })
     })

@@ -18,7 +18,11 @@ pnpm run generate:bidi
 pnpm -r --filter=@wdio/bidi-codegen run generate
 ```
 
-Requires a `GITHUB_AUTH` token so the script can list and download GitHub Actions artifacts. When the token is missing the generator exits without failing the build.
+Requires a `GITHUB_AUTH` token so the script can list and download GitHub Actions artifacts. When the token is missing the generator exits without failing the build. If you are logged in with the [GitHub CLI](https://cli.github.com/), use its token:
+
+```sh
+GITHUB_AUTH=$(gh auth token) pnpm run generate:bidi
+```
 
 ## Options
 

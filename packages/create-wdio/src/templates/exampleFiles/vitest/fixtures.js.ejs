@@ -1,0 +1,17 @@
+<%- _.import('test as base', 'vitest') %>
+
+import loginPage from '<%- pageObjectsImport %>/login.page.js'
+import securePage from '<%- pageObjectsImport %>/secure.page.js'
+<% if (answers.isUsingTypeScript) { -%>
+
+type PageFixtures = {
+    loginPage: typeof loginPage
+    securePage: typeof securePage
+}
+<% } -%>
+
+<%- _.export('const', 'test') %> = base.extend<%- _.ifTs('<PageFixtures>') %>({
+    // Vitest requires the first argument to be destructured, even when it is not used
+    loginPage: async ({}, use) => use(loginPage),
+    securePage: async ({}, use) => use(securePage),
+})

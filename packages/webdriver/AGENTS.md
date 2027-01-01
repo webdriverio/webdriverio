@@ -15,8 +15,10 @@ the HTTP / BiDi calls those specs describe.
 ## Generated BiDi
 
 ```sh
-pnpm run generate:bidi
+GITHUB_AUTH=$(gh auth token) pnpm run generate:bidi
 ```
+
+Without `GITHUB_AUTH` the generator skips and changes nothing.
 
 Do not hand-edit generated files under `src/bidi/`. Change the CDDL pipeline
 in `infra/bidiCodegen/` and regenerate. `pnpm run generate:bidi` also oxlint-fixes

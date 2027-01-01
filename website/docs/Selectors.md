@@ -432,6 +432,24 @@ const button = await $(`-ios class chain:${selector}`)
 await button.click()
 ```
 
+### Android UiAutomator2 predicate strings and class chains
+
+With `appium-uiautomator2-driver` 10.2.0 and above, you can use the `-android predicate string` locator strategy:
+
+```js
+const selector = "enabled == true AND text CONTAINS 'OK'"
+const button = await $(`-android predicate string:${selector}`)
+await button.click()
+```
+
+And with `appium-uiautomator2-driver` 10.1.0 and above, the `-android class chain` locator strategy:
+
+```js
+const selector = "**/android.widget.Button[`text == 'OK'`]"
+const button = await $(`-android class chain:${selector}`)
+await button.click()
+```
+
 ### Accessibility ID
 
 The `accessibility id` locator strategy is designed to read a unique identifier for a UI element. This has the benefit of not changing during localization or any other process that might change text. In addition, it can be an aid in creating cross-platform tests, if elements that are functionally the same have the same accessibility id.

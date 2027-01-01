@@ -82,6 +82,38 @@ describe('SessionManager', () => {
         expect(browser.on).toHaveBeenCalledTimes(2)
     })
 
+    it('keeps managers apart when a minifier gives their classes the same name', () => {
+        const browser = {
+            on: vi.fn(),
+            off: vi.fn(),
+            sessionId: 'minified-session'
+        } as any as WebdriverIO.Browser
+        const createManager = (scope: string) => class extends SessionManager {
+            static readonly name = 'a'
+            constructor (browser: WebdriverIO.Browser) {
+                super(browser, scope)
+            }
+        }
+        const First = createManager('first')
+        const Second = createManager('second')
+
+        const first = SessionManager.getSessionManager(browser, First)
+        const second = SessionManager.getSessionManager(browser, Second)
+        expect(first).toBeInstanceOf(First)
+        expect(second).toBeInstanceOf(Second)
+        expect(SessionManager.getSessionManager(browser, First)).toBe(first)
+
+        /**
+         * each manager still removes itself when the session ends
+         */
+        for (const [, listener] of vi.mocked(browser.on).mock.calls) {
+            (listener as Function)({ command: 'deleteSession' })
+        }
+        expect(browser.off).toHaveBeenCalledTimes(2)
+        expect(SessionManager.getSessionManager(browser, First)).not.toBe(first)
+        expect(SessionManager.getSessionManager(browser, Second)).not.toBe(second)
+    })
+
     it('should remove ContextManager listeners using the same references as they were registered', () => {
         const browser = {
             sessionId: '1234',

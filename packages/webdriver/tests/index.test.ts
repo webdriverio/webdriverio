@@ -19,7 +19,6 @@ vi.mock('@wdio/utils', () => import(path.join(process.cwd(), '__mocks__', '@wdio
 vi.mock('@wdio/utils/node', () => import(path.join(process.cwd(), '__mocks__', '@wdio/utils/node')))
 vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdio/logger')))
 vi.mock('fs')
-vi.mock('wait-port')
 vi.mock('ws')
 vi.mock('fetch')
 
@@ -61,6 +60,8 @@ interface TestClient extends Client {
     rotateDevice (): void
     takeElementScreenshot (): void
     getDeviceTime (): void
+    getAppiumCommands (): void
+    getSettings (): void
 }
 
 beforeEach(() => {
@@ -326,6 +327,87 @@ describe('WebDriver', () => {
         })
     })
 
+    describe('Appium sessions that are not mobile', () => {
+        const capabilities = { platformName: 'mac', 'appium:automationName': 'safari' }
+
+        it('should have Appium commands if the driver returns its automation name', async () => {
+            vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+                value: {
+                    sessionId: 'appium-session',
+                    capabilities: { browserName: 'Safari', platformName: 'mac', automationName: 'safari' }
+                }
+            }))
+            const client = await WebDriver.newSession({ path: '/', capabilities }) as unknown as TestClient
+
+            expect(client.isMobile).toBe(false)
+            expect(client.isAppium).toBe(true)
+            expect(typeof client.getAppiumCommands).toBe('function')
+            expect(typeof client.getSettings).toBe('function')
+        })
+
+        it('should have Appium commands if the driver does not return its automation name', async () => {
+            vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+                value: {
+                    sessionId: 'appium-session',
+                    capabilities: { browserName: 'Safari', platformName: 'mac' }
+                }
+            }))
+            const client = await WebDriver.newSession({ path: '/', capabilities }) as unknown as TestClient
+
+            expect(client.isMobile).toBe(false)
+            expect(client.isAppium).toBe(true)
+            expect(typeof client.getAppiumCommands).toBe('function')
+        })
+
+        it('should not have Appium commands in a browser session', async () => {
+            vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+                value: {
+                    sessionId: 'browser-session',
+                    capabilities: { browserName: 'firefox' }
+                }
+            }))
+            const client = await WebDriver.newSession({
+                path: '/',
+                capabilities: { browserName: 'firefox' }
+            }) as unknown as TestClient
+
+            expect(client.isAppium).toBe(false)
+            expect(client.getAppiumCommands).toBeUndefined()
+            expect(client.getSettings).toBeUndefined()
+        })
+
+        it('should have Appium commands when attaching to the session', () => {
+            const client = WebDriver.attachToSession({ ...sessionOptions, capabilities }) as unknown as TestClient
+
+            expect(client.isMobile).toBe(false)
+            expect(client.isAppium).toBe(true)
+            expect(typeof client.getAppiumCommands).toBe('function')
+        })
+
+        it('should have Appium commands when attaching with requested capabilities only', () => {
+            const client = WebDriver.attachToSession({
+                ...sessionOptions,
+                capabilities: { browserName: 'Safari', platformName: 'mac' },
+                requestedCapabilities: capabilities
+            }) as unknown as TestClient
+
+            expect(client.isMobile).toBe(false)
+            expect(client.isAppium).toBe(true)
+            expect(typeof client.getAppiumCommands).toBe('function')
+        })
+
+        it('should not have Appium commands when attaching to a browser session', () => {
+            const client = WebDriver.attachToSession({
+                ...sessionOptions,
+                capabilities: { browserName: 'firefox' },
+                requestedCapabilities: { browserName: 'firefox' }
+            }) as unknown as TestClient
+
+            expect(client.isAppium).toBe(false)
+            expect(client.getAppiumCommands).toBeUndefined()
+        })
+    })
+
     describe('attachToSession', () => {
         it('should allow to attach to existing session', async () => {
             const client = WebDriver.attachToSession({ ...sessionOptions, logLevel: 'error' }) as unknown as TestClient
@@ -369,6 +451,7 @@ describe('WebDriver', () => {
 
             expect(client.isChromium).toBe(true)
             expect(client.isMobile).toBe(true)
+            expect(client.isAppium).toBe(true)
             expect(client.rotateDevice).toBeTruthy()
             expect(client.takeElementScreenshot).toBeTruthy()
             expect(client.getDeviceTime).toBeTruthy()

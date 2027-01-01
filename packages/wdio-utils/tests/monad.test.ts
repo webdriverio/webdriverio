@@ -68,6 +68,27 @@ describe('monad', () => {
         expect(client.constructor.name).toBe('Element')
     })
 
+    it('registers capabilities only to browser scope, whatever the scope function is called', () => {
+        const capabilities = { browserName: 'chrome' }
+        const create = (scope: string) => webdriverMonad({ capabilities }, (client: any) => client, {
+            ...prototype,
+            scope: { value: scope }
+        })(sessionId)
+
+        /**
+         * a minifier renames the scope functions or drops their names
+         */
+        const Browser = create('browser').constructor
+        const name = Object.getOwnPropertyDescriptor(Browser, 'name')!
+        Object.defineProperty(Browser, 'name', { ...name, value: 'a' })
+        try {
+            expect(create('browser').capabilities).toBe(capabilities)
+            expect(create('element').capabilities).toBeUndefined()
+        } finally {
+            Object.defineProperty(Browser, 'name', name)
+        }
+    })
+
     it('should allow to extend base prototype', () => {
         const monad = webdriverMonad({}, (client: any) => client, prototype)
         const commandWrapperMock = vi.fn().mockImplementation((name, fn) => fn)
