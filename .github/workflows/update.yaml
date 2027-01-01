@@ -3,8 +3,9 @@
 # and https://github.com/dependabot/fetch-metadata
 name: Auto-merge
 
-# `pull_request_target` means this uses code in the base branch, not the PR.
-on: pull_request_target
+# The job never checks out or runs code from the PR. Dependabot's own pull_request runs
+# can raise their token with `permissions`; runs for fork PRs stay read-only.
+on: pull_request
 
 # Dependabot PRs' tokens have read permissions by default and thus we must enable write permissions.
 permissions:
@@ -14,7 +15,13 @@ permissions:
 jobs:
   dependencies:
     runs-on: ubuntu-latest
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    # Dependabot must be the author and the actor: a maintainer push to its branch must not merge.
+    # Skip GitHub Actions updates: on pull_request their new, unreviewed action versions would run here.
+    if: >-
+      github.repository == 'webdriverio/webdriverio' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]' &&
+      !startsWith(github.head_ref, 'dependabot/github_actions/')
 
     steps:
       - name: Fetch PR metadata
