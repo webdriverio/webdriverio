@@ -55,6 +55,9 @@ packageExtensions:
   recast@0.23.21:
     dependencies:
       '@babel/parser': 7.29.8
-  recast@0.24.0:
+  recast@^0.24.0:
+    dependencies:
+      '@babel/parser': 7.29.8
+  recast@^0.25.0:
     dependencies:
       '@babel/parser': 7.29.8

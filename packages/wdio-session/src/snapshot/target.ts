@@ -1,7 +1,8 @@
-import { refId } from '@wdio/snapshot'
+import { locatorProviderNames, parseProviderSelector, queryAll, refId } from '@wdio/snapshot'
 
 import { SessionError, usage } from '../errors.js'
 import { quote } from '../quote.js'
+import type { OpenPlan } from '../types.js'
 import type { Session } from '../session.js'
 
 export interface ResolvedTarget {
@@ -49,6 +50,36 @@ export function inScope (session: Session, code: string) {
     return target === 'browser' ? code : `${target}.${code}`
 }
 
+export function providerNames (plan?: OpenPlan) {
+    return locatorProviderNames(plan?.selectorProviders)
+}
+
+/**
+ * `<receiver>.custom$('name', arg)` for a `name:arg` selector of a loaded provider, else undefined.
+ */
+export function providerCode (selector: string, names: string[], receiver: string, method: 'custom$' | 'custom$$' = 'custom$') {
+    const provider = parseProviderSelector(selector, names)
+    return provider ? `${receiver}.${method}(${quote(provider.name)}, ${JSON.stringify(provider.arg)})` : undefined
+}
+
+/**
+ * The code that finds a selector again, so a replay runs the provider's locator for a provider selector.
+ */
+export function selectorCode (session: Session, selector: string) {
+    return providerCode(selector, providerNames(session.plan), scopeTarget(session)) ?? inScope(session, `$(${quote(selector)})`)
+}
+
+/**
+ * Provider locators have no strict mode, so an ambiguous match is rejected here.
+ */
+export async function providerElements (session: Session, selector: string, names: string[]) {
+    const elements = await queryAll(scopeOf(session), selector, names).getElements()
+    if (elements.length > 1) {
+        throw usage(`${elements.length} elements match ${JSON.stringify(selector)}.`, `Use a ref from \`${session.cmd('snapshot', undefined, 'wdio session snapshot')}\` or a narrower selector.`)
+    }
+    return elements
+}
+
 /**
  * The element of a ref or selector, without computing a selector for the
  * recorded code, e.g. for the scope of a snapshot.
@@ -89,13 +120,16 @@ export async function resolveTarget (session: Session, target: unknown): Promise
             element,
             selector,
             // a replay with a selector that misses the element would fail or act on another one
-            code: inScope(session, `$(${quote(selector)})`) + (entry.unverified ? ' /* no selector matches only this element (closed shadow root?), this step may not replay */' : ''),
+            code: selectorCode(session, selector) + (entry.unverified ? ' /* no selector matches only this element (closed shadow root?), this step may not replay */' : ''),
             label
         }
     }
-    let element: WebdriverIO.Element
+    const names = providerNames(session.plan)
+    let element: WebdriverIO.Element | undefined
     try {
-        element = await scopeOf(session).$(target).getElement()
+        element = providerCode(target, names, 'browser')
+            ? (await providerElements(session, target, names))[0]
+            : await scopeOf(session).$(target).getElement()
     } catch (err) {
         if ((err as Error).name === 'StrictSelectorError') {
             throw new SessionError('ELEMENT_NOT_FOUND', (err as Error).message.split('\n')[0], {
@@ -104,11 +138,11 @@ export async function resolveTarget (session: Session, target: unknown): Promise
         }
         throw err
     }
-    if (!element.elementId) {
+    if (!element?.elementId) {
         const findText = target.replace(/^aria\//, '')
         throw new SessionError('ELEMENT_NOT_FOUND', `No element matches ${JSON.stringify(target)}.`, {
             hint: `Run \`${session.cmd('find', { text: findText }, `wdio session find ${JSON.stringify(findText)}`)}\` or take a new snapshot.`
         })
     }
-    return { element, selector: target, code: inScope(session, `$(${quote(target)})`), label: JSON.stringify(target) }
+    return { element, selector: target, code: selectorCode(session, target), label: JSON.stringify(target) }
 }

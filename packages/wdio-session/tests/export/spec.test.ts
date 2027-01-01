@@ -4,6 +4,7 @@ import vm from 'node:vm'
 import { describe, it, expect } from 'vitest'
 
 import { generateSpec, getterName, pageClassName, pageInstanceName } from '../../src/export/spec.js'
+import { inlineArgs } from '../../src/exec/args.js'
 import { stripTypes } from '../../src/exec/transform.js'
 import type { HistoryEntry } from '../../src/types.js'
 
@@ -81,6 +82,30 @@ describe('generateSpec', () => {
             const results = await runSpec(spec.contents, { browser: {}, $: () => {}, $$: async () => [1, 2], expect: () => {} })
             expect(results).toEqual([expected])
         }
+    })
+
+    it('exports steps whose args were inlined without declaring args', async () => {
+        const [spec] = generateSpec([
+            step({ kind: 'exec', code: "results.push('a')" }),
+            step({ kind: 'exec', code: "results.push((['b']).length)" })
+        ], { title: 'inlined args' })
+        expect(spec.contents).not.toMatch(/(const|let|var) args\b/)
+        expect(await runSpec(spec.contents, { browser: {}, $: () => {}, $$: () => [], expect: () => {} })).toEqual(['a', 1])
+    })
+
+    it('keeps a statement-leading inlined value apart from the step before it', async () => {
+        const [spec] = generateSpec([
+            step({ kind: 'exec', code: "results.push('a')" }),
+            step({ kind: 'exec', code: inlineArgs('args.forEach((n) => results.push(n))', [1]) })
+        ], { title: 'inlined args asi' })
+        expect(await runSpec(spec.contents, { browser: {}, $: () => {}, $$: () => [], expect: () => {} })).toEqual(['a', 1])
+    })
+
+    it('exports an inlined value that contains ref (with a space) as text', async () => {
+        const [spec] = generateSpec([
+            step({ kind: 'exec', code: inlineArgs('results.push(args[0])', ['see ref (e3)']) })
+        ], { title: 'inlined ref text' })
+        expect(await runSpec(spec.contents, { browser: {}, $: () => {}, $$: () => [], expect: () => {} })).toEqual(['see ref (e3)'])
     })
 
     it('preserves an explicitly declared local $$', async () => {
@@ -475,5 +500,34 @@ describe('generateSpec', () => {
         expect(spec.contents).not.toContain('stream = async function* stream')
         const results = await runSpec(spec.contents, { browser: {}, $: () => {}, expect: () => {} })
         expect(results).toEqual(['undefined', true, true, 'v3', 'helper', 1, 42, 42, 'v1', 'v2', [1], [2, 3], 'a', 'b'])
+    })
+})
+
+describe('selector providers', () => {
+    it('registers a loaded provider locator before the steps', () => {
+        const [spec] = generateSpec([step({ code: "await browser.custom$('ui5', 'x').click()" })], { title: 't', selectorProviders: [{ name: 'ui5', locator: '() => null' }] })
+        expect(spec.contents).toContain('browser.strategies.delete("ui5"); browser.addLocatorStrategy("ui5", function () { return (() => null).apply(this, arguments) });')
+    })
+
+    it('registers a provider locator again without throwing, and the latest spec\'s locator wins in a shared browser', () => {
+        const registrationFor = (locator: string) => {
+            const [spec] = generateSpec([step({ code: "await browser.custom$('ui5', 'x').click()" })], { title: 't', selectorProviders: [{ name: 'ui5', locator }] })
+            return spec.contents.split('\n').find((line) => line.includes('addLocatorStrategy'))!
+        }
+        const strategies = new Map<string, () => unknown>()
+        const browser = {
+            strategies,
+            addLocatorStrategy (name: string, fn: unknown) {
+                if (strategies.has(name)) {
+                    throw new Error(`Strategy ${name} already exists`)
+                }
+                strategies.set(name, fn as () => unknown)
+            }
+        }
+        new Function('browser', registrationFor('() => "a"'))(browser)
+        new Function('browser', registrationFor('() => "a"'))(browser)
+        new Function('browser', registrationFor('() => "b"'))(browser)
+        expect([...strategies.keys()]).toEqual(['ui5'])
+        expect(strategies.get('ui5')!()).toBe('b')
     })
 })

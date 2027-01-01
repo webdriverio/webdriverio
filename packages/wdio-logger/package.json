@@ -1,6 +1,6 @@
 {
   "name": "@wdio/logger",
-  "version": "10.2.0",
+  "version": "10.3.0",
   "description": "A helper utility for logging of WebdriverIO packages",
   "author": "Christian Bromann <mail@bromann.dev>",
   "homepage": "https://github.com/webdriverio/webdriverio/tree/main/packages/wdio-logger",
@@ -40,8 +40,7 @@
     "chalk": "^6.0.1",
     "loglevel": "^1.6.0",
     "loglevel-plugin-prefix": "^0.8.4",
-    "safe-regex2": "^5.0.0",
-    "strip-ansi": "^7.1.0"
+    "safe-regex2": "^5.0.0"
   },
   "publishConfig": {
     "access": "public"

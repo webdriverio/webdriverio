@@ -12,6 +12,7 @@ import {
     getCapabilities,
     shouldEnableTsx,
     looksLikeTypeScriptPath,
+    pickBy,
 } from '../src/utils.js'
 
 vi.mock('@wdio/logger', () => import(path.join(process.cwd(), '__mocks__', '@wdio/logger')))
@@ -334,6 +335,24 @@ describe('shouldEnableTsx', () => {
             browserName: 'chrome',
             'wdio:exclude': ['./e2e/skip.spec.ts']
         } as WebdriverIO.Capabilities])).toBe(true)
+    })
+})
+
+describe('pickBy', () => {
+    it('picks the properties the predicate accepts', () => {
+        expect(pickBy({ a: 1, b: 2, c: 3 }, (value) => value > 1)).toEqual({ b: 2, c: 3 })
+        expect(pickBy({ a: 1, b: 2, c: 3 }, (_, key) => key !== 'b')).toEqual({ a: 1, c: 3 })
+    })
+
+    it('does not modify the given object', () => {
+        const object = { a: 1, b: 2 }
+        expect(pickBy(object, () => false)).toEqual({})
+        expect(object).toEqual({ a: 1, b: 2 })
+    })
+
+    it('returns an empty object for nullish values', () => {
+        expect(pickBy(undefined, () => true)).toEqual({})
+        expect(pickBy(null, () => true)).toEqual({})
     })
 })
 

@@ -32,6 +32,11 @@ export interface CollectOptions {
      * Costs extra page-side work per snapshot, so it is off by default.
      */
     extendedCandidates?: boolean
+    /**
+     * attributes of selector providers: an element that carries one gets a `provider`
+     * candidate, kept when the attribute selector matches it alone
+     */
+    providerAttributes?: { name: string, attr: string }[]
 }
 
 export interface CollectResult {
@@ -40,12 +45,20 @@ export interface CollectResult {
     refs: SnapshotRef[]
 }
 
+interface PageProvider {
+    name: string
+    fn?: (el: Element) => unknown
+    locator?: boolean
+}
+
 /**
  * Walks the DOM and returns an accessibility tree with refs (RFC §8.2).
  * Runs in the browser: it must not reference anything outside its body.
  */
 /* c8 ignore start: runs in the browser */
-export function collectInPage (opts: CollectOptions, scope?: Element | null): CollectResult {
+export function collectInPage (opts: CollectOptions, scope?: Element | null): CollectResult
+export function collectInPage (opts: CollectOptions, scope?: Element | null, providers?: PageProvider[]): CollectResult | Promise<CollectResult>
+export function collectInPage (opts: CollectOptions, scope?: Element | null, providers?: PageProvider[]): CollectResult | Promise<CollectResult> {
     type Node = SnapshotNode
     const w = window as unknown as { __wdioSession?: { refs: Map<string, WeakRef<Element>>, ids: WeakMap<Element, string> } }
     const store = opts.assignRefs === 'ephemeral'
@@ -70,6 +83,8 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
     const SECTIONING = 'article,aside,main,nav,section'
     /** unique candidates a ref gets besides the positional last resort */
     const MAX_CANDIDATES = 3
+    /** longest wait for an async selector provider; one that is slower contributes no candidates */
+    const PROVIDER_TIMEOUT_MS = 2000
     /** longest text of a `tag=text` candidate */
     const MAX_CANDIDATE_TEXT = 40
     /** longest context text after the hint of an unnamed control */
@@ -210,6 +225,9 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
             return ''
         }
         const el = node as Element
+        if (el.tagName.toUpperCase() === 'SVG') {
+            return svgTextName(el)
+        }
         if (SKIP_TAGS.has(el.tagName.toUpperCase()) || isHidden(el)) {
             return ''
         }
@@ -231,11 +249,73 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
         return inline ? inner : ` ${inner} `
     }
 
-    /** the text of the elements `aria-labelledby` names, as they are (an svg `<title>` included) */
+    /**
+     * an `<svg>` contributes to the parent's accessible name through its own `aria-label`
+     * or its `<title>`; its paths and shapes never do. accname treats it that way, and
+     * Chrome names a footer link `Discord (opens in new tab)` for exactly this reason.
+     */
+    function svgTextName (el: Element): string {
+        if (isHidden(el)) {
+            return ''
+        }
+        const labelled = collapse(labelledBy(el))
+        if (labelled) {
+            return ` ${labelled} `
+        }
+        const label = el.getAttribute('aria-label')
+        if (label && collapse(label)) {
+            return ` ${label} `
+        }
+        const title = el.querySelector(':scope > title')
+        if (title?.textContent && collapse(title.textContent)) {
+            return ` ${title.textContent} `
+        }
+        return ''
+    }
+
+    /** an element whose only content is a labelled svg keeps that svg as its own img node */
+    function iconOnlySvg (el: Element): boolean {
+        let hasSvg = false
+        for (const c of childNodesOf(el)) {
+            if (c.nodeType === 3) {
+                if (collapse(c.textContent)) {
+                    return false
+                }
+                continue
+            }
+            if (c.nodeType !== 1) {
+                continue
+            }
+            const child = c as Element
+            if (child.tagName.toUpperCase() === 'SVG') {
+                if (svgTextName(child)) {
+                    hasSvg = true
+                }
+                continue
+            }
+            return false
+        }
+        return hasSvg
+    }
+
+    /**
+     * the contribution of the elements `aria-labelledby` names: a referenced node
+     * contributes its own accessible name (`aria-label`, `alt`), not its raw text
+     */
     function labelledBy (el: Element) {
         return (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean).map((id) => {
             const ref = (el.getRootNode() as Document).getElementById?.(id) || document.getElementById(id)
-            return ref?.textContent || ''
+            if (!ref) {
+                return ''
+            }
+            const label = ref.getAttribute('aria-label')
+            if (label && collapse(label)) {
+                return label
+            }
+            if (ref.tagName === 'IMG' || ref.tagName === 'AREA') {
+                return ref.getAttribute('alt') || ''
+            }
+            return ref.textContent || ''
         }).join(' ')
     }
 
@@ -828,8 +908,57 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
         return `concat(${parts.join(', ')})`
     }
 
+    const unique = (selector: string) => deepQueryAll(document, selector).length === 1
+    const dedupe = (list: SnapshotCandidate[]) => list.filter((c, i) => list.findIndex((o) => o.selector === c.selector) === i)
+    const pendingProvided: { candidates: SnapshotCandidate[], builtins: SnapshotCandidate[], pending: Promise<SnapshotCandidate[]> }[] = []
+
+    function providedBy (provider: PageProvider, value: unknown): SnapshotCandidate[] {
+        const selectors = (Array.isArray(value) ? value : [value]).filter((s): s is string => typeof s === 'string' && s !== '')
+        return selectors
+            .filter((selector) => selector.startsWith(`${provider.name}:`) ? provider.locator : unique(selector))
+            .map((selector): SnapshotCandidate => ({ kind: 'provider', selector, provider: provider.name }))
+    }
+
+    /**
+     * The provider candidates in provider order, whether each provider is sync or async.
+     * `now` holds them all when none is async; otherwise `pending` resolves to them.
+     */
+    function providerCandidates (el: Element): { now: SnapshotCandidate[], pending?: Promise<SnapshotCandidate[]> } {
+        const attributed: SnapshotCandidate[] = []
+        const slots: (SnapshotCandidate[] | Promise<SnapshotCandidate[]>)[] = [attributed]
+        for (const { name, attr } of opts.providerAttributes ?? []) {
+            const value = el.getAttribute(attr)
+            const selector = value && `[${attr}="${CSS.escape(value)}"]`
+            if (selector && unique(selector)) {
+                attributed.push({ kind: 'provider', selector, provider: name })
+            }
+        }
+        for (const provider of providers ?? []) {
+            if (!provider.fn) {
+                continue
+            }
+            let result: unknown
+            try {
+                result = provider.fn(el)
+            } catch {
+                continue
+            }
+            if (typeof (result as PromiseLike<unknown> | undefined)?.then === 'function') {
+                const settled = Promise.resolve(result).then((value) => providedBy(provider, value), () => [])
+                const timedOut = new Promise<[]>((resolve) => setTimeout(resolve, PROVIDER_TIMEOUT_MS, []))
+                slots.push(Promise.race([settled, timedOut]))
+            } else {
+                slots.push(providedBy(provider, result))
+            }
+        }
+        if (slots.every((slot): slot is SnapshotCandidate[] => Array.isArray(slot))) {
+            return { now: slots.flat() }
+        }
+        return { now: [], pending: Promise.all(slots).then((lists) => lists.flat()) }
+    }
+
     function candidates (el: Element, role: string, name: string): SnapshotCandidate[] {
-        const unique = (selector: string) => deepQueryAll(document, selector).length === 1
+        const provided = providerCandidates(el)
         const out: SnapshotCandidate[] = []
         // extended kinds stop once a ref has enough; base kinds stay complete for stale-ref recovery
         const room = () => out.length < MAX_CANDIDATES
@@ -845,10 +974,12 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
         const info = accessibleNameInfo(el, role)
         const drift = nameDrift(el, info)
         const selectable = !NO_ROLE_SELECTOR.has(role) && (!opts.knownRoles || opts.knownRoles.includes(role))
-        if (name && selectable && !/[\n]/.test(name) && drift === 'none' && roleNameCount(role, name) === 1) {
+        // Borrowed names point role/ and aria/ at the element that owns them
+        const ownName = Boolean(name) && info.name === name
+        if (name && selectable && !/[\n]/.test(name) && drift === 'none' && ownName && roleNameCount(role, name) === 1) {
             out.push({ kind: 'role', selector: `role/${role}[name="${name.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]` })
         }
-        if (name && !/[\n]/.test(name) && drift === 'none' && ariaNameCount(name) === 1) {
+        if (name && !/[\n]/.test(name) && drift === 'none' && ownName && ariaNameCount(name) === 1) {
             out.push({ kind: 'aria', selector: `aria/${name}` })
         }
         if (el.id && !looksGenerated(el.id) && unique(`#${CSS.escape(el.id)}`)) {
@@ -900,7 +1031,11 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
                 out.push({ kind: 'css-path', selector: anchored })
             }
         }
-        return out.filter((c, i) => out.findIndex((o) => o.selector === c.selector) === i)
+        const result = dedupe([...provided.now, ...out])
+        if (provided.pending) {
+            pendingProvided.push({ candidates: result, builtins: out, pending: provided.pending })
+        }
+        return result
     }
 
     function assignRef (el: Element) {
@@ -993,8 +1128,8 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
         const order = seq++
         if (el.tagName.toUpperCase() === 'SVG') {
             // an icon that says something (a checkmark "Benefit available") is content; decoration is not
-            const svgName = collapse(el.getAttribute('aria-label') || labelledBy(el) || el.querySelector(':scope > title')?.textContent)
-            return svgName && el.getAttribute('aria-hidden') !== 'true' && !isHidden(el) ? [{ role: 'img', name: truncate(svgName) }] : []
+            const svgName = collapse(labelledBy(el)) || collapse(el.getAttribute('aria-label')) || collapse(el.querySelector(':scope > title')?.textContent)
+            return svgName && el.getAttribute('aria-hidden') !== 'true' && !isHidden(el) && inView(el) ? [{ role: 'img', name: truncate(svgName) }] : []
         }
         if (SKIP_TAGS.has(el.tagName.toUpperCase())) {
             return []
@@ -1110,7 +1245,7 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
             return [out]
         }
 
-        const leaf = (NAME_FROM_CONTENT.has(role) || namedByText) && Boolean(name) && ![...el.querySelectorAll('*')].some((c) => {
+        const leaf = (NAME_FROM_CONTENT.has(role) || namedByText) && Boolean(name) && !iconOnlySvg(el) && ![...el.querySelectorAll('*')].some((c) => {
             if (isDecoy(c)) {
                 return false
             }
@@ -1223,6 +1358,12 @@ export function collectInPage (opts: CollectOptions, scope?: Element | null): Co
     }
     addIntents(refsAssigned)
     const tree: Node = { role: 'document', name: document.title, url: location.href, children }
-    return { tree, counter, refs }
+    if (!pendingProvided.length) {
+        return { tree, counter, refs }
+    }
+    return Promise.all(pendingProvided.map((p) => p.pending)).then((lists) => {
+        pendingProvided.forEach(({ candidates: list, builtins }, i) => list.splice(0, list.length, ...dedupe([...lists[i], ...builtins])))
+        return { tree, counter, refs }
+    })
 }
 /* c8 ignore stop */

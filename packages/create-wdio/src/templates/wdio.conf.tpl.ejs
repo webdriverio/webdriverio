@@ -213,6 +213,7 @@ if (answers.isUsingTypeScript) {
     %><%- _.if([ answers.serenityAdapter, answers.framework ].includes('mocha'), include('snippets/mocha', { answers }))
     %><%- _.if([ answers.serenityAdapter, answers.framework ].includes('jasmine'), include('snippets/jasmine', { answers }))
     %><%- _.if([ answers.serenityAdapter, answers.framework ].includes('cucumber'), include('snippets/cucumber', { answers }))
+    %><%- _.if(answers.framework === 'vitest', include('snippets/vitest', { answers }))
     %>
     //
     // =====

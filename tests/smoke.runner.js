@@ -7,6 +7,7 @@ import assert from 'node:assert'
 import { expect } from 'expect-webdriverio'
 
 import { SevereServiceError } from 'webdriverio'
+import { Launcher } from '@wdio/cli'
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url))
 const baseConfig = path.resolve(__dirname, 'helpers', 'config.js')
@@ -1238,6 +1239,73 @@ const parallelMultiRemote = async () => {
 }
 
 /**
+ * stop the run once it exceeded `globalTimeout`, but still run `onComplete`
+ */
+const globalTimeout = async () => {
+    const startedSpecs = []
+    let onCompleteExitCode
+    const start = Date.now()
+    const failed = await launch('globalTimeout', baseConfig, {
+        specs: [
+            path.resolve(__dirname, 'global-timeout', 'slow.js'),
+            path.resolve(__dirname, 'global-timeout', 'never-started.js')
+        ],
+        maxInstances: 1,
+        globalTimeout: 3000,
+        mochaOpts: { ui: 'bdd', timeout: 60000 },
+        onWorkerStart: [(cid, caps, specs) => { startedSpecs.push(...specs) }],
+        onComplete: [(exitCode) => { onCompleteExitCode = exitCode }]
+    }).then(
+        () => false,
+        () => true
+    )
+    const duration = Date.now() - start
+
+    assert.equal(failed, true, 'Expected the run to fail after the globalTimeout')
+    assert.equal(onCompleteExitCode, 1, `Expected onComplete to run with exit code 1, got ${onCompleteExitCode}`)
+    assert.deepEqual(
+        [...new Set(startedSpecs.map((spec) => path.basename(spec)))],
+        ['slow.js'],
+        `Expected only slow.js to be started, got ${startedSpecs.join(', ')}`
+    )
+    assert.ok(duration < 15000, `Expected the run to stop well before the 20s spec ended, took ${duration}ms`)
+}
+
+/**
+ * a spec file that waits on the browser when `globalTimeout` elapses fails on its next
+ * command, so its reporters still write their report before `onComplete` runs
+ */
+const globalTimeoutReport = async () => {
+    const outputDir = path.resolve(__dirname, 'helpers', 'global-timeout')
+    await fs.rm(outputDir, { recursive: true, force: true })
+    let reporterLogsOnComplete = ''
+    const start = Date.now()
+    const failed = await launch('globalTimeoutReport', baseConfig, {
+        specs: [path.resolve(__dirname, 'global-timeout', 'waiting.js')],
+        globalTimeout: 3000,
+        // the spec file is stopped, not retried
+        specFileRetries: 1,
+        mochaOpts: { ui: 'bdd', timeout: 60000 },
+        reporters: [['smoke-test', { outputDir }]],
+        onComplete: [async () => {
+            reporterLogsOnComplete = (await fs.readFile(path.join(outputDir, 'wdio-0-0-smoke-test-reporter.log'))).toString()
+        }]
+    }).then(
+        () => false,
+        () => true
+    )
+    const duration = Date.now() - start
+    await fs.rm(outputDir, { recursive: true, force: true })
+
+    assert.equal(failed, true, 'Expected the run to fail after the globalTimeout')
+    assert.ok(
+        reporterLogsOnComplete.trim().endsWith('onRunnerEnd'),
+        `expected the report to be complete when onComplete runs, got:\n${reporterLogsOnComplete}`
+    )
+    assert.ok(duration < 15000, `Expected the run to stop well before the 20s spec ended, took ${duration}ms`)
+}
+
+/**
  * specfile-level retries (fail)
  */
 const retryFail = async () => {
@@ -1281,6 +1349,165 @@ const retryPass = async () => {
     if (await fileExists(logfiles[1])) {
         throw Error(`Expected ${logfiles[1]} to not exist but it does`)
     }
+}
+
+/**
+ * vitest framework run-level behavior, see website/docs/VitestFramework.md
+ */
+const vitestBaseConfig = path.resolve(__dirname, 'helpers', 'vitest.conf.js')
+const vitestSpec = (name) => path.resolve(__dirname, 'vitest', `${name}.test.js`)
+
+const withVitestOutput = async (suite, run) => {
+    const outputDir = path.resolve(__dirname, `.vitest-${suite}`)
+    await fs.rm(outputDir, { recursive: true, force: true })
+    await fs.mkdir(outputDir, { recursive: true })
+    try {
+        await run(outputDir)
+    } finally {
+        await fs.rm(outputDir, { recursive: true, force: true })
+    }
+}
+
+const readVitestLog = async (outputDir, file) => {
+    const filename = path.join(outputDir, file)
+    if (!await fileExists(filename)) {
+        return []
+    }
+    return (await fs.readFile(filename, 'utf8')).trim().split('\n')
+}
+
+const vitestTestrunner = () => withVitestOutput('testrunner', async (outputDir) => {
+    const failed = await launch('vitestTestrunner', vitestBaseConfig, {
+        specs: [vitestSpec('pass'), vitestSpec('fail')],
+        outputDir
+    }).then(() => false, () => true)
+    assert.equal(failed, true, 'Expected the failing spec to fail the run')
+
+    const { passed, failed: failedSpecs } = await launch('vitestTestrunner', vitestBaseConfig, {
+        specs: [vitestSpec('pass')],
+        outputDir
+    })
+    assert.strictEqual(passed, 1)
+    assert.strictEqual(failedSpecs, 0)
+})
+
+const vitestTestNamePattern = () => withVitestOutput('testNamePattern', async (outputDir) => {
+    await launch('vitestTestNamePattern', vitestBaseConfig, {
+        specs: [vitestSpec('pass')],
+        outputDir,
+        vitestOpts: { testNamePattern: 'adds numbers' }
+    })
+    assert.deepStrictEqual(await readVitestLog(outputDir, 'pass.log'), ['adds numbers'])
+})
+
+const vitestBail = () => withVitestOutput('bail', async (outputDir) => {
+    const failed = await launch('vitestBail', vitestBaseConfig, {
+        specs: [vitestSpec('fail'), vitestSpec('pass')],
+        outputDir,
+        bail: 1
+    }).then(() => false, () => true)
+    assert.equal(failed, true, 'Expected the run to fail')
+    assert.deepStrictEqual(await readVitestLog(outputDir, 'pass.log'), [])
+})
+
+const vitestShard = () => withVitestOutput('shard', async (outputDir) => {
+    const specs = [vitestSpec('pass'), vitestSpec('order')]
+    const logs = ['pass.log', 'order.log']
+    const ranPerShard = []
+    for (const current of [1, 2]) {
+        await launch('vitestShard', vitestBaseConfig, {
+            specs,
+            outputDir,
+            shard: { current, total: 2 }
+        })
+        const ran = []
+        for (const log of logs) {
+            if ((await readVitestLog(outputDir, log)).length > 0) {
+                ran.push(log)
+            }
+        }
+        assert.strictEqual(ran.length, 1, `Expected shard ${current}/2 to run one spec, ran: ${ran}`)
+        ranPerShard.push(ran[0])
+        await Promise.all(logs.map((log) => fs.rm(path.join(outputDir, log), { force: true })))
+    }
+    assert.deepStrictEqual(ranPerShard.toSorted(), logs.toSorted(), 'Expected the shards to run each spec exactly once')
+})
+
+const vitestRetry = async () => {
+    await launch('vitestRetry', vitestBaseConfig, {
+        specs: [vitestSpec('flaky')],
+        vitestOpts: { retry: 1 }
+    })
+    const failed = await launch('vitestRetry', vitestBaseConfig, {
+        specs: [vitestSpec('flaky')]
+    }).then(() => false, () => true)
+    assert.equal(failed, true, 'Expected the flaky test to fail without retry')
+}
+
+const vitestSpecFileRetries = () => withVitestOutput('specFileRetries', async (outputDir) => {
+    const failed = await launch('vitestSpecFileRetries', vitestBaseConfig, {
+        specs: [vitestSpec('fail')],
+        outputDir,
+        specFileRetries: 1
+    }).then(() => false, () => true)
+    assert.equal(failed, true, 'Expected the failing spec to fail the run')
+    assert.deepStrictEqual(await readVitestLog(outputDir, 'fail.log'), [
+        'fails an assertion',
+        'fails with an error',
+        'fails on the browser title'
+    ])
+})
+
+const vitestShuffle = () => withVitestOutput('shuffle', async (outputDir) => {
+    const runOrder = async () => {
+        await fs.rm(path.join(outputDir, 'order.log'), { force: true })
+        await launch('vitestShuffle', vitestBaseConfig, {
+            specs: [vitestSpec('order')],
+            outputDir,
+            vitestOpts: { sequence: { shuffle: true, seed: 1 } }
+        })
+        return readVitestLog(outputDir, 'order.log')
+    }
+    const expectedOrder = ['charlie', 'bravo', 'alpha', 'echo', 'delta']
+    assert.deepStrictEqual(await runOrder(), expectedOrder)
+    assert.deepStrictEqual(await runOrder(), expectedOrder)
+})
+
+const vitestUnsupported = async () => {
+    await assert.rejects(
+        async () => new Launcher(vitestBaseConfig, { strictSelectors: false, specs: [vitestSpec('pass')] }, true).run(),
+        { message: '--watch is not supported by the vitest framework yet' }
+    )
+    await assert.rejects(
+        async () => new Launcher(vitestBaseConfig, { strictSelectors: false, specs: [vitestSpec('pass')], repeat: 2 }).run(),
+        { message: '--repeat is not supported by the vitest framework yet' }
+    )
+    await assert.rejects(
+        async () => new Launcher(vitestBaseConfig, {
+            strictSelectors: false,
+            specs: [vitestSpec('pass')],
+            capabilities: [{ browserName: 'chrome', 'wdio:specs': [vitestSpec('pass')] }]
+        }).run(),
+        { message: 'Capability "wdio:specs" is set, but per-capability specs are not supported by the vitest framework yet' }
+    )
+}
+
+const vitestSkipIf = () => withVitestOutput('skipIf', async (outputDir) => {
+    const resultsFile = path.join(outputDir, 'results.json')
+    const failed = await launch('vitestSkipIf', vitestBaseConfig, {
+        specs: [vitestSpec('skip-if')],
+        outputDir,
+        vitestOpts: { reporters: [['json', { outputFile: resultsFile }]] }
+    }).then(() => false, () => true)
+    assert.equal(failed, true, 'Expected the spec to fail at collection')
+    const { testResults } = JSON.parse(await fs.readFile(resultsFile, 'utf8'))
+    assert.match(testResults[0].message, /browser is not defined/)
+})
+
+const vitestExpectPoll = async () => {
+    await launch('vitestExpectPoll', vitestBaseConfig, {
+        specs: [vitestSpec('poll')]
+    })
 }
 
 /**
@@ -1949,6 +2176,18 @@ const jasmineAfterHookArgsValidation = async () => {
         jasmineFailSpecWithNoExpectations,
         retryFail,
         retryPass,
+        vitestTestrunner,
+        vitestTestNamePattern,
+        vitestBail,
+        vitestShard,
+        vitestRetry,
+        vitestSpecFileRetries,
+        vitestShuffle,
+        vitestUnsupported,
+        vitestSkipIf,
+        vitestExpectPoll,
+        globalTimeout,
+        globalTimeoutReport,
         customReporterString,
         customReporterObject,
         sessionGoneReport,

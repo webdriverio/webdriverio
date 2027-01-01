@@ -339,6 +339,23 @@ export function isBase64(str: string) {
  * sleep
  * @param {number=0} ms number in ms to sleep
  */
+/**
+ * transform a string into kebab case, e.g. `logLevel` or `log_level` into `log-level`
+ * @param  str  string to transform
+ * @return      string in kebab case
+ */
+export function kebabCase (str: string) {
+    return str
+        // split between a lower case letter or digit and an upper case letter, e.g. `fooBar`
+        .replace(/([\p{Ll}\d])(\p{Lu})/gu, '$1-$2')
+        // split between an acronym and a following word, e.g. `XMLHttp`
+        .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1-$2')
+        // everything that is not a letter or digit separates words
+        .replace(/[^\p{L}\d]+/gu, '-')
+        .replace(/^-|-$/g, '')
+        .toLowerCase()
+}
+
 export const sleep = (ms = 0) => new Promise((r) => setTimeout(r, ms))
 
 /**
