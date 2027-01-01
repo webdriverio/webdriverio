@@ -88,6 +88,7 @@ class Launcher {
     #shutdownPromise?: Promise<boolean>
     #onCompletePromise?: Promise<number>
     #disposePromise?: Promise<void>
+    #pendingEndHandlers = new Set<Promise<unknown>>()
     /**
      * resolves with a failing exit code if the framework does not return after
      * `globalTimeout` cancelled its run
@@ -147,6 +148,7 @@ class Launcher {
             this.#shutdownPromise = undefined
             this.#onCompletePromise = undefined
             this.#disposePromise = undefined
+            this.#pendingEndHandlers.clear()
 
             const { ignoredWorkerServices, launcherServices } = await initializeLauncherService(config, caps)
             this._launcher = launcherServices
@@ -277,6 +279,10 @@ class Launcher {
                         } catch {
                             // Logged by _exitHandler; still run onComplete and dispose
                         }
+                    }
+
+                    if (this.#wasInterrupted) {
+                        await this.#waitForPendingEndHandlers()
                     }
 
                     const hookExitCode = this.#wasInterrupted && !this._isWatchMode
@@ -1022,7 +1028,15 @@ class Launcher {
      * @param  {number} retries   Number or retries remaining
      * @param  {string} signal    signal that terminated the worker, if any
      */
-    private async _endHandler({ cid: rid, exitCode, specs, retries, signal }: EndMessage): Promise<void> {
+    private _endHandler(message: EndMessage): Promise<void> {
+        const promise: Promise<void> = this.#handleWorkerEnd(message).finally(() => {
+            this.#pendingEndHandlers.delete(promise)
+        })
+        this.#pendingEndHandlers.add(promise)
+        return promise
+    }
+
+    async #handleWorkerEnd({ cid: rid, exitCode, specs, retries, signal }: EndMessage): Promise<void> {
         const passed = this._isWatchModeHalted() || exitCode === 0
 
         /**
@@ -1102,6 +1116,12 @@ class Launcher {
         }
     }
 
+    async #waitForPendingEndHandlers(): Promise<void> {
+        while (this.#pendingEndHandlers.size > 0) {
+            await Promise.allSettled([...this.#pendingEndHandlers])
+        }
+    }
+
     /**
      * We need exitHandler to catch SIGINT / SIGTERM / SIGBREAK events.
      * Make sure all started selenium sessions get closed properly and launcher
@@ -1134,6 +1154,8 @@ class Launcher {
                 log.error('Failed to shut down runner during exit:', err)
                 shutdownResult = false
             }
+
+            await this.#waitForPendingEndHandlers()
 
             if (this.#onPreparePromise) {
                 await this.#onPreparePromise.then(() => undefined, () => undefined)

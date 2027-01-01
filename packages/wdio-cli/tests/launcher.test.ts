@@ -1668,6 +1668,110 @@ describe('launcher', () => {
                 expect(dispose).toBeCalledTimes(1)
                 expect(callback).toBeCalledTimes(1)
             })
+
+            it('waits for pending async onWorkerEnd hooks to finish before starting onComplete on interruption', async () => {
+                const order: string[] = []
+                let resolveRunMode!: (code: number) => void
+                let resolveLauncherOnWorkerEnd!: () => void
+                let resolveServiceOnWorkerEnd!: () => void
+
+                launcher['_runMode'] = vi.fn(() => {
+                    launcher['_schedule'] = [{
+                        cid: 0,
+                        caps: { browserName: 'chrome' },
+                        specs: [],
+                        availableInstances: 0,
+                        runningInstances: 1
+                    }]
+                    return new Promise<number>((resolve) => {
+                        resolveRunMode = resolve
+                    })
+                })
+
+                const shutdown = vi.fn(async () => {
+                    order.push('shutdownStart')
+                    // Simulate worker exiting and clearing isBusy before _endHandler finishes awaiting onWorkerEnd
+                    void launcher['_endHandler']({ cid: '0-0', exitCode: 1, specs: ['/a.js'], retries: 0 })
+                    resolveRunMode(1)
+                    order.push('shutdownEnd')
+                    return true
+                })
+                const dispose = vi.fn(async () => {
+                    order.push('dispose')
+                })
+                mockRunner({ shutdown, dispose })
+
+                const launcherOnWorkerEnd = vi.fn(() => new Promise<void>((resolve) => {
+                    order.push('launcherOnWorkerEndStart')
+                    resolveLauncherOnWorkerEnd = () => {
+                        order.push('launcherOnWorkerEndEnd')
+                        resolve()
+                    }
+                }))
+                const userOnComplete = vi.fn(async () => {
+                    order.push('userOnComplete')
+                })
+                config.onWorkerEnd = [launcherOnWorkerEnd]
+                config.onComplete = [userOnComplete]
+
+                const serviceOnWorkerEnd = vi.fn(() => new Promise<void>((resolve) => {
+                    order.push('serviceOnWorkerEndStart')
+                    resolveServiceOnWorkerEnd = () => {
+                        order.push('serviceOnWorkerEndEnd')
+                        resolve()
+                    }
+                }))
+                const serviceOnComplete = vi.fn(async () => {
+                    order.push('serviceOnComplete')
+                })
+                vi.mocked(initializeLauncherService).mockReturnValueOnce({
+                    launcherServices: [{
+                        onWorkerEnd: serviceOnWorkerEnd,
+                        onComplete: serviceOnComplete
+                    }],
+                    ignoredWorkerServices: [],
+                } as never)
+
+                const running = launcher.run()
+                await vi.waitFor(() => expect(launcher['_runMode']).toBeCalled())
+
+                const callback = vi.fn(() => order.push('callback'))
+                const exiting = launcher['_exitHandler'](callback as any) as Promise<void>
+
+                await vi.waitFor(() => expect(launcherOnWorkerEnd).toBeCalledTimes(1))
+                await new Promise((resolve) => setTimeout(resolve, 15))
+                expect(userOnComplete).not.toBeCalled()
+                expect(serviceOnComplete).not.toBeCalled()
+                expect(callback).not.toBeCalled()
+
+                resolveLauncherOnWorkerEnd()
+                await vi.waitFor(() => expect(serviceOnWorkerEnd).toBeCalledTimes(1))
+                await new Promise((resolve) => setTimeout(resolve, 15))
+                expect(userOnComplete).not.toBeCalled()
+                expect(serviceOnComplete).not.toBeCalled()
+                expect(callback).not.toBeCalled()
+
+                resolveServiceOnWorkerEnd()
+                await exiting
+                await running
+
+                expect(order).toEqual([
+                    'shutdownStart',
+                    'launcherOnWorkerEndStart',
+                    'shutdownEnd',
+                    'launcherOnWorkerEndEnd',
+                    'serviceOnWorkerEndStart',
+                    'serviceOnWorkerEndEnd',
+                    'userOnComplete',
+                    'serviceOnComplete',
+                    'dispose',
+                    'callback'
+                ])
+                expect(userOnComplete).toBeCalledTimes(1)
+                expect(serviceOnComplete).toBeCalledTimes(1)
+                expect(dispose).toBeCalledTimes(1)
+                expect(callback).toBeCalledTimes(1)
+            })
         })
 
         describe('framework with launch export', () => {
