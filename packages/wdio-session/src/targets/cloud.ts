@@ -228,8 +228,8 @@ function regionOf (provider: Provider, args: OpenArgs) {
     return region
 }
 
-function isRemoteApp (value: string) {
-    return /^(https?:|bs:|tb:|lt:|storage:)/i.test(value)
+export function isRemoteApp (value: string) {
+    return /^(https?:|bs:|tb:|lt:|sauce-storage:|storage:)/i.test(value)
 }
 
 function stripLocalBrowserOptions (caps: Record<string, unknown>) {
