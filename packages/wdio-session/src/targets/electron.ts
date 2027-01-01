@@ -26,15 +26,16 @@ interface ElectronModule {
 }
 
 /**
- * The service logs through console methods, and stdout carries the command's JSON payload.
+ * The service's loggers bind console methods when it loads, so swapping console.* has no effect;
+ * its lines reach process.stdout.write, which carries the command's JSON payload.
  */
-async function withConsoleOnStderr<T> (run: () => Promise<T>): Promise<T> {
-    const saved = { log: console.log, info: console.info, debug: console.debug, warn: console.warn }
-    Object.assign(console, { log: console.error, info: console.error, debug: console.error, warn: console.error })
+async function withStdoutOnStderr<T> (run: () => Promise<T>): Promise<T> {
+    const write = process.stdout.write
+    process.stdout.write = process.stderr.write.bind(process.stderr) as typeof process.stdout.write
     try {
         return await run()
     } finally {
-        Object.assign(console, saved)
+        process.stdout.write = write
     }
 }
 
@@ -135,7 +136,7 @@ export async function electronPlan (args: OpenArgs, ctx: ElectronContext): Promi
     let detectedBinary: string | undefined
     if (appPath === undefined && !serviceOptions.electronBuilderConfig) {
         try {
-            detectedBinary = await withConsoleOnStderr(() => mod.getElectronBinaryPath(rootDir))
+            detectedBinary = await withStdoutOnStderr(() => mod.getElectronBinaryPath(rootDir))
         } catch (err) {
             throw usage(`No Electron app found from ${rootDir}: ${(err as Error).message}`, 'Build it with Electron Forge or electron-builder, pass the app path (`wdio session open electron ./main.js`), or set wdio:electronServiceOptions.appBinaryPath in --capabilities.')
         }
