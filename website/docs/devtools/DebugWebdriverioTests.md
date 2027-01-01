@@ -23,7 +23,7 @@ export const config: WebdriverIO.Config = {
 }
 ```
 
-The service needs Node.js 22.23.4+, 24.22.1+ or 26.12.1+ and a browser session with WebDriver BiDi (Chrome 114+, Firefox 130+), which WebdriverIO enables automatically. All options are on the [WebdriverIO DevTools](/docs/devtools/wdio) page.
+The service needs Node.js 22.23.4+, 24.22.1+ or 26.15.1+ and a browser session with WebDriver BiDi (Chrome 114+, Firefox 130+), which WebdriverIO enables automatically. All options are on the [WebdriverIO DevTools](/docs/devtools/wdio) page.
 
 ## Debug a failing test on your machine
 
