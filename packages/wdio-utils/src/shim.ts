@@ -53,6 +53,17 @@ export async function executeHooksWithArgs<T>(this: unknown, hookName: string, h
         args = [args]
     }
 
+    /**
+     * A hook can throw or reject without a value (`Promise.reject()`, `reject()` in a
+     * callback wrapper). Give it an error, so the code below can read its message and
+     * the failure shows up in the result like the one of any other hook.
+     */
+    const withReason = (e: unknown) => (
+        e === undefined || e === null
+            ? new Error(`The "${hookName}" hook failed without an error: it threw or rejected with ${e}`)
+            : e
+    )
+
     const rejectIfSkipped = function (e: unknown, rejectionFunc: (e?: Error) => void) {
         /**
          * When we use `this.skip()` inside a test or a hook, it's a signal that we want to stop that particular test.
@@ -78,7 +89,8 @@ export async function executeHooksWithArgs<T>(this: unknown, hookName: string, h
 
         try {
             result = hook.apply(this, args)
-        } catch (e) {
+        } catch (thrown) {
+            const e = withReason(thrown)
             if (rejectIfSkipped(e, reject)) {
                 return
             }
@@ -91,7 +103,8 @@ export async function executeHooksWithArgs<T>(this: unknown, hookName: string, h
          * so in case of a rejection it won't cause the hook to fail
          */
         if (result && typeof result.then === 'function') {
-            return result.then(resolve, (e: Error) => {
+            return result.then(resolve, (rejected: unknown) => {
+                const e = withReason(rejected) as Error
                 if (rejectIfSkipped(e, reject)) {
                     return
                 }
