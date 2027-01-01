@@ -11,6 +11,8 @@ import type { Frameworks } from '@wdio/types'
 const clearFailures = () => SoftAssertService.getInstance().clearFailures()
 
 export class RunnerSoftAssertionService extends SoftAssertionService {
+    private _isStep = false
+
     constructor (options: { autoAssertOnTestEnd: boolean }) {
         super(options)
         setAttemptListener({
@@ -19,7 +21,7 @@ export class RunnerSoftAssertionService extends SoftAssertionService {
              * A Cucumber step that returns `pending` or `skipped` has not passed.
              */
             onPass: (value) => {
-                if (value === 'pending' || value === 'skipped') {
+                if (this._isStep && (value === 'pending' || value === 'skipped')) {
                     return
                 }
                 const store = SoftAssertService.getInstance()
@@ -32,11 +34,13 @@ export class RunnerSoftAssertionService extends SoftAssertionService {
     }
 
     beforeTest (test: Frameworks.Test) {
+        this._isStep = false
         super.beforeTest(test)
         clearFailures()
     }
 
     beforeStep (...args: Parameters<SoftAssertionService['beforeStep']>) {
+        this._isStep = true
         super.beforeStep(...args)
         clearFailures()
     }

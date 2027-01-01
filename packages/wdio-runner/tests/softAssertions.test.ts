@@ -95,8 +95,14 @@ describe('RunnerSoftAssertionService', () => {
                 fail()
                 return value
             })
-            await run(specFn)
+            const service = new RunnerSoftAssertionService({ autoAssertOnTestEnd: true })
+            service.beforeStep(step, scenario)
+            await executeAsync.call({} as WebdriverIO.Browser, specFn, { limit: 1, attempts: 0 })
             expect(specFn).toBeCalledTimes(1)
+
+            // it has no meaning in a Mocha or Jasmine test
+            await run(specFn)
+            expect(specFn).toBeCalledTimes(3)
         })
 
         it('does not run again without autoAssertOnTestEnd', async () => {
