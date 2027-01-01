@@ -100,12 +100,16 @@ export async function getExecContext (session: Session): Promise<ExecContext> {
     g.driver ??= session.browser
 
     const sinks = new AsyncLocalStorage<ConsoleSink>()
+    /**
+     * listeners fire from the emitter's async context, which has no store
+     */
+    let latest: ConsoleSink | undefined
     let baseDir = session.cwd
     const usedRefs = new Map<string, WebdriverIO.Element>()
     const write = (prefix: string) => (...args: unknown[]) => {
         const text = util.formatWithOptions({ colors: false, depth: 4 }, ...args)
         for (const line of text.split('\n')) {
-            sinks.getStore()?.(prefix + line)
+            (sinks.getStore() ?? latest)?.(prefix + line)
         }
     }
     const capturedConsole = {
@@ -232,7 +236,10 @@ export async function getExecContext (session: Session): Promise<ExecContext> {
     const context = vm.createContext(globals, { name: `wdio session ${session.name}` })
     const ctx: ExecContext = {
         context,
-        withSink: (fn, run) => sinks.run(fn, run),
+        withSink: (fn, run) => {
+            latest = fn
+            return sinks.run(fn, run)
+        },
         setBaseDir: (dir) => (baseDir = dir),
         usedRefs
     }

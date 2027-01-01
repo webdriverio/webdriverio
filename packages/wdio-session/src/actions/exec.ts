@@ -169,6 +169,8 @@ export const exec: ActionFn = async (session, args) => {
             hint: hintFor(e, session.cmd),
             details: [...lines, ...(['debug', 'trace'].includes(session.plan.remote.logLevel || '') ? [e.stack || ''] : [])].filter(Boolean).join('\n') || undefined
         })
+    } finally {
+        live = false
     }
 
     const rendered = await serialize(value, { describeElement: (el) => describeElement(session, el) })

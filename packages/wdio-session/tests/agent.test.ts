@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { fileURLToPath } from 'node:url'
+import { EventEmitter } from 'node:events'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SnapshotNode } from '@wdio/snapshot'
@@ -277,6 +278,30 @@ describe('createAgentSession', () => {
             }
             const second = await agent.run('exec', { code: 'release(); for (let i = 0; i < 5; i++) await null; console.log(\'mine\')' })
             expect(second.text).toBe('mine')
+        })
+
+        it('shows what a listener prints when the event comes from outside the call', async () => {
+            const emitter = new EventEmitter()
+            let fire!: () => void
+            const fired = new Promise<void>((resolve) => { fire = resolve })
+            void fired.then(() => emitter.emit('probe'))
+            const agent = await createAgentSession(mockBrowser({
+                options: {},
+                on: (event: string, fn: () => void) => emitter.on(event, fn),
+                pause: () => {
+                    fire()
+                    return new Promise((resolve) => setImmediate(resolve))
+                }
+            }), { artifactsDir: tmp() })
+            const result = await agent.run('exec', { code: 'browser.on(\'probe\', () => console.log(\'heard\')); await browser.pause()' })
+            expect(result.text.split('\n')).toContain('heard')
+        })
+
+        it('stops collecting output for a call once it has returned', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            const result = await agent.run('exec', { code: 'setTimeout(() => console.log(\'after\'), 0); console.log(\'now\')' })
+            await new Promise((resolve) => setTimeout(resolve, 20))
+            expect(result.data.logs).toEqual(['now'])
         })
 
         it('lets timeout 0 replace a $timeout the caller passed', async () => {
