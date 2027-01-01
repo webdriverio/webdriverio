@@ -90,6 +90,15 @@ describe('RunnerSoftAssertionService', () => {
             expect(specFn).toBeCalledTimes(2)
         })
 
+        it.each(['pending', 'skipped'])('does not run again when a Cucumber step returns %s', async (value) => {
+            const specFn = vi.fn(async () => {
+                fail()
+                return value
+            })
+            await run(specFn)
+            expect(specFn).toBeCalledTimes(1)
+        })
+
         it('does not run again without autoAssertOnTestEnd', async () => {
             const specFn = vi.fn(async () => fail())
             expect((await run(specFn, false)).passed).toBe(true)

@@ -20,3 +20,10 @@ Given('only a soft assertion fails once', { wrapperOptions: { retry: 1 } }, asyn
         await expect.soft('foo').toBe('bar')
     }
 })
+
+let skippedAttempts = 0
+
+Given('a soft assertion fails in a skipped step', { wrapperOptions: { retry: 1 } }, async () => {
+    await expect.soft('foo').toBe('bar')
+    return ++skippedAttempts === 1 ? 'skipped' : undefined
+})

@@ -66,7 +66,8 @@ describe('executeAsync', () => {
         const calls: string[] = []
         setAttemptListener({
             onRetry: () => calls.push('retry'),
-            onPass: () => {
+            onPass: (value) => {
+                expect(value).toBe('done')
                 calls.push('pass')
                 if (calls.length < 7) {
                     throw new Error('soft')
@@ -79,6 +80,7 @@ describe('executeAsync', () => {
                 if (calls.length < 3) {
                     throw new Error('ups')
                 }
+                return 'done'
             }
             await executeAsync.call({}, fn, { limit: 3, attempts: 0 })
             expect(calls).toEqual(['run', 'retry', 'run', 'pass', 'retry', 'run', 'pass'])

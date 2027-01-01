@@ -781,7 +781,8 @@ export class CucumberAdapter {
 
         supportCodeLibraryBuilder.methods.AfterStep(async function wdioHookAfterStep(world) {
             const result = getResultObject(world)
-            const hasPassed = result.passed
+            // `result.passed` is also true for a skipped step
+            const hasPassed = world.result?.status === Status.PASSED
             await executeHooksWithArgs('afterStep', config.afterStep, [
                 world.pickleStep,
                 world.pickle,

@@ -8,3 +8,6 @@ Feature: Soft assertions
 
     Scenario: a step that only failed softly is retried
         Given only a soft assertion fails once
+
+    Scenario: a skipped step stays skipped
+        Given a soft assertion fails in a skipped step

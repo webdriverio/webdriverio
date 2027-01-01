@@ -766,9 +766,10 @@ function withAttempt (err: Error, attempt: number, totalAttempts: number) {
  */
 export interface AttemptListener {
     /**
-     * called when an attempt passed that can be retried, an error thrown here fails the attempt
+     * called with the return value when an attempt that can be retried did not throw, an
+     * error thrown here fails the attempt
      */
-    onPass: () => void
+    onPass: (value: unknown) => void
     /**
      * called before the function runs again
      */
@@ -908,7 +909,7 @@ export async function executeAsync(
 
         const value = await result
         if (retries.limit > retries.attempts) {
-            attemptListener?.onPass()
+            attemptListener?.onPass(value)
         }
         return value
     } catch (err) {

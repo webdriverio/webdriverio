@@ -1044,8 +1044,9 @@ describe('CucumberAdapter', () => {
             await expect(runAfterStep('PASSED')).rejects.toBe(error)
         })
 
-        it('is ignored for a failed step and without autoAssertOnTestEnd', async () => {
+        it('is ignored for a failed or skipped step and without autoAssertOnTestEnd', async () => {
             await expect(runAfterStep('FAILED')).resolves.toBeUndefined()
+            await expect(runAfterStep('SKIPPED')).resolves.toBeUndefined()
             await expect(runAfterStep('PASSED', { autoAssertOnTestEnd: false })).resolves.toBeUndefined()
         })
     })

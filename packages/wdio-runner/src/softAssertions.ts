@@ -16,8 +16,12 @@ export class RunnerSoftAssertionService extends SoftAssertionService {
         setAttemptListener({
             /**
              * `afterTest` and `afterStep` are too late for a retry. Hooks have no current test.
+             * A Cucumber step that returns `pending` or `skipped` has not passed.
              */
-            onPass: () => {
+            onPass: (value) => {
+                if (value === 'pending' || value === 'skipped') {
+                    return
+                }
                 const store = SoftAssertService.getInstance()
                 if (options.autoAssertOnTestEnd && store.getCurrentTestId()) {
                     store.assertNoFailures()
