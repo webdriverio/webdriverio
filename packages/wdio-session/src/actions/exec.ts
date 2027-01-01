@@ -10,9 +10,8 @@ import { getExecContext } from '../exec/context.js'
 import { hintFor } from '../exec/hints.js'
 import { isError, serialize, type ElementInfo } from '../exec/serialize.js'
 import { transform } from '../exec/transform.js'
-import { quote } from '../quote.js'
 import type { ActionFn, Session } from '../session.js'
-import { scopeOf } from '../snapshot/target.js'
+import { scopeOf, selectorCode } from '../snapshot/target.js'
 
 const log = logger('@wdio/session:exec')
 
@@ -55,7 +54,8 @@ export async function rewriteRefs (session: Session, code: string, used: Map<str
     for (const [id, el] of used) {
         const selector = await session.refs.stableSelector(scopeOf(session), id, el).catch(() => undefined)
         if (selector) {
-            out = out.replace(new RegExp(`\\bref\\((['"\`])${id}\\1\\)`, 'g'), `$(${quote(selector)})`)
+            const code = selectorCode(session, selector)
+            out = out.replace(new RegExp(`\\bref\\((['"\`])${id}\\1\\)`, 'g'), () => code)
         }
     }
     return out
