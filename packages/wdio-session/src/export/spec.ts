@@ -338,7 +338,6 @@ interface ScopeDeclaration {
     node: ProgramNode
     parentFor?: ProgramNode
     insertTarget?: ProgramNode
-    nested?: boolean
     inSingleStatement?: boolean
 }
 
@@ -354,7 +353,6 @@ function collectNestedVarDeclarations (
         if (node.kind === 'var') {
             out.push({
                 node,
-                nested: true,
                 parentFor: opts.parentFor,
                 insertTarget: opts.insertTarget,
                 inSingleStatement: opts.inSingleStatement
@@ -502,11 +500,15 @@ function dedupeDeclarations (steps: string[]): string[] {
         }
         const edits: TextEdit[] = []
         const hoistedFunctions: string[] = []
-        for (const { node, parentFor, insertTarget, nested, inSingleStatement } of decls) {
+        for (const { node, parentFor, insertTarget, inSingleStatement } of decls) {
             if (node.type === 'FunctionDeclaration') {
-                const name = (node.id as ProgramNode).name!
+                const id = node.id as ProgramNode
+                const name = id.name!
                 if (seen.has(name)) {
-                    hoistedFunctions.push(`${name} = ${code.slice(node.start, node.end)};`)
+                    const beforeId = code.slice(node.start, id.start)
+                    const afterId = code.slice(id.end, node.end)
+                    const fnExpr = `${afterId.startsWith(' ') || afterId.startsWith('\t') ? beforeId.replace(/[ \t]+$/, '') : beforeId}${afterId}`
+                    hoistedFunctions.push(`${name} = ${fnExpr};`)
                     const tail = code.slice(node.end).trimStart()
                     const hasLeadingStmt = code.slice(0, node.start).trim().length > 0
                     const riskyFollow = Boolean(tail) && /^[([`/+\\-]/.test(tail)
@@ -551,7 +553,7 @@ function dedupeDeclarations (steps: string[]): string[] {
                 continue
             }
 
-            const freshKind = nested && node.kind === 'var' ? 'var' : 'let'
+            const freshKind = node.kind === 'var' ? 'var' : 'let'
 
             if (parentFor) {
                 const fresh = allNames.filter((name) => !seen.has(name))
@@ -581,8 +583,6 @@ function dedupeDeclarations (steps: string[]): string[] {
                 continue
             }
 
-            const lastDecl = declarators[declarators.length - 1]
-            const trailingSemi = code.slice(lastDecl.end, node.end)
             const parts: string[] = []
             for (const declarator of declarators) {
                 const id = declarator.id as ProgramNode
@@ -632,7 +632,8 @@ function dedupeDeclarations (steps: string[]): string[] {
                 }
                 return multiline ? `;${part}` : part
             }).join(separator)
-            edits.push({ start: node.start, end: node.end, text: wrapInBlock ? `{ ${formatted} }` : `${formatted}${trailingSemi}` })
+            const endSemi = code.slice(node.end).trimStart().startsWith(';') ? '' : ';'
+            edits.push({ start: node.start, end: node.end, text: wrapInBlock ? `{ ${formatted} }` : `${formatted}${endSemi}` })
         }
 
         if (!edits.length && !hoistedFunctions.length) {

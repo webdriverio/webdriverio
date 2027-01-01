@@ -427,4 +427,48 @@ describe('generateSpec', () => {
         const results = await runSpec(spec.contents, { browser: {}, $: () => {}, expect: () => {} })
         expect(results).toEqual([2, 'seq', 42, 'arr', 10, 20, 'obj', 30, 40, 'for', 1, 2, 'for-obj', 5, true])
     })
+
+    it('terminates rewritten declarations with a single semicolon so bare let does not join following calls or brackets', async () => {
+        const [spec] = generateSpec([
+            step({ n: 1, kind: 'exec', code: 'let value = 1' }),
+            step({ n: 2, kind: 'exec', code: 'let value\n(results.push(value))' }),
+            step({ n: 3, kind: 'exec', code: 'let value = 2;\n(results.push(value))' }),
+            step({ n: 4, kind: 'exec', code: 'let value\n[10, 20].forEach((n) => results.push(value, n))' }),
+            step({ n: 5, kind: 'exec', code: 'let value\n;results.push(value)' })
+        ], { title: 'bare-let-asi' })
+        expect(spec.contents).not.toContain(';;')
+        const results = await runSpec(spec.contents, { browser: {}, $: () => {}, expect: () => {} })
+        expect(results).toEqual([undefined, 2, undefined, 10, undefined, 20, undefined])
+    })
+
+    it('keeps var hoisting for top-level mixed var destructuring read before declaration', async () => {
+        const [spec] = generateSpec([
+            step({ n: 1, kind: 'exec', code: 'var a = 1' }),
+            step({ n: 2, kind: 'exec', code: 'results.push(b)\nvar { a, b } = { a: 2, b: 3 }\nresults.push(a, b)' }),
+            step({ n: 3, kind: 'exec', code: 'results.push(c)\nvar [a, c] = [4, 5]\nresults.push(a, c)' })
+        ], { title: 'top-level-mixed-var' })
+        expect(spec.contents).toContain('var b;')
+        expect(spec.contents).toContain('var c;')
+        const results = await runSpec(spec.contents, { browser: {}, $: () => {}, expect: () => {} })
+        expect(results).toEqual([undefined, 2, 3, undefined, 4, 5])
+    })
+
+    it('rewrites repeated FunctionDeclaration as an anonymous function expression so self-reassignment works in strict mode', async () => {
+        const [spec] = generateSpec([
+            step({ n: 1, kind: 'exec', code: 'function load () { return 1 }\nresults.push(load())' }),
+            step({ n: 2, kind: 'exec', code: 'function load () { load = () => 42; return load() }\nresults.push(load(), load())' }),
+            step({ n: 3, kind: 'exec', code: 'async function fetchVal () { return "v1" }\nresults.push(await fetchVal())' }),
+            step({ n: 4, kind: 'exec', code: 'async function fetchVal () { fetchVal = async () => "v2"; return await fetchVal() }\nresults.push(await fetchVal())' }),
+            step({ n: 5, kind: 'exec', code: 'function* seq () { yield 1 }\nresults.push([...seq()])' }),
+            step({ n: 6, kind: 'exec', code: 'function* seq () { seq = function* () { yield 2; yield 3 }; yield* seq() }\nresults.push([...seq()])' }),
+            step({ n: 7, kind: 'exec', code: 'async function* stream () { yield "a" }\nfor await (const item of stream()) { results.push(item) }' }),
+            step({ n: 8, kind: 'exec', code: 'async function* stream () { stream = async function* () { yield "b" }; yield* stream() }\nfor await (const item of stream()) { results.push(item) }' })
+        ], { title: 'self-replacing-fn' })
+        expect(spec.contents).not.toContain('load = function load')
+        expect(spec.contents).not.toContain('fetchVal = async function fetchVal')
+        expect(spec.contents).not.toContain('seq = function* seq')
+        expect(spec.contents).not.toContain('stream = async function* stream')
+        const results = await runSpec(spec.contents, { browser: {}, $: () => {}, expect: () => {} })
+        expect(results).toEqual([1, 42, 42, 'v1', 'v2', [1], [2, 3], 'a', 'b'])
+    })
 })
