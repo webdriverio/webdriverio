@@ -1,7 +1,7 @@
 name: Prepare Release
 
 # Opens or refreshes the version PR. Its merge starts "NPM Publish" (publish.yml).
-# No step pushes to main: the main ruleset requires a PR.
+# No step pushes to main: the version reaches main only through the merge of the version PR.
 on:
   workflow_dispatch:
     inputs:
@@ -24,6 +24,10 @@ concurrency:
   cancel-in-progress: false
 
 permissions: {}
+
+# No git hooks: the husky pre-push hook would run repository code with the push token.
+env:
+  HUSKY: 0
 
 # bash adds pipefail, so a failed command before a pipe fails the step.
 defaults:
@@ -81,7 +85,7 @@ jobs:
         run: |
           version=$(node -p "require('./lerna.json').version")
           if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
-            echo "::error::$version is on main but has no v$version tag. Approve or re-run its NPM Publish run first."
+            echo "::error::$version is on main but has no v$version tag. Approve or re-run its NPM Publish run first, or revert its version PR if its publish was rejected."
             exit 1
           fi
       - name: Bump Versions
@@ -152,7 +156,7 @@ jobs:
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
           # --force: the version branch holds only the version commit, bumped again from the current main.
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push --force origin "$BRANCH"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push --no-verify --force origin "$BRANCH"
           if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null)" = "OPEN" ]; then
             gh pr edit "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
           else

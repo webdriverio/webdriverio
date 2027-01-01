@@ -31,6 +31,8 @@ defaults:
 
 env:
   NPM_CONFIG_PROVENANCE: true
+  # No git hooks: the husky pre-push hook would run repository code with the push token.
+  HUSKY: 0
 
 jobs:
   select:
@@ -89,7 +91,7 @@ jobs:
           changes=$(git log --format='%h %s' -E --grep='^(feat|fix|perf|revert)(\(.+\))?!?:' \
             --grep='^[a-z]+(\(.+\))?!:' --grep='^BREAKING[ -]CHANGE' "$range")
           if [ -n "$changes" ]; then
-            echo "::warning title=Merged after the version PR::The version PR did not show these commits, and they can change the release type. Reject the approval if the version is wrong.%0A${changes//$'\n'/%0A}"
+            echo "::warning title=Merged after the version PR::The version PR did not show these commits, and they can change the release type. If the version is wrong, reject the approval, revert the version PR, then run Prepare Release again.%0A${changes//$'\n'/%0A}"
           else
             echo "::notice::$(printf '%s\n' "$commits" | wc -l | tr -d ' ') commits merged after the version PR. None changes the release type."
           fi
@@ -170,7 +172,7 @@ jobs:
           git tag -a "$tag" -m "v$VERSION" -m "Merged by @$ACTOR, approved by $APPROVERS." "$GITHUB_SHA"
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "refs/tags/$tag"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push --no-verify origin "refs/tags/$tag"
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
