@@ -97,8 +97,8 @@ export interface AgentActionResult<A extends string = string> {
 
 export interface AgentRunOptions {
     /**
-     * ms before `exec` fails with TIMEOUT and is given up (see Session.abandon).
-     * Only `exec` enforces a timeout: it defaults to 60 s, other actions have no limit. 2000 ms or less (0 and negative included) = no limit
+     * ms budget for `exec`: it fails with TIMEOUT 1 s before the budget runs out and is given up (see Session.abandon).
+     * Only `exec` enforces a timeout: it defaults to 60 s, other actions have no limit. 2000 ms or less (0 and finite negatives included) = no limit; a non-finite value or more than 2147483647 ms is rejected with USAGE.
      */
     timeout?: number
 }

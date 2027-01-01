@@ -61,7 +61,7 @@ action specs: positionals and options are camelCased (`--max-chars` becomes
 Use `runAction(name, args)` when the name is only known at runtime, for example
 from a recorded step. It takes untyped arguments.
 
-`run` and `runAction` take a third `{ timeout }` argument in milliseconds. `exec` gives up after 60 s by default; a timeout of 2000 ms or less (0 and negative included) means no limit; other actions have no limit.
+`run` and `runAction` take a third `{ timeout }` argument in milliseconds. `exec` gives up 1 s before its timeout, which defaults to 60 s; a timeout of 2000 ms or less (0 and finite negatives included) means no limit, and a non-finite value or more than 2147483647 ms is rejected; other actions have no limit.
 
 ```ts
 const { code, data } = await agent.run('exec', {
