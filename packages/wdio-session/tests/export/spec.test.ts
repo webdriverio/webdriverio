@@ -4,6 +4,7 @@ import vm from 'node:vm'
 import { describe, it, expect } from 'vitest'
 
 import { generateSpec, getterName, pageClassName, pageInstanceName } from '../../src/export/spec.js'
+import { inlineArgs } from '../../src/exec/args.js'
 import { stripTypes } from '../../src/exec/transform.js'
 import type { HistoryEntry } from '../../src/types.js'
 
@@ -81,6 +82,30 @@ describe('generateSpec', () => {
             const results = await runSpec(spec.contents, { browser: {}, $: () => {}, $$: async () => [1, 2], expect: () => {} })
             expect(results).toEqual([expected])
         }
+    })
+
+    it('exports steps whose args were inlined without declaring args', async () => {
+        const [spec] = generateSpec([
+            step({ kind: 'exec', code: "results.push('a')" }),
+            step({ kind: 'exec', code: "results.push((['b']).length)" })
+        ], { title: 'inlined args' })
+        expect(spec.contents).not.toMatch(/(const|let|var) args\b/)
+        expect(await runSpec(spec.contents, { browser: {}, $: () => {}, $$: () => [], expect: () => {} })).toEqual(['a', 1])
+    })
+
+    it('keeps a statement-leading inlined value apart from the step before it', async () => {
+        const [spec] = generateSpec([
+            step({ kind: 'exec', code: "results.push('a')" }),
+            step({ kind: 'exec', code: inlineArgs('args.forEach((n) => results.push(n))', [1]) })
+        ], { title: 'inlined args asi' })
+        expect(await runSpec(spec.contents, { browser: {}, $: () => {}, $$: () => [], expect: () => {} })).toEqual(['a', 1])
+    })
+
+    it('exports an inlined value that contains ref (with a space) as text', async () => {
+        const [spec] = generateSpec([
+            step({ kind: 'exec', code: inlineArgs('results.push(args[0])', ['see ref (e3)']) })
+        ], { title: 'inlined ref text' })
+        expect(await runSpec(spec.contents, { browser: {}, $: () => {}, $$: () => [], expect: () => {} })).toEqual(['see ref (e3)'])
     })
 
     it('preserves an explicitly declared local $$', async () => {

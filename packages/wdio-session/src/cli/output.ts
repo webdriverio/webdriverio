@@ -54,7 +54,7 @@ export function renderResult (result: ActionResult, opts: OutputOptions) {
     if (result.text) {
         lines.push(result.text)
     }
-    if (result.code && !opts.quiet) {
+    if (result.code && !opts.quiet && opts.action !== 'exec') {
         lines.push(paint(opts.color, 2, `→ ${shortCode(result.code)}`))
     }
     return lines.length ? lines.join('\n') + '\n' : ''

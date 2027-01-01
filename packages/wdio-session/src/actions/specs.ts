@@ -184,17 +184,20 @@ export const ACTIONS = [
         desc: 'Run WebdriverIO code from stdin, -e or a file',
         details: [
             'Runs as an async function with `browser`, `$`, `$$`, `expect` and `ref(\'e3\')` in scope. Top-level variables persist between calls. `wdio session` without an action runs `exec` when code is piped on stdin.',
-            'Always `await` commands. `$` returns exactly one element and throws StrictSelectorError when more than one matches. Prefer a single action (click, fill, …) when one does the job; use `exec` for loops, conditions and assertions.'
+            'Always `await` commands. `$` returns exactly one element and throws StrictSelectorError when more than one matches. Prefer a single action (click, fill, …) when one does the job; use `exec` for loops, conditions and assertions.',
+            'With args, `args` is an array of JSON values; the recorded code has the values inlined.'
         ].join('\n'),
         positionals: [{ name: 'file', desc: 'Script file (.js, .ts, .mjs)' }],
         options: {
             e: { type: 'string', alias: 'eval', desc: 'Code to run' },
-            history: { type: 'boolean', default: true, desc: 'Record the code in the history (use --no-history to skip)' }
+            history: { type: 'boolean', default: true, desc: 'Record the code in the history (use --no-history to skip)' },
+            args: { type: 'string', desc: 'JSON array the code reads as args, e.g. --args \'["a@b.c", 3]\'' }
         },
         examples: [
             ['wdio session exec -e "await browser.getTitle()"', 'Run a one-liner'],
             ['wdio session exec -e \'await expect($("h1")).toHaveText("Cart")\'', 'Assert on the page (single quotes keep the shell away from $)'],
             ['wdio session <<\'JS\'\nawait $(\'aria/Sign in\').click()\nawait expect(browser).toHaveUrl(expect.stringContaining(\'/dashboard\'))\nJS', 'Pipe several steps on stdin'],
+            ['wdio session exec --args \'["Cart"]\' -e \'await expect($("h1")).toHaveText(args[0])\'', 'Pass values in args'],
             ['wdio session exec ./scripts/login.ts', 'Run a script file']
         ],
         seeAlso: ['helpers', 'history', 'export']
