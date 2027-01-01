@@ -5,7 +5,7 @@ import getPort from 'get-port'
 
 import { checkAppium, type AppiumTarget } from '../deps.js'
 import { usage, notSupported } from '../errors.js'
-import { parseRemoteUrl, type OpenArgs } from './utils.js'
+import { isRemoteApp, parseRemoteUrl, type OpenArgs } from './utils.js'
 import { macosCapabilities, windowsCapabilities, desktopLabel } from './desktop.js'
 import type { PlanContext } from './index.js'
 import type { TargetPlan } from '../types.js'
@@ -33,7 +33,7 @@ const DRIVERS: Record<AppiumTarget, { automationName: string, label: string }> =
 }
 
 function appPath (cwd: string, value: string) {
-    if (/^(https?:|bs:|lt:|sauce-storage:|storage:)/i.test(value)) {
+    if (isRemoteApp(value)) {
         return value
     }
     const resolved = path.resolve(cwd, value)

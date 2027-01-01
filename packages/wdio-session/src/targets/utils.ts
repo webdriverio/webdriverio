@@ -73,6 +73,10 @@ export function hasDisplay (env = process.env) {
     return DISPLAY_ENV_KEYS.some((key) => Boolean(env[key]) && env[key] !== owned[key])
 }
 
+export function isRemoteApp (value: string) {
+    return /^(https?:|bs:|tb:|lt:|sauce-storage:|storage:)/i.test(value)
+}
+
 export function parseRemoteUrl (value: string) {
     let url: URL
     try {
