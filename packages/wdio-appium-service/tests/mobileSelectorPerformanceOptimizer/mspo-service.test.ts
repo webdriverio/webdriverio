@@ -128,41 +128,6 @@ describe('SelectorPerformanceService', () => {
             const service = createService()
 
             expect(service['_enabled']).toBe(true)
-            expect(service['_enableCliReport']).toBe(false)
-            expect(service['_enableMarkdownReport']).toBe(false)
-        })
-
-        test('should initialize with custom options', () => {
-            const service = createService({
-                trackSelectorPerformance: {
-                    pageObjectPaths: ['./tests/pageobjects'],
-                    enableCliReport: true,
-                }
-            })
-
-            expect(service['_enabled']).toBe(true)
-            expect(service['_enableCliReport']).toBe(true)
-        })
-
-        test('should initialize enableCliReport to false by default', () => {
-            const service = createService()
-            expect(service['_enableCliReport']).toBe(false)
-        })
-
-        test('should initialize enableMarkdownReport to false by default', () => {
-            const service = createService()
-            expect(service['_enableMarkdownReport']).toBe(false)
-        })
-
-        test('should enable markdown report when enableMarkdownReport is true', () => {
-            const service = createService({
-                trackSelectorPerformance: {
-                    pageObjectPaths: ['./tests/pageobjects'],
-                    enableMarkdownReport: true
-                }
-            })
-
-            expect(service['_enableMarkdownReport']).toBe(true)
         })
 
         test('should call determineReportDirectory when configured', () => {

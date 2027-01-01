@@ -4,7 +4,6 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import cp from 'node:child_process'
 
-import decamelize from 'decamelize'
 import logger from '@wdio/logger'
 import {
     install, canDownload, resolveBuildId, detectBrowserPlatform, getVersionComparator, Browser, BrowserPlatform,
@@ -19,6 +18,7 @@ import type { Options } from '@wdio/types'
 import { ElectronChromedriverProvider, getElectronVersionForChromium } from './electronChromedriverProvider.js'
 import { warnIfDownloadProxyIgnored } from './downloadProxy.js'
 import { installAtomically } from './atomicInstall.js'
+import { kebabCase } from '../utils.js'
 
 const log = logger('webdriver')
 
@@ -80,7 +80,7 @@ export function parseParams(params: EdgedriverParameters & Pick<GeckodriverParam
                 return ''
             }
             const vals = Array.isArray(val) ? val : [val]
-            return vals.map((v) => `--${decamelize(key, { separator: '-' })}${typeof v === 'boolean' ? '' : `=${v}`}`)
+            return vals.map((v) => `--${kebabCase(key)}${typeof v === 'boolean' ? '' : `=${v}`}`)
         })
         .flat()
         .filter(Boolean)

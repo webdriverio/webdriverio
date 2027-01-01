@@ -35,7 +35,7 @@ export class ShadowRootManager extends SessionManager {
     #handleNavigationCommittedListener = this.#handleNavigationCommitted.bind(this)
 
     constructor(browser: WebdriverIO.Browser) {
-        super(browser, ShadowRootManager.name)
+        super(browser, 'ShadowRootManager')
         this.#browser = browser
 
         /**

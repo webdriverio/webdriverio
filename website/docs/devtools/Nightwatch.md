@@ -6,6 +6,8 @@ description: "Add the DevTools debugging UI to a Nightwatch test suite without c
 
 Nightwatch adapter for [WebdriverIO DevTools](https://github.com/webdriverio/devtools), for debugging Nightwatch.js tests without changing them: a live dashboard and replayable trace files with each step's screenshot, plus the DOM, network requests and console in browsers, or the element tree in native Appium apps.
 
+To find out why a test fails, on your machine or only in CI, follow [Debug Nightwatch Tests](/docs/devtools/debug-nightwatch-tests). This page is the reference for every setup and option.
+
 ## Installation
 
 ```bash
@@ -88,7 +90,7 @@ module.exports = {
 | `hostname` | `string` | `'localhost'` | Hostname the backend server binds to. |
 | `screencast` | `ScreencastOptions` | `{ enabled: false }` | Per-session `.webm` video recording, live mode only. In trace mode use `filmstrip` / `video`. See [Screencast](#screencast) below. |
 | `bidi` | `boolean` | `false` | Opt into WebDriver BiDi capture for browser console + JS exceptions + network. Requires `webSocketUrl: true` in your capabilities and a BiDi-capable chromedriver. When attached, the per-command Chrome perf-log network path is gated off so requests don't duplicate. |
-| `mode` | `'live' \| 'trace'` | `'live'` | `live` opens the DevTools UI; `trace` skips it and writes a portable artifact instead. See [Trace Mode](/docs/devtools/wdio/trace-mode). |
+| `mode` | `'live' \| 'trace' \| 'telemetry'` | `'live'` | `live` opens the DevTools UI; `trace` skips it and writes a portable artifact instead; [`telemetry`](/docs/devtools/opentelemetry#telemetry-mode) writes only the artifacts manifest, no trace. See [Trace Mode](/docs/devtools/wdio/trace-mode). |
 | `traceFormat` | `'zip' \| 'ndjson-directory'` | `'zip'` | Trace artifact layout. Only applies when `mode: 'trace'`. |
 | `traceGranularity` | `'session' \| 'spec' \| 'test'` | `'session'` | One trace per session / spec file / test. `'test'` writes each to `test-results/<spec>-<title>-<browser>[-retryN]/trace.zip`. Only applies when `mode: 'trace'`. See [Trace Mode](/docs/devtools/wdio/trace-mode#trace-granularity--tracegranularity). **Caveat:** the BDD `describe/it` interface collapses to a single session-scoped slice (see [Per-test slicing](#per-test-slicing--the-bdd-describeit-caveat)). |
 | `tracePolicy` | `'on' \| 'retain-on-failure' \| 'retain-on-first-failure' \| 'on-first-retry' \| 'on-all-retries' \| 'retain-on-failure-and-retries'` | `'on'` | Which traces to keep. Pairs with `traceGranularity: 'test'`. Only applies when `mode: 'trace'`; setting it outside trace mode logs a warning. **Caveat:** only `'retain-on-failure'` is reliable on Nightwatch. The other retry-aware policies degrade to it, because `--retries` re-runs a testcase internally without re-firing the plugin's per-test hooks. |

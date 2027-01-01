@@ -1,4 +1,4 @@
-import stringify from 'json-stringify-safe'
+import { safeStringify as stringify } from '@wdio/reporter'
 
 const OBJLENGTH = 10
 const ARRLENGTH = 10

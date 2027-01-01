@@ -72,6 +72,15 @@ export const TESTRUNNER_DEFAULTS: Options.Definition<Options.Testrunner & { capa
         default: 0
     },
     /**
+     * Maximum time in milliseconds the test run may take, counted from the moment the first
+     * spec file starts (default is 0 - no limit). When it elapses, the remaining spec files
+     * are not started, running ones are ended and the `onComplete` hooks still run.
+     */
+    globalTimeout: {
+        type: 'number',
+        default: 0
+    },
+    /**
      * supported test framework by wdio testrunner
      */
     framework: {
@@ -336,6 +345,17 @@ export const TESTRUNNER_DEFAULTS: Options.Definition<Options.Testrunner & { capa
     beforeAssertion: HOOK_DEFINITION,
     afterAssertion: HOOK_DEFINITION
 }
+
+/**
+ * longest delay a Node.js timer supports, a longer one fires after 1ms
+ */
+export const MAX_TIMER_DELAY = 2 ** 31 - 1
+
+/**
+ * how long the launcher waits for the workers to stop after `globalTimeout` elapsed, before
+ * it ends the test run without them. The local runner force kills a worker after 7 seconds.
+ */
+export const WORKER_TERMINATION_TIMEOUT = 10000
 
 export const WORKER_GROUPLOGS_MESSAGES = {
     normalExit: (cid: string) => `\n***** List of steps of WorkerID=[${cid}] *****`,

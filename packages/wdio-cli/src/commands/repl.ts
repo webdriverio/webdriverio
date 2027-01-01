@@ -1,15 +1,14 @@
 /// <reference types="@wdio/globals/types" />
-import pickBy from 'lodash.pickby'
 import { remote } from 'webdriverio'
 import type { Argv, Options } from 'yargs'
 
 import { cmdArgs as runCmdArgs } from './run.js'
-import { getCapabilities } from '../utils.js'
+import { getCapabilities, pickBy } from '../utils.js'
 import { CLI_EPILOGUE } from '../constants.js'
 import type { ReplCommandArguments } from '../types.js'
 
 const IGNORED_ARGS = [
-    'bail', 'framework', 'reporters', 'suite', 'spec', 'exclude',
+    'bail', 'globalTimeout', 'framework', 'reporters', 'suite', 'spec', 'exclude',
     'mochaOpts', 'jasmineOpts', 'cucumberOpts'
 ]
 

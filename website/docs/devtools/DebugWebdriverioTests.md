@@ -50,7 +50,7 @@ The DevTools dashboard opens in a new browser window and fills in as the test ru
 
 To stop at a point in the test and try commands by hand instead, use [`browser.debug()`](/docs/debugging#the-debug-command).
 
-## Debug a test that fails only in CI
+## Debug a test that passes locally but fails in CI
 
 CI has no screen to open a dashboard on, so record a trace instead. Switch to trace mode only in CI, and keep only the tests that failed:
 

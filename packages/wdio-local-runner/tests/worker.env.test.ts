@@ -1,6 +1,6 @@
 import path from 'node:path'
 import type * as ChildProcessModule from 'node:child_process'
-import { WritableStreamBuffer } from 'stream-buffers'
+import WritableBuffer from '../src/writableBuffer.js'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import Worker from '../src/worker.js'
 
@@ -36,7 +36,7 @@ describe('Worker Env Generation', () => {
             specs: [],
             execArgv: [],
             retries: 0
-        } as any, new WritableStreamBuffer(), new WritableStreamBuffer())
+        } as any, new WritableBuffer(), new WritableBuffer())
 
         await worker.startProcess()
 
@@ -54,7 +54,7 @@ describe('Worker Env Generation', () => {
             specs: ['/path/to/my.test.e2e.ts'],
             execArgv: [],
             retries: 0
-        } as any, new WritableStreamBuffer(), new WritableStreamBuffer())
+        } as any, new WritableBuffer(), new WritableBuffer())
 
         await worker.startProcess()
 
@@ -72,7 +72,7 @@ describe('Worker Env Generation', () => {
             specs: [''],
             execArgv: [],
             retries: 0
-        } as any, new WritableStreamBuffer(), new WritableStreamBuffer())
+        } as any, new WritableBuffer(), new WritableBuffer())
 
         await worker.startProcess()
 

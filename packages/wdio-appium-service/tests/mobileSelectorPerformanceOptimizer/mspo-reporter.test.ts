@@ -42,20 +42,6 @@ describe('MobileSelectorPerformanceReporter', () => {
         vi.restoreAllMocks()
     })
 
-    describe('constructor', () => {
-        test('should initialize with reportDirectory option', () => {
-            const reporter = createReporter({ reportDirectory: '/test/report/dir' })
-
-            expect(reporter['_reportDirectory']).toBe('/test/report/dir')
-        })
-
-        test('should initialize without reportDirectory option', () => {
-            const reporter = createReporter()
-
-            expect(reporter['_reportDirectory']).toBeUndefined()
-        })
-    })
-
     describe('onSuiteStart', () => {
         test('should set test file and suite name when suite has file and valid title', () => {
             const reporter = createReporter()

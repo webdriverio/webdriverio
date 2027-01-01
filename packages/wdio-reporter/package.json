@@ -1,6 +1,6 @@
 {
   "name": "@wdio/reporter",
-  "version": "10.2.0",
+  "version": "10.3.0",
   "description": "A WebdriverIO utility to help reporting all events",
   "author": "Christian Bromann <mail@bromann.dev>",
   "homepage": "https://github.com/webdriverio/webdriverio/tree/main/packages/wdio-reporter",
@@ -39,7 +39,7 @@
   "dependencies": {
     "@types/node": "^22.20.4",
     "@wdio/types": "workspace:*",
-    "diff": "^9.0.0",
+    "diff": "^10.0.1",
     "object-inspect": "^1.12.0"
   },
   "devDependencies": {

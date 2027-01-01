@@ -346,6 +346,7 @@
         "capabilities",
         "runner",
         "frameworks",
+        "vitest-framework",
         "typescript",
         "headless-and-display-servers",
         "parallel-tests",
@@ -387,7 +388,8 @@
               "items": [
                 "devtools/debug-webdriverio-tests",
                 "devtools/debug-selenium-tests",
-                "devtools/debug-nightwatch-tests"
+                "devtools/debug-nightwatch-tests",
+                "devtools/debug-appium-tests"
               ]
             },
             {
@@ -417,6 +419,7 @@
                 "devtools/limitations"
               ]
             },
+            "devtools/opentelemetry",
             {
               "type": "category",
               "label": "Frameworks",

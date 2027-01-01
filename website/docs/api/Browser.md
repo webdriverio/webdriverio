@@ -27,6 +27,7 @@ A browser object has the following properties:
 | `isMacApp` | `Boolean` | Indicates if this session is Running for a native Mac App |
 | `isWindowsApp` | `Boolean` | Indicates if this session is Running for a native Windows App |
 | `isMobile` | `Boolean` | Indicates a mobile session. See more under [Mobile Flags](#mobile-flags). |
+| `isAppium` | `Boolean` | Indicates a session that is driven by Appium, which is every mobile session and every session of an Appium driver that is not mobile, e.g. the Appium `safari`, `gecko` or `chromium` driver. See more under [Appium Flag](#appium-flag). |
 | `isIOS` | `Boolean` | Indicates an iOS session. See more under [Mobile Flags](#mobile-flags). |
 | `isAndroid` | `Boolean` | Indicates an Android session. See more under [Mobile Flags](#mobile-flags). |
 | `isNativeContext` | `Boolean`  | Indicates if the mobile is in the `NATIVE_APP` context. See more under [Mobile Flags](#mobile-flags). |
@@ -35,7 +36,7 @@ A browser object has the following properties:
 
 ## Methods
 
-Based on the automation backend used for your session, WebdriverIO identifies which [Protocol Commands](/docs/api/protocols) will be attached to the [browser object](/docs/api/browser). For example if you run an automated session in Chrome, you will have access to Chromium specific commands like [`elementHover`](/docs/api/chromium#elementhover) but not any of the [Appium commands](/docs/api/appium).
+Based on the automation backend used for your session, WebdriverIO identifies which [Protocol Commands](/docs/api/protocols) will be attached to the [browser object](/docs/api/browser). For example if you run an automated session in Chrome, you will have access to Chromium specific commands like [`elementHover`](/docs/api/chromium#elementhover) but not any of the [Appium commands](/docs/api/appium). These are attached to every session that is driven by Appium, see [Appium Flag](#appium-flag).
 
 Furthermore WebdriverIO provides a set of convenient methods that are recommended to use, to interact with the [browser](/docs/api/browser) or [elements](/docs/api/element) on the page.
 
@@ -113,6 +114,35 @@ describe('my test', () => {
     }
     // ...
 })
+```
+
+### Appium Flag
+
+The `isAppium` flag is `true` for every session that is driven by Appium. This includes all mobile sessions, as well as sessions of Appium drivers that don't automate a mobile device and for which `isMobile` is `false`, e.g. the Appium `safari`, `gecko` or `chromium` driver:
+
+```js
+// wdio.conf.js
+export const config = {
+    // ...
+    capabilities: {
+        platformName: 'mac',
+        'appium:automationName': 'safari'
+    }
+    // ...
+}
+```
+
+```js
+console.log(driver.isMobile) // outputs: false
+console.log(driver.isAppium) // outputs: true
+```
+
+WebdriverIO attaches the [Appium commands](/docs/api/appium) to all of these sessions. It does not know which Appium driver supports which command: if a driver does not implement one, the command fails with the error the driver responds with.
+
+```js
+if (driver.isAppium) {
+    console.log(await driver.getAppiumCommands())
+}
 ```
 
 ### Events

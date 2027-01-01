@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { Writable } from 'node:stream'
 import { it, describe, expect, vi, afterEach, beforeAll, beforeEach, afterAll } from 'vitest'
 
 import nodeLogger from '../src/index.js'
@@ -164,6 +165,47 @@ describe('wdio-logger node', () => {
             expect(logInfoSpy).toBeCalledTimes(1)
             expect(written).toContain('test-logFile3: foo')
             expect(written).toContain('test-logFile3: bar')
+        })
+
+        it('keeps only the newest lines when no log file comes, so the process does not keep all its output (#16414)', () => {
+            // 3 MB on the console makes the CI job log hang
+            const consoleInfo = vi.spyOn(console, 'info').mockImplementation(() => {})
+            const log = nodeLogger('test-logFile-cache-limit')
+            // 300 lines of 10 kB: 3 MB of log output without a log file
+            const payload = 'x'.repeat(10_000)
+            for (let i = 0; i < 300; i++) {
+                log.info(`line-${i}- ${payload}`)
+            }
+
+            process.env.WDIO_LOG_PATH = 'wdio.test.log'
+            log.info('with log file')
+
+            const written = write.mock.results.map((result) => result.value).join('')
+            // the oldest lines were dropped, the newest ones and the new line are in the file
+            expect(written).not.toContain('line-0- ')
+            expect(written).toContain('line-299- ')
+            expect(written).toContain('test-logFile-cache-limit: with log file')
+            // about 1 MB is kept, not the 3 MB that were logged
+            expect(written.length).toBeLessThan(1_100_000)
+            expect(written.length).toBeGreaterThan(900_000)
+            consoleInfo.mockReset()
+        })
+
+        it('keeps the newest line when it alone is longer than the cache limit', () => {
+            // a 1.5 MB line on the console makes the CI job log hang
+            const consoleInfo = vi.spyOn(console, 'info').mockImplementation(() => {})
+            const log = nodeLogger('test-logFile-cache-long-line')
+            log.info('short line')
+            log.info(`long-line ${'x'.repeat(1_500_000)}`)
+
+            process.env.WDIO_LOG_PATH = 'wdio.test.log'
+            log.info('with log file')
+
+            const written = write.mock.results.map((result) => result.value).join('')
+            expect(written).not.toContain('short line')
+            expect(written).toContain('test-logFile-cache-long-line: long-line x')
+            expect(written).toContain('test-logFile-cache-long-line: with log file')
+            consoleInfo.mockReset()
         })
 
         it('should be possible to create and write to logFile, no cache', () => {
@@ -502,6 +544,62 @@ describe('wdio-logger node', () => {
                     expect(consoleInfoSpy).toHaveBeenCalledWith(expect.stringContaining('cyan RESULT **MASKED**'))
                 })
             })
+        })
+    })
+
+    describe('waitForBuffer with a log file stream', () => {
+        /**
+         * a stream as the log file that keeps what is written until `release()`
+         */
+        function mockLogFile () {
+            const held: (() => void)[] = []
+            const stream = new Writable({ write: (_chunk, _encoding, done) => { held.push(done) } })
+            const spy = vi.spyOn(fs, 'createWriteStream').mockReturnValue(stream as unknown as fs.WriteStream)
+            return { stream, spy, release: () => held.splice(0).forEach((done) => done()) }
+        }
+
+        beforeEach(() => {
+            nodeLogger.clearLogger()
+            process.env.WDIO_LOG_PATH = 'wdio.test.log'
+        })
+        afterEach(() => {
+            delete process.env.WDIO_LOG_PATH
+            vi.restoreAllMocks()
+            nodeLogger.clearLogger()
+        })
+
+        it('waits for the line that the stream is writing, which is not in its buffer', async () => {
+            const { stream, release } = mockLogFile()
+            const log = nodeLogger('test-waitForBuffer-stream')
+            // the first line also writes what was logged before there was a log file
+            log.info('a first line')
+            while (stream.writableLength > 0) {
+                release()
+                await vi.advanceTimersByTimeAsync(0)
+            }
+            log.info('the last line of the worker')
+            // the only chunk is in `_write`, so nothing is queued behind it
+            expect(stream.writableBuffer).toHaveLength(0)
+            expect(stream.writableLength).toBeGreaterThan(0)
+
+            const onWritten = vi.fn()
+            const waiting = nodeLogger.waitForBuffer().then(onWritten)
+            await vi.advanceTimersByTimeAsync(0)
+            expect(onWritten).not.toHaveBeenCalled()
+
+            release()
+            await vi.advanceTimersByTimeAsync(0)
+            release()
+            await waiting
+            expect(stream.writableLength).toBe(0)
+        })
+
+        it('does not wait for a stream that failed', async () => {
+            const { stream } = mockLogFile()
+            stream.on('error', () => {})
+            nodeLogger('test-waitForBuffer-failed').info('a line')
+            stream.destroy(new Error('ENOSPC'))
+            await expect(nodeLogger.waitForBuffer()).resolves.toBeUndefined()
         })
     })
 

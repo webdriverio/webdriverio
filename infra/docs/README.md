@@ -34,7 +34,7 @@ pnpm run docs:check
 pnpm run docs:eval
 ```
 
-`docs:generate` requires `GITHUB_AUTH` so translations can be downloaded from `webdriverio/i18n`.
+`docs:generate` requires `GITHUB_AUTH` so translations can be downloaded from `webdriverio/i18n`. With the [GitHub CLI](https://cli.github.com/): `GITHUB_AUTH=$(gh auth token) pnpm run docs:generate`.
 
 ## Adding a 3rd-party plugin
 

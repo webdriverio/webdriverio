@@ -9,6 +9,8 @@ import TabItem from '@theme/TabItem';
 
 DevTools captures Appium sessions in both live mode and [Trace Mode](/docs/devtools/wdio/trace-mode). What it captures depends on one question — **does this session have a web document right now?** — because every DOM drain, page script and viewport read is a round trip that can only fail without one.
 
+To find out why an Appium test failed, follow [Debug Appium Tests](/docs/devtools/debug-appium-tests). This page is the reference for what is captured and how to run the examples.
+
 ## Three kinds of session
 
 | Session | Has a document | What is captured |
