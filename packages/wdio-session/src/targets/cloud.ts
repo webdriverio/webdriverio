@@ -1,11 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import { requirePackage } from '../deps.js'
 import { SessionError, usage } from '../errors.js'
 import type { OpenPlan } from '../types.js'
 import type { SessionResult } from './launch.js'
+import { defaultTunnelName } from './tunnels.js'
 import type { OpenArgs } from './utils.js'
 
 export const SAUCE_REGIONS = ['us-west-1', 'eu-central-1', 'apac-southeast-1'] as const
@@ -87,7 +87,7 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
         optionsKey: 'sauce:options',
         userField: 'username',
         keyField: 'accessKey',
-        tunnelPackage: 'saucectl',
+        tunnelPackage: 'saucelabs',
         hub: (region) => ({ protocol: 'https', hostname: `ondemand.${region}.saucelabs.com`, port: 443, path: '/wd/hub' }),
         upload: (region, filename) => ({
             url: `https://api.${region}.saucelabs.com/v1/storage/upload`,
@@ -228,8 +228,8 @@ function regionOf (provider: Provider, args: OpenArgs) {
     return region
 }
 
-function isRemoteApp (value: string) {
-    return /^(https?:|bs:|tb:|lt:|storage:)/i.test(value)
+export function isRemoteApp (value: string) {
+    return /^(https?:|bs:|tb:|lt:|sauce-storage:|storage:)/i.test(value)
 }
 
 function stripLocalBrowserOptions (caps: Record<string, unknown>) {
@@ -309,7 +309,7 @@ function optionFields (provider: Provider, args: OpenArgs, creds: { user: string
             options.build = build
         }
         if (useTunnel && tunnelName) {
-            options.tunnelIdentifier = tunnelName
+            options['tunnel-identifier'] = tunnelName
         }
     } else {
         options.w3c = true
@@ -383,19 +383,21 @@ export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: N
     caps['wdio:enforceWebDriverClassic'] = true
 
     const tunnel = args.tunnel
-    const useTunnel = tunnel !== undefined && tunnel !== false && tunnel !== ''
+    const useTunnel = tunnel !== undefined && tunnel !== false && tunnel !== '' && tunnel !== 'false'
     const tunnelValue = typeof tunnel === 'string' ? tunnel : ''
     const external = tunnelValue === 'external'
-    const tunnelName = (typeof args.tunnelName === 'string' && args.tunnelName) || (!external && tunnelValue ? tunnelValue : undefined)
-    if (useTunnel && !external && provider.id === 'browserstack') {
+    const starting = useTunnel && !external
+    const explicitName = typeof args.tunnelName === 'string' && args.tunnelName ? args.tunnelName : undefined
+    const valueName = !external && tunnelValue && tunnelValue !== 'true' ? tunnelValue : undefined
+    const generatedName = starting && !explicitName && !valueName
+    const tunnelName = explicitName || valueName || (generatedName ? defaultTunnelName() : undefined)
+    if (starting) {
         const entry = await requirePackage(provider.tunnelPackage, {
             cwd: plan.cwd,
             feature: `open a ${provider.label} tunnel`,
             from: import.meta.url
         })
-        plan.tunnel = { package: provider.tunnelPackage, entry, name: tunnelName }
-    } else if (useTunnel && !external) {
-        plan.notes.push(`Start the ${provider.tunnelPackage} tunnel${tunnelName ? ` "${tunnelName}"` : ''} before this session, or pass --tunnel external once it is running.`)
+        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName!, force: provider.id === 'browserstack' ? !generatedName : undefined, region: provider.id === 'saucelabs' ? region : undefined }
     }
 
     const app = caps['appium:app']
@@ -455,25 +457,4 @@ export async function markCloudResult (plan: OpenPlan, browser: WebdriverIO.Brow
     if (response && !response.ok) {
         throw new SessionError('INTERNAL', `Marking the ${provider.id} session failed: HTTP ${response.status}`)
     }
-}
-
-/**
- * Start a BrowserStack Local tunnel. Other providers print a note at plan
- * time and expect the tunnel to be running already.
- */
-export async function startCloudTunnel (plan: OpenPlan): Promise<() => Promise<void>> {
-    const tunnel = plan.tunnel
-    if (!tunnel || tunnel.package !== 'browserstack-local') {
-        return async () => {}
-    }
-    const mod = await import(pathToFileURL(tunnel.entry).href) as { Local?: new () => { start: (opts: Record<string, unknown>, cb: (err?: Error) => void) => void, stop: (cb: () => void) => void } }
-    const Local = mod.Local
-    if (!Local) {
-        throw new SessionError('SESSION_START_FAILED', 'browserstack-local did not export Local.')
-    }
-    const client = new Local()
-    await new Promise<void>((resolve, reject) => {
-        client.start({ key: plan.remote.key, localIdentifier: tunnel.name, force: true, onlyAutomate: true }, (err) => err ? reject(err) : resolve())
-    })
-    return () => new Promise((resolve) => client.stop(() => resolve()))
 }
