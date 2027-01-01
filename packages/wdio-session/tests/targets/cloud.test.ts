@@ -93,6 +93,12 @@ describe('cloud providers', () => {
         await expect(plan({ target: 'chrome', provider: 'saucelabs', region: 'moon' })).rejects.toMatchObject({ code: 'USAGE' })
     })
 
+    it.each(['saucelabs', 'testingbot', 'browserstack'] as const)('treats --tunnel false as no tunnel on %s', async (provider) => {
+        const off = await plan({ target: 'chrome', provider, tunnel: 'false' })
+        expect(off.tunnel).toBeUndefined()
+        expect(JSON.stringify(off.capabilities)).not.toMatch(/"false"|tunnel-identifier|localIdentifier|tunnelName/)
+    })
+
     it('records tunnel flags and requires browserstack-local when starting one', async () => {
         const external = await plan({ target: 'chrome', provider: 'browserstack', tunnel: 'external', tunnelName: 'ci' })
         expect(external.capabilities).toMatchObject({ 'bstack:options': { local: true, localIdentifier: 'ci' } })

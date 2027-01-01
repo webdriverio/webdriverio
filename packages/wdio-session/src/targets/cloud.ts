@@ -383,7 +383,7 @@ export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: N
     caps['wdio:enforceWebDriverClassic'] = true
 
     const tunnel = args.tunnel
-    const useTunnel = tunnel !== undefined && tunnel !== false && tunnel !== ''
+    const useTunnel = tunnel !== undefined && tunnel !== false && tunnel !== '' && tunnel !== 'false'
     const tunnelValue = typeof tunnel === 'string' ? tunnel : ''
     const external = tunnelValue === 'external'
     const starting = useTunnel && !external
