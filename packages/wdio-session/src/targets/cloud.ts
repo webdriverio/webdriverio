@@ -87,7 +87,7 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
         optionsKey: 'sauce:options',
         userField: 'username',
         keyField: 'accessKey',
-        tunnelPackage: 'saucectl',
+        tunnelPackage: 'saucelabs',
         hub: (region) => ({ protocol: 'https', hostname: `ondemand.${region}.saucelabs.com`, port: 443, path: '/wd/hub' }),
         upload: (region, filename) => ({
             url: `https://api.${region}.saucelabs.com/v1/storage/upload`,
@@ -309,7 +309,7 @@ function optionFields (provider: Provider, args: OpenArgs, creds: { user: string
             options.build = build
         }
         if (useTunnel && tunnelName) {
-            options.tunnelIdentifier = tunnelName
+            options['tunnel-identifier'] = tunnelName
         }
     } else {
         options.w3c = true
@@ -383,23 +383,21 @@ export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: N
     caps['wdio:enforceWebDriverClassic'] = true
 
     const tunnel = args.tunnel
-    const useTunnel = tunnel !== undefined && tunnel !== false && tunnel !== ''
+    const useTunnel = tunnel !== undefined && tunnel !== false && tunnel !== '' && tunnel !== 'false'
     const tunnelValue = typeof tunnel === 'string' ? tunnel : ''
     const external = tunnelValue === 'external'
     const starting = useTunnel && !external
     const explicitName = typeof args.tunnelName === 'string' && args.tunnelName ? args.tunnelName : undefined
-    const valueName = !external && tunnelValue && !(provider.id === 'browserstack' && tunnelValue === 'true') ? tunnelValue : undefined
-    const generatedName = starting && provider.id === 'browserstack' && !explicitName && !valueName
+    const valueName = !external && tunnelValue && tunnelValue !== 'true' ? tunnelValue : undefined
+    const generatedName = starting && !explicitName && !valueName
     const tunnelName = explicitName || valueName || (generatedName ? defaultTunnelName() : undefined)
-    if (starting && provider.id === 'browserstack') {
+    if (starting) {
         const entry = await requirePackage(provider.tunnelPackage, {
             cwd: plan.cwd,
             feature: `open a ${provider.label} tunnel`,
             from: import.meta.url
         })
-        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName!, force: !generatedName }
-    } else if (starting) {
-        plan.notes.push(`Start the ${provider.tunnelPackage} tunnel${tunnelName ? ` "${tunnelName}"` : ''} before this session, or pass --tunnel external once it is running.`)
+        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName!, force: provider.id === 'browserstack' ? !generatedName : undefined, region: provider.id === 'saucelabs' ? region : undefined }
     }
 
     const app = caps['appium:app']
@@ -460,4 +458,3 @@ export async function markCloudResult (plan: OpenPlan, browser: WebdriverIO.Brow
         throw new SessionError('INTERNAL', `Marking the ${provider.id} session failed: HTTP ${response.status}`)
     }
 }
-
