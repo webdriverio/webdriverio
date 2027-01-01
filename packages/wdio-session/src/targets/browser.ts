@@ -2,7 +2,7 @@ import path from 'node:path'
 
 import { DEFAULT_VIEWPORT } from '../constants.js'
 import { notSupported, SessionError, usage } from '../errors.js'
-import { hasDisplay, parseViewport, toArray, type OpenArgs } from './utils.js'
+import { hasDisplay, parseViewport, remoteFields, toArray, type OpenArgs } from './utils.js'
 import type { OpenPlan } from '../types.js'
 
 export const BROWSER_TARGETS = ['chrome', 'firefox', 'edge', 'safari'] as const
@@ -42,13 +42,13 @@ export async function waitForDebugger (address: string, timeoutMs: number): Prom
 
 /** Mirrors `definesRemoteDriver` in @wdio/utils, which is not exported from its index. */
 function isRemotePlan (args: OpenArgs) {
+    const remote = remoteFields(args)
     return Boolean(
         args.provider ||
-        (args.hostname && args.hostname !== 'localhost') ||
-        args.port ||
-        (args.path && args.path !== '/') ||
-        (args.protocol && args.protocol !== 'http') ||
-        (args.user && args.key)
+        (remote.hostname && remote.hostname !== 'localhost') ||
+        remote.port ||
+        (remote.path && remote.path !== '/') ||
+        (remote.protocol && remote.protocol !== 'http')
     )
 }
 

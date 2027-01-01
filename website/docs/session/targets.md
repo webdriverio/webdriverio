@@ -21,7 +21,7 @@ npx wdio session open edge http://localhost:3000
 npx wdio session open safari http://localhost:3000
 ```
 
-Chrome opens headless. Add `--headed` to show the window. Chrome, Firefox and Edge are downloaded on first use when they are not installed. Safari requires macOS.
+Chrome opens headless. Add `--headed` to show the window. Chrome, Firefox and Edge are downloaded on first use when they are not installed. Local Safari requires macOS. Cloud or remote Safari works from any host.
 
 ### User agent in headless mode
 

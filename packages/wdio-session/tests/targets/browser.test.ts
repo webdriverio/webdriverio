@@ -82,6 +82,14 @@ describe('browser targets', () => {
         expect(() => browserPlan('safari', { target: 'safari', hostname: '' }, { cwd: '/', platform: 'linux', env: {} })).toThrow(expect.objectContaining({ code: 'NOT_SUPPORTED' }))
     })
 
+    it('keeps a headed Linux Chrome local when the port is a string', () => {
+        expect(browserPlan('chrome', { target: 'chrome', headed: true, port: '4444' }, { cwd: '/', platform: 'linux', env: {} }).display).toBe(true)
+    })
+
+    it('does not treat user and key without a provider as a remote endpoint', () => {
+        expect(() => browserPlan('safari', { target: 'safari', user: 'u', key: 'k' }, { cwd: '/', platform: 'linux', env: {} })).toThrow(expect.objectContaining({ code: 'NOT_SUPPORTED' }))
+    })
+
     it('buildPlan passes remote endpoint flags, --no-bidi and --capabilities', async () => {
         const plan = await buildPlan({
             target: 'chrome', url: 'http://localhost:3000', hostname: 'grid.local', port: 4444, path: '/wd/hub', protocol: 'https',
