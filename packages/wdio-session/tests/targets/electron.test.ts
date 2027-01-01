@@ -162,6 +162,16 @@ describe('electron targets', () => {
         expect((globalThis as { __electronDetectDir?: string }).__electronDetectDir).toBe(dir)
     })
 
+    it('plans a macOS app bundle directory as the app binary, not the project root', async () => {
+        const dir = tempDir()
+        installService(dir, true)
+        const app = path.join(dir, 'MyApp.app')
+        fs.mkdirSync(app)
+        const plan = await electronPlan({ target: 'electron', url: 'MyApp.app' }, ctx(dir))
+        expect(plan.electron).toMatchObject({ rootDir: dir, appBinaryPath: app })
+        expect(plan.capabilities).toMatchObject({ 'goog:chromeOptions': { binary: app } })
+    })
+
     it('resolves the service from the project directory when only the project has it', async () => {
         const dir = tempDir()
         const root = path.join(dir, 'app')

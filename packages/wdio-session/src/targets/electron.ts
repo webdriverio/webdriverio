@@ -78,7 +78,7 @@ export async function electronPlan (args: OpenArgs, ctx: ElectronContext): Promi
         if (!fs.existsSync(resolved)) {
             throw usage(`App not found: ${resolved}`)
         }
-        if (isDirectory(resolved)) {
+        if (isDirectory(resolved) && !resolved.endsWith('.app')) {
             if (flagRoot) {
                 throw usage('Pass the project directory once.')
             }
