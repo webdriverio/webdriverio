@@ -7,7 +7,8 @@ import { initializeWorkerService, initializePlugin, executeHooksWithArgs, sleep,
 import { ConfigParser } from '@wdio/config/node'
 import { _setGlobal } from '@wdio/globals'
 import { expect, setDefaultOptions, getDefaultOptions, wdioCustomMatchers, SnapshotService, SoftAssertionService } from 'expect-webdriverio'
-import { attach, attachMultiRemote, PARALLEL_CONTEXT_STORE_KEY, type AttachOptions } from 'webdriverio'
+import WebDriver from 'webdriver'
+import { attach, PARALLEL_CONTEXT_STORE_KEY, type AttachOptions } from 'webdriverio'
 import type { Browser, Selector } from 'webdriverio'
 import type { Options, Capabilities, CustomCommands } from '@wdio/types'
 
@@ -737,10 +738,15 @@ export default class Runner extends EventEmitter {
                 .filter(([, session]) => Boolean(session?.sessionId))
             : []
 
+        let fallbackCapabilities: WebdriverIO.Capabilities | Capabilities.RequestedMultiRemoteCapabilities | undefined
+
         if (!hasSessionId && multiRemoteSessions.length > 0) {
             const { instances: _ignoredInstances, capabilities: _ignoredCaps, ...baseConfig } = payloadConfig ?? {}
             const rawCaps = (payload?.args?.capabilities ?? payload?.caps) as Record<string, any> | undefined
-            const attachParams = Object.fromEntries(multiRemoteSessions.map(([browserName, session]) => {
+            const perInstanceCaps: Record<string, WebdriverIO.Capabilities> = {}
+            const attachedInstances = new Map<string, WebdriverIO.Browser>()
+
+            await Promise.all(multiRemoteSessions.map(async ([browserName, session]) => {
                 const rawInstanceCaps = rawCaps?.[browserName]
                 const instanceConfig = rawInstanceCaps && typeof rawInstanceCaps === 'object' && 'capabilities' in rawInstanceCaps
                     ? { ...baseConfig, ...rawInstanceCaps }
@@ -749,15 +755,31 @@ export default class Runner extends EventEmitter {
                         ...(rawInstanceCaps && typeof rawInstanceCaps === 'object' ? { capabilities: rawInstanceCaps } : {})
                     }
                 const params = { ...instanceConfig, ...session } as AttachOptions
-                return [browserName, { ...params, options: params }]
+                if (params.capabilities) {
+                    perInstanceCaps[browserName] = params.capabilities as WebdriverIO.Capabilities
+                }
+                const attached = await this.#attachSessionForShutdown({ ...params, options: params }, browserName)
+                if (attached) {
+                    attachedInstances.set(browserName, attached)
+                }
             }))
-            this._browser = await attachMultiRemote(attachParams, payloadConfig)
+
+            const instances = multiRemoteSessions
+                .map(([browserName]) => browserName)
+                .filter((browserName) => attachedInstances.has(browserName))
+            this._browser = {
+                instances,
+                getInstance: (browserName: string) => attachedInstances.get(browserName)!
+            } as unknown as WebdriverIO.MultiRemoteBrowser
             this._isMultiRemote = true
+            fallbackCapabilities = perInstanceCaps as unknown as Capabilities.RequestedMultiRemoteCapabilities
         } else if (!hasSessionId && payloadConfig?.sessionId) {
-            this._browser = await attach({
+            const params = {
                 ...payloadConfig,
                 capabilities: payload?.args.capabilities
-            })
+            } as AttachOptions
+            fallbackCapabilities = params.capabilities as WebdriverIO.Capabilities | undefined
+            this._browser = await this.#attachSessionForShutdown(params)
         } else if (!hasSessionId) {
             /**
              * don't do anything if test framework returns after SIGINT
@@ -769,11 +791,22 @@ export default class Runner extends EventEmitter {
         /**
          * store updated capabilities for afterSession hook
          */
-        const capabilities = (this._browser?.capabilities as WebdriverIO.Capabilities) || ({} as Capabilities.RequestedMultiRemoteCapabilities)
-        if (this._isMultiRemote) {
+        const capabilities = (this._browser?.capabilities as WebdriverIO.Capabilities) ||
+            (fallbackCapabilities ? { ...fallbackCapabilities } : ({} as Capabilities.RequestedMultiRemoteCapabilities))
+        if (this._isMultiRemote && this._browser) {
             const multiRemoteBrowser = this._browser as WebdriverIO.MultiRemoteBrowser
             multiRemoteBrowser.instances.forEach((browserName: string) => {
-                (capabilities as Capabilities.RequestedMultiRemoteCapabilities)[browserName] = multiRemoteBrowser.getInstance(browserName).capabilities as any
+                const instanceCaps = multiRemoteBrowser.getInstance(browserName)?.capabilities
+                if (fallbackCapabilities) {
+                    if (instanceCaps && Object.keys(instanceCaps).length > 0) {
+                        (capabilities as Capabilities.RequestedMultiRemoteCapabilities)[browserName] = {
+                            ...((fallbackCapabilities as Record<string, any>)[browserName] ?? {}),
+                            ...instanceCaps
+                        } as any
+                    }
+                } else {
+                    (capabilities as Capabilities.RequestedMultiRemoteCapabilities)[browserName] = instanceCaps as any
+                }
             })
         }
 
@@ -782,6 +815,40 @@ export default class Runner extends EventEmitter {
         const config = this._config ?? payload?.args?.config
         const afterSessionArgs: AfterSessionArgs = [config!, capabilities, (this._specs ?? payload?.specs) as string[]]
         await executeHooksWithArgs('afterSession', config?.afterSession ?? [], afterSessionArgs)
+    }
+
+    async #attachSessionForShutdown (params: AttachOptions, browserName?: string): Promise<WebdriverIO.Browser | undefined> {
+        try {
+            return await attach(params)
+        } catch (err) {
+            const reason = err instanceof Error ? err.message : String(err)
+            const automationProtocol = (params as { automationProtocol?: string }).automationProtocol
+            if (!automationProtocol || automationProtocol === 'webdriver') {
+                log.warn(
+                    `Failed to attach to session${browserName ? ` of "${browserName}"` : ''} (${reason}); ` +
+                    'falling back to raw WebDriver session teardown.'
+                )
+                try {
+                    const { webSocketUrl: _ignoredBidiUrl, ...restCaps } = (params.capabilities ?? {}) as WebdriverIO.Capabilities & { webSocketUrl?: unknown }
+                    return WebDriver.attachToSession({
+                        ...params,
+                        capabilities: restCaps
+                    } as any) as unknown as WebdriverIO.Browser
+                } catch (fallbackErr) {
+                    const fallbackReason = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)
+                    log.error(
+                        `Failed to attach to session${browserName ? ` of "${browserName}"` : ''}: ${fallbackReason}\n` +
+                        'The browser may still be running (for example on a cloud service). Close it manually if needed.'
+                    )
+                    return undefined
+                }
+            }
+            log.error(
+                `Failed to attach to session${browserName ? ` of "${browserName}"` : ''}: ${reason}\n` +
+                'The browser may still be running (for example on a cloud service). Close it manually if needed.'
+            )
+            return undefined
+        }
     }
 
     #reportSession (browser: WebdriverIO.Browser, isMultiRemote: boolean) {

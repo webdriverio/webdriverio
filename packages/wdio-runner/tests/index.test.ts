@@ -6,8 +6,9 @@ import logger from '@wdio/logger'
 import { describe, expect, it, vi, afterEach, beforeEach, onTestFinished } from 'vitest'
 import { executeHooksWithArgs, initializePlugin } from '@wdio/utils'
 import { ConfigParser } from '@wdio/config/node'
+import WebDriver from 'webdriver'
 import type { Instances } from 'webdriverio'
-import { attach, attachMultiRemote, PARALLEL_CONTEXT_STORE_KEY } from 'webdriverio'
+import { attach, PARALLEL_CONTEXT_STORE_KEY } from 'webdriverio'
 import { _setGlobal } from '@wdio/globals'
 import { setDefaultOptions, SnapshotService, SoftAssertionService } from 'expect-webdriverio'
 
@@ -127,10 +128,9 @@ describe('wdio-runner', () => {
                     deleteSession: vi.fn().mockResolvedValue(undefined)
                 }
             }
-            vi.mocked(attachMultiRemote).mockResolvedValueOnce({
-                instances: ['browserA', 'browserB'],
-                getInstance: vi.fn((name: string) => instances[name])
-            } as any)
+            vi.mocked(attach)
+                .mockResolvedValueOnce(instances.browserA as any)
+                .mockResolvedValueOnce(instances.browserB as any)
 
             const shutdownConfig = {
                 hostname: 'localhost',
@@ -174,11 +174,9 @@ describe('wdio-runner', () => {
                 sessionId: 'sid-b',
                 port: 2222
             }
-            expect(attach).not.toBeCalled()
-            expect(attachMultiRemote).toBeCalledWith({
-                browserA: { ...paramsA, options: paramsA },
-                browserB: { ...paramsB, options: paramsB }
-            }, shutdownConfig)
+            expect(attach).toBeCalledTimes(2)
+            expect(attach).toHaveBeenNthCalledWith(1, { ...paramsA, options: paramsA })
+            expect(attach).toHaveBeenNthCalledWith(2, { ...paramsB, options: paramsB })
             expect(instances.browserA.deleteSession).toBeCalledTimes(1)
             expect(instances.browserB.deleteSession).toBeCalledTimes(1)
             expect(instances.browserA.sessionId).toBeUndefined()
@@ -211,10 +209,9 @@ describe('wdio-runner', () => {
                     deleteSession: vi.fn().mockResolvedValue(undefined)
                 }
             }
-            vi.mocked(attachMultiRemote).mockResolvedValueOnce({
-                instances: ['browserA', 'browserB'],
-                getInstance: vi.fn((name: string) => instances[name])
-            } as any)
+            vi.mocked(attach)
+                .mockResolvedValueOnce(instances.browserA as any)
+                .mockResolvedValueOnce(instances.browserB as any)
 
             const shutdownConfig = {
                 hostname: 'localhost',
@@ -249,11 +246,9 @@ describe('wdio-runner', () => {
                 sessionId: 'cfg-sid-b',
                 port: 3222
             }
-            expect(attach).not.toBeCalled()
-            expect(attachMultiRemote).toBeCalledWith({
-                browserA: { ...paramsA, options: paramsA },
-                browserB: { ...paramsB, options: paramsB }
-            }, shutdownConfig)
+            expect(attach).toBeCalledTimes(2)
+            expect(attach).toHaveBeenNthCalledWith(1, { ...paramsA, options: paramsA })
+            expect(attach).toHaveBeenNthCalledWith(2, { ...paramsB, options: paramsB })
             expect(instances.browserA.deleteSession).toBeCalledTimes(1)
             expect(instances.browserB.deleteSession).toBeCalledTimes(1)
             expect(instances.browserA.sessionId).toBeUndefined()
@@ -270,6 +265,144 @@ describe('wdio-runner', () => {
                     ['/path/to/config-multi.spec.js']
                 ]
             )
+        })
+
+        it('should clean up all multi-remote instances and fall back to raw WebDriver teardown when one browser is already closed', async () => {
+            const log = logger('@wdio/runner')
+            vi.spyOn(log, 'warn').mockImplementation(() => {})
+            const runner = new WDIORunner()
+            runner['_cid'] = '0-0'
+
+            const fallbackBrowserA = {
+                sessionId: 'sid-a',
+                capabilities: { browserName: 'chrome', 'wdio:driverPID': 1001 },
+                deleteSession: vi.fn().mockResolvedValue(undefined)
+            }
+            const browserB = {
+                sessionId: 'sid-b',
+                capabilities: { browserName: 'firefox', 'wdio:driverPID': 1002 },
+                deleteSession: vi.fn().mockResolvedValue(undefined)
+            }
+            vi.mocked(attach)
+                .mockRejectedValueOnce(new Error('no such window: target window already closed'))
+                .mockResolvedValueOnce(browserB as any)
+            const attachToSessionSpy = vi.spyOn(WebDriver, 'attachToSession').mockReturnValueOnce(fallbackBrowserA as any)
+            onTestFinished(() => { attachToSessionSpy.mockRestore() })
+
+            const shutdownConfig = { hostname: 'localhost', watch: true }
+            await expect(runner.endSession({
+                specs: ['/path/to/closed-multi.spec.js'],
+                args: {
+                    config: shutdownConfig,
+                    watch: true,
+                    isMultiRemote: true,
+                    instances: {
+                        browserA: {
+                            sessionId: 'sid-a',
+                            port: 1111,
+                            capabilities: { browserName: 'chrome', 'wdio:driverPID': 1001, webSocketUrl: 'ws://127.0.0.1:9222/session' }
+                        },
+                        browserB: {
+                            sessionId: 'sid-b',
+                            port: 2222,
+                            capabilities: { browserName: 'firefox', 'wdio:driverPID': 1002 }
+                        }
+                    }
+                }
+            })).resolves.toBeUndefined()
+
+            expect(attachToSessionSpy).toBeCalledTimes(1)
+            expect(attachToSessionSpy).toBeCalledWith(expect.objectContaining({
+                sessionId: 'sid-a',
+                port: 1111,
+                capabilities: { browserName: 'chrome', 'wdio:driverPID': 1001 }
+            }))
+            expect(fallbackBrowserA.deleteSession).toBeCalledTimes(1)
+            expect(browserB.deleteSession).toBeCalledTimes(1)
+            expect(process.send).toBeCalledWith({ origin: 'worker', name: 'sessionEnded', cid: '0-0' })
+            expect(executeHooksWithArgs).toBeCalledWith(
+                'afterSession',
+                [],
+                [
+                    shutdownConfig,
+                    {
+                        browserA: { browserName: 'chrome', 'wdio:driverPID': 1001, webSocketUrl: 'ws://127.0.0.1:9222/session' },
+                        browserB: { browserName: 'firefox', 'wdio:driverPID': 1002 }
+                    },
+                    ['/path/to/closed-multi.spec.js']
+                ]
+            )
+        })
+
+        it('should still clean up remaining multi-remote instances when a custom protocol instance fails to attach', async () => {
+            const log = logger('@wdio/runner')
+            vi.spyOn(log, 'error').mockImplementation(() => {})
+            const runner = new WDIORunner()
+            const browserB = {
+                sessionId: 'sid-b',
+                capabilities: { browserName: 'firefox' },
+                deleteSession: vi.fn().mockResolvedValue(undefined)
+            }
+            vi.mocked(attach)
+                .mockRejectedValueOnce(new Error('session closed'))
+                .mockResolvedValueOnce(browserB as any)
+            const attachToSessionSpy = vi.spyOn(WebDriver, 'attachToSession')
+            onTestFinished(() => { attachToSessionSpy.mockRestore() })
+
+            await expect(runner.endSession({
+                specs: ['/path/to/custom-proto.spec.js'],
+                args: {
+                    config: { hostname: 'localhost', watch: true, automationProtocol: './custom-protocol.js' },
+                    watch: true,
+                    isMultiRemote: true,
+                    instances: {
+                        browserA: { sessionId: 'sid-a', port: 1111, capabilities: { browserName: 'chrome' } },
+                        browserB: { sessionId: 'sid-b', port: 2222, capabilities: { browserName: 'firefox' } }
+                    }
+                }
+            })).resolves.toBeUndefined()
+
+            expect(attachToSessionSpy).not.toBeCalled()
+            expect(browserB.deleteSession).toBeCalledTimes(1)
+            expect(log.error).toHaveBeenCalledWith(expect.stringContaining('Failed to attach to session of "browserA": session closed'))
+            expect(executeHooksWithArgs).toBeCalledWith(
+                'afterSession',
+                [],
+                [
+                    expect.objectContaining({ automationProtocol: './custom-protocol.js' }),
+                    {
+                        browserA: { browserName: 'chrome' },
+                        browserB: { browserName: 'firefox' }
+                    },
+                    ['/path/to/custom-proto.spec.js']
+                ]
+            )
+        })
+
+        it('should fall back to raw WebDriver teardown for a single watch session when the browser is already closed', async () => {
+            const log = logger('@wdio/runner')
+            vi.spyOn(log, 'warn').mockImplementation(() => {})
+            const runner = new WDIORunner()
+            const fallbackBrowser = {
+                sessionId: 'watch-sid',
+                capabilities: { browserName: 'chrome', 'wdio:driverPID': 9999 },
+                deleteSession: vi.fn().mockResolvedValue(undefined)
+            }
+            vi.mocked(attach).mockRejectedValueOnce(new Error('invalid session id'))
+            const attachToSessionSpy = vi.spyOn(WebDriver, 'attachToSession').mockReturnValueOnce(fallbackBrowser as any)
+            onTestFinished(() => { attachToSessionSpy.mockRestore() })
+
+            await expect(runner.endSession({
+                specs: ['/path/to/spec.js'],
+                args: {
+                    config: { sessionId: 'watch-sid', hostname: 'localhost', port: 9515, watch: true },
+                    capabilities: { browserName: 'chrome', 'wdio:driverPID': 9999 }
+                }
+            })).resolves.toBeUndefined()
+
+            expect(attachToSessionSpy).toBeCalledTimes(1)
+            expect(fallbackBrowser.deleteSession).toBeCalledTimes(1)
+            expect(executeHooksWithArgs).toBeCalledTimes(1)
         })
 
         it('should work normally when called after framework run in multi-remote', async () => {
@@ -1724,7 +1857,6 @@ describe('wdio-runner', () => {
     afterEach(() => {
         vi.mocked(executeHooksWithArgs).mockClear()
         vi.mocked(attach).mockClear()
-        vi.mocked(attachMultiRemote).mockClear()
         delete process.send
     })
 })
