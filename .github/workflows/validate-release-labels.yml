@@ -6,7 +6,8 @@ on:
 
 jobs:
   check-labels:
-    if: github.actor != 'dependabot[bot]' && github.event.pull_request.draft == false
+    # Version PRs (release/<n>) come from Prepare Release and have no label.
+    if: github.actor != 'dependabot[bot]' && github.event.pull_request.draft == false && !startsWith(github.head_ref, 'release/')
     runs-on: ubuntu-latest
     permissions: {}
     steps:

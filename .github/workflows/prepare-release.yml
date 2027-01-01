@@ -1,0 +1,160 @@
+name: Prepare Release
+
+# Opens or refreshes the version PR. Its merge starts "NPM Publish" (publish.yml).
+# No step pushes to main: the main ruleset requires a PR.
+on:
+  workflow_dispatch:
+    inputs:
+      releaseType:
+        description: 'Release type (major releases every package)'
+        required: true
+        type: choice
+        default: 'patch'
+        options:
+          - patch
+          - minor
+          - major
+      forcePublish:
+        description: 'Release every package, not only the changed ones and their dependents'
+        type: boolean
+        default: false
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+permissions: {}
+
+# bash adds pipefail, so a failed command before a pipe fails the step.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    # Only publishers can start a version PR: the job pushes a branch with a contents: write token.
+    environment: release
+    permissions:
+      contents: write # push the release branch
+      pull-requests: write # open or edit the version PR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 'main'
+          fetch-depth: 0 # lerna and lerna-changelog read the last v* tag
+          fetch-tags: true
+          # Only the push step gets the token, so install, lerna and the changelog cannot read it from .git/config.
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          check-latest: true
+          cache: 'pnpm'
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Pick the version branch
+        id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_BRANCH: release/${{ github.run_number }}
+        # An open version PR is refreshed, not duplicated: a run after new merges on main
+        # bumps from the current main again and updates the versions and the notes of that PR.
+        # Only a PR that this workflow opened: the force push must not replace another branch.
+        run: |
+          open=$(gh pr list --state open --base main --limit 100 --json headRefName,isCrossRepository,author \
+            --jq '[.[] | select((.headRefName | test("^release/[0-9]+$")) and (.isCrossRepository | not)
+              and .author.login == "app/github-actions") | .headRefName] | .[]')
+          count=$(printf '%s' "$open" | grep -c . || true)
+          case $count in
+            0) name=$NEW_BRANCH ;;
+            1) name=$open; echo "Refreshing the open version PR of $name" ;;
+            *)
+              echo "::error::More than one version PR is open: $(echo "$open" | tr '\n' ' '). Close all but one."
+              exit 1
+              ;;
+          esac
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - name: Stop if a merged version is not released
+        # NPM Publish may still wait for approval, or its approval was rejected: bumping again would skip that version.
+        run: |
+          version=$(node -p "require('./lerna.json').version")
+          if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::$version is on main but has no v$version tag. Approve or re-run its NPM Publish run first."
+            exit 1
+          fi
+      - name: Bump Versions
+        id: bump
+        env:
+          RELEASE_TYPE: ${{ inputs.releaseType }}
+          FORCE_PUBLISH: ${{ inputs.forcePublish }}
+        # lerna also runs "pnpm install --lockfile-only"; a lockfile change goes in the PR.
+        run: |
+          previous=$(node -p "require('./lerna.json').version")
+          args=(--exact --no-git-tag-version --no-push --yes)
+          # a major releases every package, also one with no change since the last release
+          if [ "$FORCE_PUBLISH" = true ] || [ "$RELEASE_TYPE" = major ]; then args+=(--force-publish); fi
+          pnpm lerna version "$RELEASE_TYPE" "${args[@]}"
+          version=$(node -p "require('./lerna.json').version")
+          if [ "$version" = "$previous" ]; then
+            echo "::error::No package changed since v$previous. Use forcePublish to release anyway."
+            exit 1
+          fi
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Changelog Entry
+        env:
+          GITHUB_AUTH: ${{ github.token }}
+          VERSION: ${{ steps.bump.outputs.version }}
+        # The notes go to a file: pnpm also writes its own lines to stdout.
+        run: |
+          pnpm run changelog
+          pnpm -r --filter=@wdio/release run notes "$VERSION" "$RUNNER_TEMP/notes.md"
+      - name: Open Version PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+          VERSION: ${{ steps.bump.outputs.version }}
+          PREVIOUS: ${{ steps.bump.outputs.previous }}
+          RELEASE_TYPE: ${{ inputs.releaseType }}
+          FORCE_PUBLISH: ${{ inputs.forcePublish }}
+          PUBLISH_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/publish.yml
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          title="chore: release v$VERSION"
+          git config user.name "$ACTOR"
+          git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add lerna.json CHANGELOG.md pnpm-lock.yaml packages/*/package.json
+          # shellcheck disable=SC2016 # the JavaScript below is in single quotes on purpose
+          node -e '
+            const fs = require("node:fs")
+            const { execFileSync } = require("node:child_process")
+            const e = process.env
+            const changed = execFileSync("git", ["diff", "--cached", "--name-only", "--", "packages/*/package.json"], { encoding: "utf8" }).split("\n").filter(Boolean)
+            const rows = changed.map((file) => {
+              const before = JSON.parse(execFileSync("git", ["show", "HEAD:" + file], { encoding: "utf8" }))
+              const after = JSON.parse(fs.readFileSync(file, "utf8"))
+              return "| " + after.name + " | " + before.version + " | " + after.version + " |"
+            })
+            const values = { version: e.VERSION, previous: e.PREVIOUS, actor: e.ACTOR, releaseType: e.RELEASE_TYPE,
+              forcePublish: e.FORCE_PUBLISH === "true" || e.RELEASE_TYPE === "major" ? ", every package" : "",
+              packages: rows.join("\n"), publishUrl: e.PUBLISH_URL,
+              notes: fs.readFileSync(e.RUNNER_TEMP + "/notes.md", "utf8").trimEnd() }
+            let body = fs.readFileSync(".github/release-pr-body.md", "utf8")
+            // A replacer function, so a $& or $` in a PR title stays literal.
+            for (const [key, value] of Object.entries(values)) body = body.replaceAll("{{" + key + "}}", () => value)
+            fs.writeFileSync(e.RUNNER_TEMP + "/body.md", body)
+          '
+          git commit -m "$title"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          # --force: the version branch holds only the version commit, bumped again from the current main.
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push --force origin "$BRANCH"
+          if [ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null)" = "OPEN" ]; then
+            gh pr edit "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
