@@ -104,7 +104,6 @@ export const OPEN_OPTIONS = {
     region: { type: 'string', desc: 'Cloud: Sauce Labs region' },
     tunnel: { type: 'string', desc: 'Cloud: start the provider tunnel (or "external")' },
     'tunnel-name': { type: 'string', desc: 'Cloud: tunnel identifier' },
-    'tunnel-force': { type: 'boolean', desc: 'Cloud (BrowserStack): kill other BrowserStack Local instances before starting the tunnel' },
     project: { type: 'string', desc: 'Cloud: project label' },
     build: { type: 'string', desc: 'Cloud: build label' },
     name: { type: 'string', desc: 'Cloud: session name label' }

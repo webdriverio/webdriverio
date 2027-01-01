@@ -397,10 +397,7 @@ export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: N
             feature: `open a ${provider.label} tunnel`,
             from: import.meta.url
         })
-        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName!, force: args.tunnelForce === true, generatedName, region: provider.id === 'saucelabs' ? region : undefined }
-    }
-    if (provider.id !== 'browserstack' && args.tunnelForce === true) {
-        plan.notes.push('--tunnel-force only applies to BrowserStack and has no effect here.')
+        plan.tunnel = { provider: provider.id, package: provider.tunnelPackage, entry, name: tunnelName!, force: !generatedName, region: provider.id === 'saucelabs' ? region : undefined }
     }
 
     const app = caps['appium:app']
@@ -461,4 +458,3 @@ export async function markCloudResult (plan: OpenPlan, browser: WebdriverIO.Brow
         throw new SessionError('INTERNAL', `Marking the ${provider.id} session failed: HTTP ${response.status}`)
     }
 }
-

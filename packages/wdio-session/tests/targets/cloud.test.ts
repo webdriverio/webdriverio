@@ -119,13 +119,11 @@ describe('cloud providers', () => {
         }
         try {
             const generated = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true' }, { ...ctx, cwd: dir, env })
-            expect(generated.tunnel?.name).toMatch(/^wdio-session-[0-9a-f]{8}$/)
+            expect(generated.tunnel).toMatchObject({ name: expect.stringMatching(/^wdio-session-[0-9a-f]{8}$/), force: false })
             expect(generated.capabilities).toMatchObject({ 'bstack:options': { local: true, localIdentifier: generated.tunnel?.name } })
-            expect(generated.tunnel?.force).toBe(false)
-            expect(generated.tunnel?.generatedName).toBe(true)
 
-            const named = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true', tunnelName: 'ci', tunnelForce: true }, { ...ctx, cwd: dir, env })
-            expect(named.tunnel).toMatchObject({ name: 'ci', force: true, generatedName: false })
+            const named = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true', tunnelName: 'ci' }, { ...ctx, cwd: dir, env })
+            expect(named.tunnel).toMatchObject({ name: 'ci', force: true })
             expect(named.capabilities).toMatchObject({ 'bstack:options': { localIdentifier: 'ci' } })
 
             const external = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'external' }, { ...ctx, cwd: dir, env })
@@ -133,16 +131,16 @@ describe('cloud providers', () => {
             expect(external.capabilities['bstack:options']).not.toHaveProperty('localIdentifier')
 
             const sauce = await buildPlan({ target: 'chrome', provider: 'saucelabs', tunnel: 'true' }, { ...ctx, cwd: dir, env })
-            expect(sauce.tunnel).toMatchObject({ package: 'saucelabs', region: 'us-west-1', generatedName: true, name: expect.stringMatching(/^wdio-session-[0-9a-f]{8}$/) })
+            expect(sauce.tunnel).toMatchObject({ package: 'saucelabs', region: 'us-west-1', name: expect.stringMatching(/^wdio-session-[0-9a-f]{8}$/) })
             expect(sauce.capabilities).toMatchObject({ 'sauce:options': { tunnelName: sauce.tunnel?.name } })
             expect(sauce.notes.join('\n')).not.toContain('Start the')
 
             const testingbot = await buildPlan({ target: 'chrome', provider: 'testingbot', tunnel: 'true' }, { ...ctx, cwd: dir, env })
-            expect(testingbot.tunnel).toMatchObject({ package: 'testingbot-tunnel-launcher', generatedName: true })
+            expect(testingbot.tunnel).toMatchObject({ package: 'testingbot-tunnel-launcher' })
             expect(testingbot.capabilities).toMatchObject({ 'tb:options': { 'tunnel-identifier': testingbot.tunnel?.name } })
 
             const testmu = await buildPlan({ target: 'chrome', provider: 'testmu', tunnel: 'true' }, { ...ctx, cwd: dir, env })
-            expect(testmu.tunnel).toMatchObject({ package: '@lambdatest/node-tunnel', generatedName: true })
+            expect(testmu.tunnel).toMatchObject({ package: '@lambdatest/node-tunnel' })
             expect(testmu.capabilities).toMatchObject({ 'LT:Options': { tunnel: true, tunnelName: testmu.tunnel?.name } })
 
             await expect(plan({ target: 'chrome', provider: 'testingbot', tunnel: 'true' })).rejects.toMatchObject({
