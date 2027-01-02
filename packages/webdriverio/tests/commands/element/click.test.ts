@@ -277,7 +277,13 @@ describe('click test', () => {
             sessionSubscribe: { value: vi.fn().mockResolvedValue({ subscription: 'click' }) },
             sessionUnsubscribe: { value: unsubscribe },
             // Chrome can send navigationStarted after input.performActions resolves.
-            browsingContextGetTree: { value: vi.fn(start) },
+            browsingContextGetTree: {
+                value: vi.fn(async () => {
+                    if (ready === 'browsingContext.load') {
+                        start()
+                    }
+                })
+            },
             inputPerformActions: { value: inputPerformActions },
             inputReleaseActions: { value: inputReleaseActions }
         }) as WebdriverIO.Browser
@@ -287,7 +293,7 @@ describe('click test', () => {
             browser: client, contextId: 'tab', execute: vi.fn().mockResolvedValue(false)
         } as unknown as WebdriverIO.BrowsingContext)
         const key = `session:${client.sessionId}`
-        SESSION_MOCKS[key] = new Set([{} as WebDriverInterception])
+        SESSION_MOCKS[key] = new Set([{ isOwnedBy: () => true } as unknown as WebDriverInterception])
         try {
             const initialEvents = events.eventNames()
             const clicked = click.call(element)
@@ -299,11 +305,8 @@ describe('click test', () => {
                 expect(unsubscribe).not.toHaveBeenCalled()
                 events.emit(ready, navigation)
             }
-            if (ready === 'browsingContext.navigationFailed') {
-                await expect(clicked).rejects.toThrow('Click navigation failed')
-            } else {
-                await clicked
-            }
+            // like the classic click, it does not fail when the navigation does
+            await clicked
             expect(unsubscribe).toHaveBeenCalledWith({ subscriptions: ['click'] })
             expect(events.eventNames()).toEqual(initialEvents)
             expect(events.listenerCount('browsingContext.navigationFailed')).toBe(0)
@@ -321,7 +324,7 @@ describe('click test', () => {
         }
     })
 
-    it('does not query a discarded iframe after a mocked click navigates the parent', async () => {
+    it('waits for the parent that a mocked click in an iframe navigates, without querying the discarded iframe', async () => {
         const events = new EventEmitter()
         const browser = Object.assign(events, {
             capabilities: {},
@@ -338,15 +341,51 @@ describe('click test', () => {
                 return { contexts: [{ context: 'parent' }] }
             })
         })
+        const parent = setWdioKind({ browser, contextId: 'parent', isFrame: false }, 'browsing-context')
         const frame = setWdioKind({
-            browser, contextId: 'frame', isFrame: true, execute: vi.fn().mockResolvedValue(false)
+            browser, contextId: 'frame', isFrame: true, parent, execute: vi.fn().mockResolvedValue(false)
         }, 'browsing-context')
         const element = { elementId: 'link', parent: frame } as unknown as WebdriverIO.Element
 
-        await clickWithMock(element, browser as unknown as WebdriverIO.Browser)
-        expect(browser.inputPerformActions).toHaveBeenCalledWith(expect.objectContaining({ context: 'frame' }))
-        expect(browser.browsingContextGetTree).toHaveBeenCalledWith({ maxDepth: 0 })
+        let resolved = false
+        const clicked = clickWithMock(element, browser as unknown as WebdriverIO.Browser).then(() => { resolved = true })
+        await vi.waitFor(() => expect(browser.inputPerformActions).toHaveBeenCalledWith(expect.objectContaining({ context: 'frame' })))
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        expect(resolved).toBe(false)
+        expect(browser.browsingContextGetTree).not.toHaveBeenCalled()
+        events.emit('browsingContext.load', { context: 'parent', navigation: 'next' })
+        await clicked
         expect(browser.eventNames()).toEqual([])
+    })
+
+    it('returns from a mocked click when the driver stops answering, as after a click that opens a tab', async () => {
+        const events = new EventEmitter()
+        const browser = Object.assign(events, {
+            capabilities: {},
+            getTimeouts: vi.fn().mockResolvedValue({ pageLoad: 2000 }),
+            sessionSubscribe: vi.fn().mockResolvedValue({ subscription: 'click' }),
+            sessionUnsubscribe: vi.fn().mockResolvedValue({}),
+            inputPerformActions: vi.fn().mockResolvedValue({}),
+            browsingContextGetTree: vi.fn(() => new Promise(() => {}))
+        })
+        const tab = setWdioKind({
+            browser, contextId: 'tab', isFrame: false, execute: vi.fn().mockResolvedValue(false)
+        }, 'browsing-context')
+        const element = { elementId: 'link', parent: tab } as unknown as WebdriverIO.Element
+
+        vi.useFakeTimers()
+        try {
+            let resolved = false
+            const clicked = clickWithMock(element, browser as unknown as WebdriverIO.Browser).then(() => { resolved = true })
+            await vi.advanceTimersByTimeAsync(999)
+            expect(browser.browsingContextGetTree).toHaveBeenCalledWith({ maxDepth: 0 })
+            expect(resolved).toBe(false)
+            await vi.advanceTimersByTimeAsync(1)
+            await clicked
+            expect(browser.eventNames()).toEqual([])
+        } finally {
+            vi.useRealTimers()
+        }
     })
 
     it('resolves the browser once on the BiDi path', async () => {

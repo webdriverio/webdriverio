@@ -3,7 +3,8 @@ import logger from '@wdio/logger'
 import { getBrowserObject, sleep } from '@wdio/utils'
 import { bidiAssertClickable, bidiGetRect, isBidiCommandsEnabled } from '../../utils/bidi/elementCommands.js'
 import { clickWithMock } from '../../utils/interception/click.js'
-import { SESSION_MOCKS } from '../browser/mock.js'
+import { sessionMocksOf } from '../../utils/interception/scope.js'
+import { isChromiumSession } from '../../utils/isChromiumSession.js'
 import { buttonValue } from '../../utils/actions/index.js'
 
 import type { ClickOptions } from '../../types.js'
@@ -20,7 +21,7 @@ const MAX_FRAME_WAIT = 100
  * give added capabilities like passing button type, coordinates etc. By default, when using options a release action
  * command is send after performing the click action, pass `option.skipRelease=true` to skip this action.
  *
- * In desktop Chrome with an active session-wide network mock, a click without options uses BiDi pointer actions
+ * In Chrome and Edge on desktop, while a network mock is active, a click without options uses BiDi pointer actions
  * when the driver waits for page loads. This lets intercepted requests resume during navigation.
  *
  * Before the actions, when the pointer would not hit the element at its center (it is outside the window, hidden by a
@@ -139,8 +140,8 @@ export function click(
     const browser = getBrowserObject(this) as WebdriverIO.Browser
     // ChromeDriver waits for navigation during a classic click, blocking the
     // BiDi commands needed to resume intercepted requests (#13977).
-    if (browser.isBidi && !browser.isMobile && browser.capabilities.browserName === 'chrome' &&
-        browser.capabilities.pageLoadStrategy !== 'none' && SESSION_MOCKS[`session:${browser.sessionId}`]?.size) {
+    if (browser.isBidi && !browser.isMobile && isChromiumSession(browser) &&
+        browser.capabilities.pageLoadStrategy !== 'none' && sessionMocksOf(browser).length) {
         return elementClick(this, () => clickWithMock(this, browser))
     }
     if (isBidiCommandsEnabled(browser)) {
