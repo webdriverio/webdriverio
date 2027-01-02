@@ -213,15 +213,22 @@ export interface TakenSnapshot {
 }
 
 /**
+ * A mobile session's page is the Appium context active now: the session applies
+ * were fixed at open and do not follow a context switch.
+ */
+function isWebSnapshot (session: Session) {
+    if (!session.browser.isMobile) {
+        return session.isWeb
+    }
+    return !session.browser.isNativeContext
+}
+
+/**
  * Collect a snapshot, register its refs and remember it for `diff`.
  *
  * `isCurrent` is asked once the page answered: when it returns false the
  * caller has given up on this snapshot, so it leaves the session untouched.
  */
-function isWebSnapshot (session: Session) {
-    return session.isWeb && !(session.applies.includes('M') && !session.applies.includes('W'))
-}
-
 export async function takeSnapshot (session: Session, opts: SnapshotOptions = {}, isCurrent = () => true): Promise<TakenSnapshot> {
     if (!isWebSnapshot(session)) {
         const native = await takeNativeSnapshot(session, opts)
