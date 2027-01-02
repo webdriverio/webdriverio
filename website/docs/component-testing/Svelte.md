@@ -8,7 +8,7 @@ description: "Set up the WebdriverIO browser runner for a Svelte project with th
 
 ## Setup
 
-To setup WebdriverIO within your Svelte project, follow the [instructions](/docs/component-testing#set-up) in our component testing docs. Make sure to select `svelte` as preset within your runner options, e.g.:
+To setup WebdriverIO within your Svelte project, follow the [instructions](/docs/component-testing#setup) in our component testing docs. Make sure to select `svelte` as preset within your runner options, e.g.:
 
 ```js
 // wdio.conf.js

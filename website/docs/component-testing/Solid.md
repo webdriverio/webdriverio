@@ -8,7 +8,7 @@ description: "Set up the WebdriverIO browser runner for a SolidJS project with t
 
 ## Setup
 
-To setup WebdriverIO within your SolidJS project, follow the [instructions](/docs/component-testing#set-up) in our component testing docs. Make sure to select `solid` as preset within your runner options, e.g.:
+To setup WebdriverIO within your SolidJS project, follow the [instructions](/docs/component-testing#setup) in our component testing docs. Make sure to select `solid` as preset within your runner options, e.g.:
 
 ```js
 // wdio.conf.js
