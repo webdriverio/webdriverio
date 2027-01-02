@@ -8,7 +8,7 @@ description: "Set up the WebdriverIO browser runner for Stencil components, rend
 
 ## Setup
 
-To set up WebdriverIO within your Stencil project, follow the [instructions](/docs/component-testing#set-up) in our component testing docs. Make sure to select `stencil` as preset within your runner options, e.g.:
+To set up WebdriverIO within your Stencil project, follow the [instructions](/docs/component-testing#setup) in our component testing docs. Make sure to select `stencil` as preset within your runner options, e.g.:
 
 ```js
 // wdio.conf.js

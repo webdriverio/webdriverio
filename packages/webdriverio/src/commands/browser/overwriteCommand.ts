@@ -3,7 +3,7 @@
  *
  * :::info
  *
- * You can view more information on this in the [custom command](/docs/customcommands#overwriting-native-commands) section.
+ * You can view more information on this in the [custom command](/docs/customcommands#overwriting-commands) section.
  *
  * :::
  *

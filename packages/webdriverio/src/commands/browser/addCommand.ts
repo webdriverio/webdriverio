@@ -3,7 +3,7 @@
  *
  * :::info
  *
- * You can find more information on adding custom commands in the [custom command](/docs/customcommands#adding-custom-commands) guide.
+ * You can find more information on adding custom commands in the [custom command](/docs/customcommands) guide.
  *
  * :::
  *

@@ -308,7 +308,7 @@ This should create a better performance because no files are writting to the sys
 
 ---
 
-### `createJsonReportFiles` **(NEW)**
+### `createJsonReportFiles` **(NEW)** {#createjsonreportfiles}
 
 <Option type="boolean" default="false" required="No">
 
@@ -501,14 +501,14 @@ The border width of the circle.
 
 <Option type="string" default="See [here](https://github.com/webdriverio/visual-testing/blob/%40wdio/image-comparison-core%402.0.0/packages/image-comparison-core/src/helpers/options.ts#L27-L86) for all default values" required="No" contexts="Web">
 
-The color of the font of the text in the circle. This will only be shown if [`showNumber`](./#tabbableoptionscircleshownumber) is set to `true`.
+The color of the font of the text in the circle. This will only be shown if [`showNumber`](#tabbableoptionscircleshownumber) is set to `true`.
 
 </Option>
 ##### `tabbableOptions.circle.fontFamily`
 
 <Option type="string" default="See [here](https://github.com/webdriverio/visual-testing/blob/%40wdio/image-comparison-core%402.0.0/packages/image-comparison-core/src/helpers/options.ts#L27-L86) for all default values" required="No" contexts="Web">
 
-The family of the font of the text in the circle. This will only be shown if [`showNumber`](./#tabbableoptionscircleshownumber) is set to `true`.
+The family of the font of the text in the circle. This will only be shown if [`showNumber`](#tabbableoptionscircleshownumber) is set to `true`.
 
 Make sure to set fonts that are supported by the browsers.
 
@@ -517,7 +517,7 @@ Make sure to set fonts that are supported by the browsers.
 
 <Option type="number" default="See [here](https://github.com/webdriverio/visual-testing/blob/%40wdio/image-comparison-core%402.0.0/packages/image-comparison-core/src/helpers/options.ts#L27-L86) for all default values" required="No" contexts="Web">
 
-The size of the font of the text in the circle. This will only be shown if [`showNumber`](./#tabbableoptionscircleshownumber) is set to `true`.
+The size of the font of the text in the circle. This will only be shown if [`showNumber`](#tabbableoptionscircleshownumber) is set to `true`.
 
 </Option>
 ##### `tabbableOptions.circle.size`

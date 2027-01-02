@@ -28,7 +28,7 @@ An example of steps 1, 2 and 3 can be found in this image
 
 ![Process steps](/img/ocr/processing-steps.jpg)
 
-It works with **ZERO** system dependencies (besides what WebdriverIO uses), but if needed it can also work with a local installation from [Tesseract](https://tesseract-ocr.github.io/tessdoc/) which will reduce the execution time drastically! (See also the [Test Execution Optimization](#test-execution-optimization) on how to speed up your tests.)
+It works with **ZERO** system dependencies (besides what WebdriverIO uses), but if needed it can also work with a local installation from [Tesseract](https://tesseract-ocr.github.io/tessdoc/) which will reduce the execution time drastically! (See also the [Test Execution Optimization](./more-test-optimization#using-a-local-installation-of-tesseract) on how to speed up your tests.)
 
 Enthusiastic? Start using it today by following the [Getting Started](./getting-started) guide.
 

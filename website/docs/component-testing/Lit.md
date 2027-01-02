@@ -8,7 +8,7 @@ Lit is a simple library for building fast, lightweight web components. Testing L
 
 ## Setup
 
-To setup WebdriverIO within your Lit project, follow the [instructions](/docs/component-testing#set-up) in our component testing docs. For Lit you don't need a preset as Lit web components don't need to run through a compiler, they are pure web component enhancements.
+To setup WebdriverIO within your Lit project, follow the [instructions](/docs/component-testing#setup) in our component testing docs. For Lit you don't need a preset as Lit web components don't need to run through a compiler, they are pure web component enhancements.
 
 Once set-up, you can start the tests by running:
 
