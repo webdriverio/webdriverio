@@ -209,7 +209,8 @@ appium, camera, eslinter, lambdatest, tvlabs, zafira-listener, reportportal,
 docker, ui5, wiremock, ng-apimock, slack, cucumber-viewport-logger, intercept,
 novus-visual-regression, rerun, winappdriver, ywinappdriver, performancetotal,
 cleanuptotal, aws-device-farm, ms-teams, tesults, azure-devops, google-chat,
-qmate-service, robonut, qunit, roku, obsidian, null-driver
+qmate-service, robonut, qunit, roku, obsidian, null-driver,
+failure-lookup
 ```
 
 #### List of supported reporters
