@@ -1,6 +1,7 @@
 import type { AddressInfo } from 'node:net'
+import type { IncomingMessage } from 'node:http'
+import { text } from 'node:stream/consumers'
 import polka from 'polka'
-import { json } from '@polka/parse'
 
 import type { JsonCompatible, JsonPrimitive, JsonObject, JsonArray } from '@wdio/types'
 
@@ -23,6 +24,21 @@ const decodeKey = (key: string) => {
     }
 }
 
+/**
+ * transforms the body of every request from json, to an empty object if there is no json body
+ */
+const parseBody = async (req: IncomingMessage & PolkaRequest, _res: PolkaResponse, next: Function) => {
+    try {
+        const type = req.headers['content-type']
+        const body = !type || type.includes('application/json') ? await text(req) : ''
+        req.body = body ? JSON.parse(body) : {}
+        // in the `try` as an error that a route throws would be an unhandled rejection
+        next()
+    } catch {
+        next({ code: 422, message: 'Invalid JSON' })
+    }
+}
+
 export const startServer = () => new Promise<{ port: number, app: PolkaInstance }>((resolve, reject) => {
     const store: JsonObject = {}
     const resourcePoolStore: Map<string, JsonArray> = new Map()
@@ -32,11 +48,8 @@ export const startServer = () => new Promise<{ port: number, app: PolkaInstance 
      */
     const poolWaiters: Map<string, PoolWaiter[]> = new Map()
     const app = polka()
-        /**
-         * middleware
-         * `json` middleware transforms body to json for every request or returns empty object
-         */
-        .use(json())
+        // middleware
+        .use(parseBody)
 
         // routes
         .post('/', (req, res) => {
