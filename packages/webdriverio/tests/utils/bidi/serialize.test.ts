@@ -294,6 +294,31 @@ describe('BiDi blob serialization', () => {
         expect(await files[0].text()).toBe('z')
     })
 
+    it('returns a window from another realm without reading its properties', async () => {
+        const frameWindow = Object.create({ [Symbol.toStringTag]: 'Window' }, {
+            localStorage: {
+                enumerable: true,
+                get () {
+                    throw new Error('Access is denied for this document.')
+                }
+            }
+        })
+
+        expect(await runInBrowser((win: unknown) => win, undefined, [frameWindow])).toBe(frameWindow)
+        const nested = await runInBrowser<{ win: unknown }>((win: unknown) => ({ win }), undefined, [frameWindow])
+        expect(nested.win).toBe(frameWindow)
+    })
+
+    it('keeps own fields on an object that only brands itself as a Window', async () => {
+        const result = await roundTrip<{ blob: Blob }>(() => ({
+            [Symbol.toStringTag]: 'Window',
+            blob: new Blob(['hi'], { type: 'text/plain' })
+        }))
+
+        expect(result.blob).toBeInstanceOf(Blob)
+        expect(await result.blob.text()).toBe('hi')
+    })
+
     it('keeps own fields on an object that only brands itself as a Blob', async () => {
         const result = await runInBrowser<{ id: number, type: string, arrayBuffer: unknown }>(() => {
             const bytes = new Uint8Array([104, 105])
