@@ -1,6 +1,4 @@
 import path from 'node:path'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { EventEmitter } from 'node:events'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -43,7 +41,6 @@ export class ViteServer extends EventEmitter {
     #config: WebdriverIO.Config
     #viteConfig: Partial<InlineConfig>
     #server?: ViteDevServer
-    #temporaryCache?: string
     #mockHandler: MockHandler
     #hoisting: Plugin[] & { prime?: (specPath: string) => void } = []
     #socketEventHandler: SocketEventHandler[] = []
@@ -108,7 +105,7 @@ export class ViteServer extends EventEmitter {
         this.#socketEventHandler.push(handler)
     }
 
-    async start ({ isolateCache = false } = {}) {
+    async start (slot?: number) {
         /**
          * load additional Vite plugins for framework
          */
@@ -146,12 +143,11 @@ export class ViteServer extends EventEmitter {
             }
         })
 
-        if (isolateCache && !this.#viteConfig.cacheDir) {
-            this.#temporaryCache = await mkdtemp(path.join(tmpdir(), 'wdio-vite-'))
-            // Keep optimized modules out of the user module crawl and invalidation below.
-            this.#viteConfig.cacheDir = path.join(this.#temporaryCache, 'node_modules', '.vite')
+        // Vite replaces its optimized deps directory on discovery. Keep each active
+        // worker's cache under the project so excluded bare imports still resolve.
+        if (slot !== undefined && !this.#viteConfig.cacheDir) {
+            this.#viteConfig.cacheDir = path.join('node_modules', '.wdio', String(slot), '.vite')
         }
-
         this.#server = await createServer(this.#viteConfig)
         await this.#server.listen()
         log.info(`Vite server started successfully on port ${vitePort}, root directory: ${this.#viteConfig.root}`)
@@ -256,13 +252,6 @@ export class ViteServer extends EventEmitter {
     }
 
     async close () {
-        try {
-            await this.#server?.close()
-        } finally {
-            if (this.#temporaryCache) {
-                await rm(this.#temporaryCache, { recursive: true, force: true })
-                this.#temporaryCache = undefined
-            }
-        }
+        await this.#server?.close()
     }
 }

@@ -1,6 +1,5 @@
 import url from 'node:url'
 import path from 'node:path'
-import { access } from 'node:fs/promises'
 import { describe, it, vi, expect, afterEach, beforeEach } from 'vitest'
 import { createServer } from 'vite'
 
@@ -65,24 +64,14 @@ describe('ViteServer', () => {
         })
     })
 
-    it('gives parallel servers separate caches and removes them on close', async () => {
+    it('keeps parallel worker caches under the Vite root', async () => {
         const servers = [new ViteServer({}, config, {}), new ViteServer({}, config, {})]
         vi.mocked(createServer).mockResolvedValue({ listen: vi.fn(), close: vi.fn() } as any)
-        try {
-            await Promise.all(servers.map(server => server.start({ isolateCache: true })))
-            const [first, second] = servers.map(server => server.config.cacheDir)
-            expect(first).toBeDefined()
-            expect(second).toBeDefined()
-            expect(first).not.toBe(second)
-            for (const cache of [first!, second!]) {
-                expect(cache.endsWith(path.join('node_modules', '.vite'))).toBe(true)
-            }
-            await servers[0].close()
-            await expect(access(path.dirname(path.dirname(first!)))).rejects.toMatchObject({ code: 'ENOENT' })
-            await expect(access(path.dirname(path.dirname(second!)))).resolves.toBeUndefined()
-        } finally {
-            await Promise.all(servers.map(server => server.close()))
-        }
+        await Promise.all(servers.map((server, slot) => server.start(slot)))
+        expect(servers.map(server => server.config.cacheDir)).toEqual([
+            path.join('node_modules', '.wdio', '0', '.vite'),
+            path.join('node_modules', '.wdio', '1', '.vite')
+        ])
     })
 
     it('start with a preset', async () => {
@@ -138,7 +127,7 @@ describe('ViteServer', () => {
         }, { rootDir: __dirname } as any, {})
         const viteServer = { listen: vi.fn() }
         vi.mocked(createServer).mockResolvedValue(viteServer as any)
-        await server.start({ isolateCache: true })
+        await server.start(1)
 
         expect(viteServer.listen).toBeCalledTimes(1)
         expect(createServer).toBeCalledWith({
