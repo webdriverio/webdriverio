@@ -367,4 +367,27 @@ describe('native snapshots of awkward page sources', () => {
         const { refs } = parseNativeSource(xml, 'android')
         expect(refs[0].candidates[0].kind).toBe('indexed')
     })
+
+    describe('Android text field value', () => {
+        const editText = (attrs: string) => formatSnapshot(parseNativeSource(`<hierarchy>
+  <android.widget.EditText focusable="true" displayed="true" bounds="[0,80][200,120]" ${attrs} />
+</hierarchy>`, 'android').tree)
+
+        it('exposes typed text that the content-desc hides', () => {
+            expect(editText('content-desc="text-input" text="zq-typed-42" hint="Type something"')).toContain('- textbox "text-input" [ref=e1] value="zq-typed-42"')
+        })
+
+        it('never exposes the value of a password field', () => {
+            const out = editText('password="true" content-desc="pw" text="secret"')
+            expect(out).toContain('- textbox "pw" [ref=e1]')
+            expect(out).not.toContain('secret')
+        })
+
+        it('does not treat the hint placeholder as a value', () => {
+            expect(editText('content-desc="text-input" text="Type something" hint="Type something"')).toBe([
+                '- document',
+                '  - textbox "text-input" [ref=e1]'
+            ].join('\n'))
+        })
+    })
 })
