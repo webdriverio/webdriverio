@@ -283,6 +283,18 @@ describe('deleteCookies', () => {
             })
         })
 
+        // WebDriver BiDi only accepts a lowercase sameSite; the type also allows the Classic spelling
+        it('should send a sameSite filter in lowercase to BiDi', async () => {
+            await browser.deleteCookies({ sameSite: 'Lax' as never })
+            expect(storageDeleteCookies).toBeCalledWith({
+                filter: { sameSite: 'lax' },
+                partition: {
+                    type: 'storageKey',
+                    sourceOrigin: 'https://webdriver.io'
+                }
+            })
+        })
+
         it('should support passing an array of objects', async () => {
             await browser.deleteCookies([
                 { domain: 'foobar.com' },

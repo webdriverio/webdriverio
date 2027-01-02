@@ -74,7 +74,7 @@ export async function deleteCookies(
     }
 
     try {
-        await deleteBidiCookies(this, partition, filters)
+        await deleteBidiCookies(this, partition, filters?.map(toBidiCookieFilter))
     } catch (err) {
         log.warn(`BiDi deleteCookies failed, falling back to classic: ${(err as Error).message}`)
         await deleteCookiesClassic.call(this, getNamesForClassic(filters))
