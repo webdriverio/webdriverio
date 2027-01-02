@@ -455,13 +455,13 @@ export default class ConfigParser {
                 fileList.forEach(file => {
                     if (typeof file === 'string') {
                         // TODO: filteredFile is not a regex and thus this is a false positive
-                        if (isValidRegex(filteredFile) && file.match(filteredFile)) {
+                        if (isValidRegex(filteredFile) && decodeSpec(file).match(filteredFile)) {
                             filesToFilter.add(file)
                         }
                     } else if (Array.isArray(file)) {
                         file.forEach(subFile => {
                             // TODO: filteredFile is not a regex and thus this is a false positive
-                            if (isValidRegex(filteredFile) && subFile.match(filteredFile)) {
+                            if (isValidRegex(filteredFile) && decodeSpec(subFile).match(filteredFile)) {
                                 filesToFilter.add(subFile)
                             }
                         })
@@ -570,7 +570,7 @@ export default class ConfigParser {
      */
     filterSpecs(specs: Spec[], excludeList: string[]) {
         // a path excludes that spec only, a keyword every spec that contains it
-        const isExcluded = (spec: string) => excludeList.some((entry) => isPathEntry(entry) ? entry === spec : spec.includes(entry))
+        const isExcluded = (spec: string) => excludeList.some((entry) => isPathEntry(entry) ? entry === spec : decodeSpec(spec).includes(entry))
         const filteredSpec = specs.reduce((returnVal: Spec[], currSpec) => {
             if (Array.isArray(currSpec)) {
                 returnVal.push(currSpec.filter(specItem => !isExcluded(specItem)))
@@ -612,6 +612,21 @@ export default class ConfigParser {
  */
 function isPathEntry(entry: string) {
     return entry.includes('/') || entry.includes('\\') || entry.includes('*')
+}
+
+/**
+ * the specs are `file://` URLs, which encode spaces and non-ASCII characters: a keyword is
+ * compared with the name as the user sees it
+ */
+function decodeSpec(spec: string) {
+    if (!spec.startsWith('file://')) {
+        return spec
+    }
+    try {
+        return decodeURIComponent(spec)
+    } catch {
+        return spec
+    }
 }
 
 /**

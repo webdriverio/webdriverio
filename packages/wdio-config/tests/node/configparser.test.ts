@@ -1,7 +1,9 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
 import url from 'node:url'
 import path from 'node:path'
 
-import { vi, describe, it, expect, } from 'vitest'
+import { vi, describe, it, expect, beforeAll, afterAll } from 'vitest'
 import logger from '@wdio/logger'
 
 import ConfigParser from '../../src/node/ConfigParser.js'
@@ -1031,6 +1033,37 @@ describe('ConfigParser', () => {
 
             const specs = configParser.getSpecs()
             expect(specs).toContain(path.join(__dirname, 'configparser.test.ts'))
+        })
+    })
+
+    describe.each([
+        ['specs', ['./*.test.js']],
+        ['grouped specs', [['./*.test.js']]]
+    ])('keywords for %s on the real file system', (_, specs) => {
+        const files = ['cart.test.js', 'user login.test.js', 'логин.test.js']
+        let dir: string
+
+        beforeAll(async () => {
+            dir = await fs.mkdtemp(path.join(os.tmpdir(), 'wdio-config-'))
+            await Promise.all(files.map((file) => fs.writeFile(path.join(dir, file), '')))
+            await fs.writeFile(path.join(dir, 'wdio.conf.js'), 'export const config = { capabilities: [{}] }')
+        })
+
+        afterAll(() => fs.rm(dir, { recursive: true, force: true }))
+
+        async function getSpecNames(args: { spec?: string[], exclude?: string[] }) {
+            const configParser = new ConfigParser(path.join(dir, 'wdio.conf.js'))
+            await configParser.initialize({ specs, ...args })
+            return configParser.getSpecs().flat().map((spec) => path.basename(url.fileURLToPath(spec)))
+        }
+
+        it.each([
+            ['cart', 'cart.test.js'],
+            ['user login', 'user login.test.js'],
+            ['логин', 'логин.test.js']
+        ])('should exclude and select specs by the keyword "%s"', async (keyword, match) => {
+            expect.soft(await getSpecNames({ exclude: [keyword] })).toEqual(files.filter((file) => file !== match))
+            expect(await getSpecNames({ spec: [keyword] })).toEqual([match])
         })
     })
 
