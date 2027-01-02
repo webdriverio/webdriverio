@@ -1419,6 +1419,15 @@ describe('wdio-runner', () => {
 
             expect(browser?.overwriteCommand).toBeCalledWith(3, 2, 1)
         })
+
+        it('clears a stale _sessionInitError after a subsequent session succeeds', async () => {
+            const runner = new WDIORunner()
+            runner['_sessionInitError'] = new Error('stale init error')
+            const browser = await runner['_startSession']({} as any, {} as any)
+
+            expect(browser).toBeDefined()
+            expect(runner['_sessionInitError']).toBeUndefined()
+        })
     })
 
     describe('_shutdown', () => {
@@ -1565,6 +1574,7 @@ describe('wdio-runner', () => {
     afterEach(() => {
         vi.mocked(executeHooksWithArgs).mockClear()
         vi.mocked(attach).mockClear()
+        vi.mocked(attachMultiRemote).mockClear()
         delete process.send
     })
 })

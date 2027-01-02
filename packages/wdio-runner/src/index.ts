@@ -201,6 +201,7 @@ export default class Runner extends EventEmitter {
      * @return {Promise}                  resolves in number of failures for testrun
      */
     async run({ cid, args, specs, caps, configFile, retries }: RunParams) {
+        this._sessionInitError = undefined
         this._lateErrors = 0
         this._shutdownStarted = false
         this._endWorkerRun = undefined
@@ -609,6 +610,7 @@ export default class Runner extends EventEmitter {
             return
         }
 
+        this._sessionInitError = undefined
         return this._browser
     }
 

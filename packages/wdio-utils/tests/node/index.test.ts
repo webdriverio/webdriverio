@@ -1,6 +1,7 @@
 import fsp from 'node:fs/promises'
 import cp from 'node:child_process'
 import fs from 'node:fs'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
@@ -29,7 +30,9 @@ vi.mock('node:fs/promises', () => ({
 
 vi.mock('node:fs', () => ({
     default: {
-        createWriteStream: vi.fn()
+        createWriteStream: vi.fn(),
+        openSync: vi.fn().mockReturnValue(42),
+        closeSync: vi.fn()
     }
 }))
 
@@ -968,5 +971,361 @@ describe('startWebDriver', () => {
             await startWebDriver(options)
             expect(userDataDirArgs(options.capabilities)).toEqual([])
         })
+    })
+
+    describe('watch mode driver lifecycle', () => {
+        beforeEach(() => {
+            vi.stubEnv('WDIO_WATCH_MODE', '1')
+            vi.mocked(readline.createInterface).mockClear()
+            vi.mocked(fs.openSync).mockClear()
+            vi.mocked(fs.closeSync).mockClear()
+            vi.mocked(startSafaridriver).mockClear()
+        })
+
+        it('spawns chromedriver detached with ignored stdio and unrefs it in watch mode', async () => {
+            const unref = vi.fn()
+            const kill = vi.fn()
+            vi.mocked(cp.spawn).mockReturnValueOnce({ stdout: null, stderr: null, unref, kill } as any)
+
+            const options: any = { capabilities: { browserName: 'chrome' } }
+            await startWebDriver(options)
+
+            expect(cp.spawn).toHaveBeenCalledWith(
+                '/foo/bar/executable',
+                expect.any(Array),
+                expect.objectContaining({
+                    detached: true,
+                    windowsHide: true,
+                    stdio: 'ignore',
+                    env: expect.objectContaining({ NODE_OPTIONS: '' })
+                })
+            )
+            expect(readline.createInterface).not.toHaveBeenCalled()
+            expect(fs.createWriteStream).not.toHaveBeenCalled()
+            expect(unref).toHaveBeenCalledTimes(1)
+        })
+
+        it('redirects detached driver stdio directly to a log file descriptor when outputDir is set', async () => {
+            const unref = vi.fn()
+            vi.mocked(cp.spawn).mockReturnValueOnce({ stdout: null, stderr: null, unref } as any)
+
+            const options: any = {
+                outputDir: '/foo/bar',
+                capabilities: { browserName: 'chrome' }
+            }
+            await startWebDriver(options)
+
+            expect(fs.openSync).toHaveBeenCalledWith(expect.stringContaining('wdio-chromedriver-1234.log'), 'w')
+            expect(cp.spawn).toHaveBeenCalledWith(
+                '/foo/bar/executable',
+                expect.any(Array),
+                expect.objectContaining({
+                    detached: true,
+                    windowsHide: true,
+                    stdio: ['ignore', 42, 42]
+                })
+            )
+            expect(fs.closeSync).toHaveBeenCalledWith(42)
+            expect(fs.createWriteStream).not.toHaveBeenCalled()
+            expect(unref).toHaveBeenCalledTimes(1)
+        })
+
+        it('passes detached spawnOpts to geckodriver, edgedriver, and safaridriver in watch mode', async () => {
+            const geckoUnref = vi.fn()
+            vi.mocked(startGeckodriver).mockResolvedValueOnce({ stdout: null, stderr: null, unref: geckoUnref } as any)
+            await startWebDriver({ capabilities: { browserName: 'firefox' } } as any)
+            expect(startGeckodriver).toHaveBeenCalledWith(expect.objectContaining({
+                spawnOpts: { detached: true, windowsHide: true, stdio: 'ignore' }
+            }))
+            expect(geckoUnref).toHaveBeenCalledTimes(1)
+
+            const edgeUnref = vi.fn()
+            vi.mocked(startEdgedriver).mockResolvedValueOnce({ stdout: null, stderr: null, unref: edgeUnref } as any)
+            await startWebDriver({ capabilities: { browserName: 'edge' } } as any)
+            expect(startEdgedriver).toHaveBeenCalledWith(expect.objectContaining({
+                spawnOpts: { detached: true, windowsHide: true, stdio: 'ignore' }
+            }))
+            expect(edgeUnref).toHaveBeenCalledTimes(1)
+
+            const safariUnref = vi.fn()
+            vi.mocked(startSafaridriver).mockReturnValueOnce({ stdout: null, stderr: null, unref: safariUnref } as any)
+            await startWebDriver({ capabilities: { browserName: 'safari' } } as any)
+            expect(startSafaridriver).toHaveBeenCalledWith(expect.objectContaining({
+                spawnOpts: { detached: true, windowsHide: true, stdio: 'ignore' }
+            }))
+            expect(safariUnref).toHaveBeenCalledTimes(1)
+        })
+
+        it('kills the detached driver process if waitForPort rejects and unrefs if port wait returns false', async () => {
+            const kill = vi.fn()
+            const unref = vi.fn()
+            vi.mocked(cp.spawn).mockReturnValueOnce({ stdout: null, stderr: null, unref, kill } as any)
+            vi.mocked(waitForPort).mockRejectedValueOnce(new Error('timeout'))
+
+            await expect(startWebDriver({ capabilities: { browserName: 'chrome' } } as any))
+                .rejects.toThrow('timeout')
+            expect(kill).toHaveBeenCalledWith('SIGKILL')
+            expect(unref).not.toHaveBeenCalled()
+
+            const killSlow = vi.fn()
+            const unrefSlow = vi.fn()
+            vi.mocked(cp.spawn).mockReturnValueOnce({ stdout: null, stderr: null, unref: unrefSlow, kill: killSlow } as any)
+            vi.mocked(waitForPort).mockResolvedValueOnce(false)
+
+            await expect(startWebDriver({ capabilities: { browserName: 'chrome' } } as any))
+                .resolves.toBeDefined()
+            expect(killSlow).not.toHaveBeenCalled()
+            expect(unrefSlow).toHaveBeenCalledTimes(1)
+        })
+
+        it('enforces detached stdio over user spawnOpts while keeping other user options in watch mode', async () => {
+            const unref = vi.fn()
+            vi.mocked(cp.spawn).mockReturnValueOnce({ stdout: null, stderr: null, unref } as any)
+
+            await startWebDriver({
+                capabilities: {
+                    browserName: 'chrome',
+                    'wdio:chromedriverOptions': {
+                        spawnOpts: { stdio: 'pipe', cwd: '/custom/dir' }
+                    }
+                }
+            } as any)
+
+            expect(cp.spawn).toHaveBeenCalledWith(
+                '/foo/bar/executable',
+                expect.any(Array),
+                expect.objectContaining({
+                    cwd: '/custom/dir',
+                    detached: true,
+                    windowsHide: true,
+                    stdio: 'ignore'
+                })
+            )
+            expect(readline.createInterface).not.toHaveBeenCalled()
+            expect(unref).toHaveBeenCalledTimes(1)
+        })
+
+        it('drains driver output streams in watch mode if a launcher still returns piped stdio', async () => {
+            const stdout = {}
+            const stderr = {}
+            const unref = vi.fn()
+            vi.mocked(startGeckodriver).mockResolvedValueOnce({
+                stdout,
+                stderr,
+                unref
+            } as any)
+
+            await startWebDriver({
+                capabilities: {
+                    browserName: 'firefox',
+                    'wdio:geckodriverOptions': {
+                        spawnOpts: { stdio: 'pipe', cwd: '/gecko/dir' }
+                    }
+                }
+            } as any)
+
+            expect(startGeckodriver).toHaveBeenCalledWith(expect.objectContaining({
+                spawnOpts: { cwd: '/gecko/dir', detached: true, windowsHide: true, stdio: 'ignore' }
+            }))
+            expect(readline.createInterface).toHaveBeenCalledTimes(2)
+            expect(readline.createInterface).toHaveBeenCalledWith({ input: stdout })
+            expect(readline.createInterface).toHaveBeenCalledWith({ input: stderr })
+            expect(unref).toHaveBeenCalledTimes(1)
+        })
+
+        it('keeps a real detached driver process alive after the child worker exits and terminates it cleanly on shutdown', async () => {
+            const realFs = await vi.importActual<typeof fs>('node:fs')
+            const realOs = await vi.importActual<typeof os>('node:os')
+            const realCp = await vi.importActual<typeof cp>('node:child_process')
+            const { createRequire } = await import('node:module')
+            const { pathToFileURL } = await import('node:url')
+
+            const isWindows = process.platform === 'win32'
+            const tmpDir = realFs.mkdtempSync(path.join(realOs.tmpdir(), 'wdio-watch-driver-'))
+            const serverScript = path.join(tmpDir, 'fake-driver.mjs')
+            const driverBinary = isWindows ? path.join(tmpDir, 'fake-driver.cmd') : serverScript
+            const workerScript = path.join(tmpDir, 'watch-worker.mjs')
+
+            const isProcessAlive = (pid: number) => {
+                try {
+                    process.kill(pid, 0)
+                    return true
+                } catch (err) {
+                    return (err as NodeJS.ErrnoException).code === 'EPERM'
+                }
+            }
+
+            const waitUntilDead = async (pid: number, timeoutMs = 5_000) => {
+                const deadline = Date.now() + timeoutMs
+                while (Date.now() < deadline) {
+                    if (!isProcessAlive(pid)) {
+                        return true
+                    }
+                    await new Promise((resolve) => setTimeout(resolve, 50))
+                }
+                return !isProcessAlive(pid)
+            }
+
+            const getStatus = (targetPort: number) => new Promise<{ statusCode?: number, headers: http.IncomingHttpHeaders, body: string }>((resolve, reject) => {
+                const req = http.get({ hostname: '127.0.0.1', port: targetPort, path: '/status', timeout: 3_000 }, (res) => {
+                    let body = ''
+                    res.setEncoding('utf8')
+                    res.on('data', (chunk) => { body += chunk })
+                    res.on('end', () => resolve({ statusCode: res.statusCode, headers: res.headers, body }))
+                })
+                req.once('timeout', () => req.destroy(new Error('HTTP request timed out')))
+                req.once('error', reject)
+            })
+
+            const forceTerminatePid = (pid?: number) => {
+                if (!pid || !isProcessAlive(pid)) {
+                    return
+                }
+                if (isWindows) {
+                    realCp.spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], {
+                        stdio: 'ignore',
+                        windowsHide: true
+                    })
+                }
+                if (isProcessAlive(pid)) {
+                    try {
+                        process.kill(pid, 'SIGKILL')
+                    } catch {
+                        // already exited
+                    }
+                }
+            }
+
+            realFs.writeFileSync(serverScript, [
+                '#!/usr/bin/env node',
+                "import http from 'node:http'",
+                "const portArg = process.argv.find((arg) => arg.startsWith('--port='))",
+                "const port = Number(portArg ? portArg.slice('--port='.length) : 0)",
+                'const safetyTimer = setTimeout(() => process.exit(0), 30_000)',
+                'const server = http.createServer((req, res) => {',
+                "    if (req.url === '/status') {",
+                '        res.writeHead(200, {',
+                "            'content-type': 'application/json',",
+                "            'x-driver-pid': String(process.pid)",
+                '        })',
+                '        res.end(JSON.stringify({ value: { ready: true } }))',
+                '        return',
+                '    }',
+                '    res.writeHead(404)',
+                '    res.end()',
+                '})',
+                "server.listen(port, '127.0.0.1')",
+                'const shutdown = () => {',
+                '    clearTimeout(safetyTimer)',
+                '    server.close(() => process.exit(0))',
+                '}',
+                "process.on('SIGTERM', shutdown)",
+                "process.on('SIGINT', shutdown)",
+                ''
+            ].join('\n'), { mode: 0o755 })
+
+            if (isWindows) {
+                realFs.writeFileSync(
+                    driverBinary,
+                    '@echo off\r\n"%WDIO_TEST_NODE%" "%WDIO_TEST_DRIVER%" %*\r\n'
+                )
+            }
+
+            const startWebDriverUrl = new URL('../../src/node/startWebDriver.ts', import.meta.url).href
+            realFs.writeFileSync(workerScript, [
+                `import { startWebDriver } from ${JSON.stringify(startWebDriverUrl)}`,
+                'const options = {',
+                '    capabilities: {',
+                "        browserName: 'chrome',",
+                "        'goog:chromeOptions': { androidPackage: 'com.test.watch' },",
+                "        'wdio:chromedriverOptions': {",
+                `            binary: ${JSON.stringify(isWindows ? path.basename(driverBinary) : driverBinary)},`,
+                ...(isWindows ? [`            spawnOpts: { shell: true, cwd: ${JSON.stringify(tmpDir)} }`] : []),
+                '        }',
+                '    }',
+                '}',
+                'const driverProcess = await startWebDriver(options)',
+                "process.stdout.write(JSON.stringify({ pid: driverProcess?.pid, port: options.port }) + '\\n')",
+                ''
+            ].join('\n'))
+
+            let workerChild: ReturnType<typeof realCp.spawn> | undefined
+            let driverPid: number | undefined
+            let serverPid: number | undefined
+
+            try {
+                const tsxLoader = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href
+                const workerEnv: NodeJS.ProcessEnv = {
+                    ...process.env,
+                    PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH ?? ''}`,
+                    WDIO_WATCH_MODE: '1',
+                    WDIO_TEST_NODE: process.execPath,
+                    WDIO_TEST_DRIVER: serverScript
+                }
+                delete workerEnv.WDIO_SKIP_DRIVER_SETUP
+                delete workerEnv.NODE_OPTIONS
+
+                workerChild = realCp.spawn(
+                    process.execPath,
+                    ['--import', tsxLoader, workerScript],
+                    { env: workerEnv, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
+                )
+
+                let stdout = ''
+                let stderr = ''
+                workerChild.stdout?.on('data', (chunk: Buffer) => { stdout += chunk.toString() })
+                workerChild.stderr?.on('data', (chunk: Buffer) => { stderr += chunk.toString() })
+
+                const exitCode = await new Promise<number | null>((resolve, reject) => {
+                    const timer = setTimeout(() => reject(new Error(`Worker timed out. stdout=${stdout} stderr=${stderr}`)), 15_000)
+                    workerChild!.once('error', (err) => { clearTimeout(timer); reject(err) })
+                    workerChild!.once('exit', (code) => { clearTimeout(timer); resolve(code) })
+                })
+
+                expect(exitCode, `worker stderr: ${stderr}`).toBe(0)
+                const lastLine = stdout.trim().split(/\r?\n/).pop() || ''
+                const started = JSON.parse(lastLine) as { pid?: number, port?: number }
+                driverPid = started.pid
+                const port = started.port
+
+                expect(driverPid).toBeTypeOf('number')
+                expect(port).toBeTypeOf('number')
+                expect(isProcessAlive(driverPid!)).toBe(true)
+
+                // Verify the detached driver continues answering /status after the worker exited
+                const statusResponse = await getStatus(port!)
+                expect(statusResponse.statusCode).toBe(200)
+                const headerPid = Number(statusResponse.headers['x-driver-pid'])
+                if (Number.isInteger(headerPid) && headerPid > 0) {
+                    serverPid = headerPid
+                }
+                expect(JSON.parse(statusResponse.body)).toEqual({ value: { ready: true } })
+
+                // Shut down the detached driver cleanly and verify termination
+                if (isWindows) {
+                    forceTerminatePid(driverPid)
+                    if (serverPid && serverPid !== driverPid) {
+                        forceTerminatePid(serverPid)
+                    }
+                } else {
+                    process.kill(driverPid!, 'SIGTERM')
+                }
+
+                expect(await waitUntilDead(driverPid!)).toBe(true)
+                if (serverPid && serverPid !== driverPid) {
+                    expect(await waitUntilDead(serverPid)).toBe(true)
+                }
+                await expect(getStatus(port!)).rejects.toThrow()
+            } finally {
+                if (workerChild?.pid) {
+                    forceTerminatePid(workerChild.pid)
+                }
+                forceTerminatePid(driverPid)
+                if (serverPid && serverPid !== driverPid) {
+                    forceTerminatePid(serverPid)
+                }
+                realFs.rmSync(tmpDir, { recursive: true, force: true })
+            }
+        }, 20_000)
     })
 })
