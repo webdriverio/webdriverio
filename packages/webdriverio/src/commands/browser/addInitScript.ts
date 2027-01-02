@@ -5,6 +5,8 @@ import { deserialize } from '../../utils/bidi/index.js'
 import { getParallelContextStore } from '../../session/context.js'
 import { assertTopLevel, isBrowsingContext } from '../../session/browsingContext.js'
 
+let channelCounter = 0
+
 /**
  * Adds a script which would be evaluated in one of the following scenarios:
  *
@@ -119,14 +121,14 @@ export async function addInitScript<Payload, Arg1, Arg2, Arg3, Arg4, Arg5> (
         throw new Error('This command is only supported when automating browser using WebDriver Bidi protocol')
     }
 
-    const serializedParameters = (args || []).map((arg: unknown) => JSON.stringify(arg))
+    const serializedParameters = (args || []).map((arg: unknown) => JSON.stringify(arg) ?? 'undefined')
     const context = isBrowsingContext(this) ? this.contextId : getParallelContextStore().getStore() ?? await browser.getWindowHandle()
     const src = 'return ' + script.toString()
     const fn = `(emit) => {
         const closure = new Function(${JSON.stringify(src)})
         return closure()(${serializedParameters.length ? `${serializedParameters.join(', ')}, emit` : 'emit'})
     }`
-    const channel = btoa(fn.toString())
+    const channel = `wdio-init-script-${++channelCounter}-${Math.random().toString(36).slice(2)}`
     const result = await browser.scriptAddPreloadScript({
         functionDeclaration: fn,
         arguments: [{

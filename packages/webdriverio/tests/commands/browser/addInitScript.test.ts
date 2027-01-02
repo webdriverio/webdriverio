@@ -43,4 +43,35 @@ describe('addInitScript', () => {
 
         expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ contexts: ['main-window'] }))
     })
+
+    it('supports non-Latin1 Unicode scripts and undefined arguments', async () => {
+        const add = vi.spyOn(browser, 'scriptAddPreloadScript').mockResolvedValue({ script: 'p3' })
+
+        await browser.addInitScript(
+            (first: unknown, greeting: string, emit: (data: unknown) => void) => {
+                // 日本語 comment
+                emit([first, greeting])
+            },
+            undefined,
+            'こんにちは 🚀'
+        )
+
+        const [{ functionDeclaration }] = add.mock.lastCall!
+        const received: unknown[] = []
+        const preloadFn = new Function(`return ${functionDeclaration}`)()
+        preloadFn((payload: unknown) => received.push(payload))
+        expect(received).toEqual([[undefined, 'こんにちは 🚀']])
+    })
+
+    it('assigns distinct channels to identical init scripts', async () => {
+        const add = vi.spyOn(browser, 'scriptAddPreloadScript').mockResolvedValue({ script: 'p4' })
+        const script = () => 1
+
+        await browser.addInitScript(script)
+        const firstChannel = (add.mock.lastCall![0].arguments?.[0] as { value: { channel: string } }).value.channel
+        await browser.addInitScript(script)
+        const secondChannel = (add.mock.lastCall![0].arguments?.[0] as { value: { channel: string } }).value.channel
+
+        expect(firstChannel).not.toBe(secondChannel)
+    })
 })
