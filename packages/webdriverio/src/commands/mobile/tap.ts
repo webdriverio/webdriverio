@@ -186,8 +186,20 @@ type ExecuteTapOptions = TapOptions & { elementId?: string }
 async function executeNativeTap(browser: WebdriverIO.Browser, options?: Partial<ExecuteTapOptions>) {
     return await browser.execute(
         `mobile: ${browser.isIOS ? 'tap' : 'clickGesture'}`,
-        { ...(browser.isIOS ? { x: 0, y: 0 } : {}), ...options }
+        { ...options }
     )
+}
+
+/**
+ * XCUITest reads `x` and `y` of an element tap as an offset from the element's top-left corner, and requires both
+ */
+async function elementTapOptions(element: WebdriverIO.Element, isIOS: boolean) {
+    if (!isIOS) {
+        return { elementId: element.elementId }
+    }
+
+    const { width, height } = await element.getSize()
+    return { x: width / 2, y: height / 2, elementId: element.elementId }
 }
 
 /**
@@ -201,7 +213,7 @@ async function nativeTap(element: WebdriverIO.Element, browser: WebdriverIO.Brow
             throw new Error('no such element')
         }
 
-        return await executeNativeTap(browser, { elementId: element.elementId })
+        return await executeNativeTap(browser, await elementTapOptions(element, browser.isIOS))
     } catch (error) {
         let err = error as Error
         if (typeof error === 'string') {
@@ -222,7 +234,7 @@ async function nativeTap(element: WebdriverIO.Element, browser: WebdriverIO.Brow
         try {
             await element.scrollIntoView(scrollIntoViewOptions)
 
-            return await executeNativeTap(browser, { elementId: element.elementId })
+            return await executeNativeTap(browser, await elementTapOptions(element, browser.isIOS))
         } catch (scrollError) {
             // We don't want to overcomplicate the error handling from the scrollIntoView by providing
             // extra arguments to the scrollIntoView method. Instead, we throw a more tap user-friendly error

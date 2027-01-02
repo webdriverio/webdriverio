@@ -82,15 +82,17 @@ describe('element tap test', () => {
         })
         const elem = await browser.$('#foo')
         const clickSpy = vi.spyOn(elem, 'click').mockResolvedValue(undefined)
+        const sizeSpy = vi.spyOn(elem, 'getSize').mockResolvedValue({ width: 100, height: 40 })
 
         await elem.tap()
 
         expect(fetch).toHaveBeenCalledWith(
             expect.objectContaining({ pathname: '/session/foobar-123/execute/sync' }),
-            expect.objectContaining({ body: JSON.stringify({ script: 'mobile: tap', args: [{ x: 0, y: 0, elementId: 'some-elem-123' }] }) })
+            expect.objectContaining({ body: JSON.stringify({ script: 'mobile: tap', args: [{ x: 50, y: 20, elementId: 'some-elem-123' }] }) })
         )
 
         clickSpy.mockRestore()
+        sizeSpy.mockRestore()
     })
 
     it('should call the scrollIntoView command when the element is not in view', async () => {
@@ -116,6 +118,35 @@ describe('element tap test', () => {
         expect(nativeTapSpy).toHaveBeenCalledTimes(2)
 
         nativeTapSpy.mockRestore()
+        scrollSpy.mockRestore()
+    })
+
+    it('should call the scrollIntoView command and tap the element centre on iOS when the element is not in view', async () => {
+        const browser = await remote({
+            baseUrl: 'http://foobar.com',
+            capabilities: {
+                platformName: 'iOS',
+                mobileMode: true,
+                nativeAppMode: true,
+            } as any
+        })
+        const elem = await browser.$('#foo')
+        const nativeTapSpy = vi.spyOn(browser, 'execute')
+            .mockRejectedValueOnce(
+                new Error('no such element')
+            )
+            .mockResolvedValueOnce(undefined)
+        const sizeSpy = vi.spyOn(elem, 'getSize').mockResolvedValue({ width: 100, height: 40 })
+        const scrollSpy = vi.spyOn(elem, 'scrollIntoView').mockResolvedValue(undefined)
+
+        await elem.tap()
+
+        expect(scrollSpy).toHaveBeenCalledWith({})
+        expect(nativeTapSpy).toHaveBeenCalledTimes(2)
+        expect(nativeTapSpy).toHaveBeenNthCalledWith(2, 'mobile: tap', { x: 50, y: 20, elementId: 'some-elem-123' })
+
+        nativeTapSpy.mockRestore()
+        sizeSpy.mockRestore()
         scrollSpy.mockRestore()
     })
 
