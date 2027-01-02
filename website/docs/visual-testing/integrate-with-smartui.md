@@ -21,15 +21,9 @@ export LT_USERNAME="<your username>"
 export LT_ACCESS_KEY="<your access key>"
 ```
 
-**Install SmartUI SDK**
-
-```sh
-npm install @lambdatest/wdio-driver
-```
-
 **Configure WebdriverIO**
 
-Update your `wdio.conf.js`:
+The SmartUI hooks run on the TestMu AI grid, so no extra package is needed. Update your `wdio.conf.js`:
 
 ```javascript
 exports.config = {
@@ -39,13 +33,14 @@ exports.config = {
   capabilities: [{
     browserName: 'chrome',
     browserVersion: 'latest',
+    'wdio:enforceWebDriverClassic': true, // SmartUI hooks need WebDriver Classic
     'LT:Options': {
       platform: 'Windows 10',
       build: 'SmartUI Build',
       name: 'SmartUI Test',
-      smartUI.project: '<Your Project Name>',
-      smartUI.build: '<Your Build Name>',
-      smartUI.baseline: false
+      'smartUI.project': '<Your Project Name>',
+      'smartUI.build': '<Your Build Name>',
+      'smartUI.baseline': false
     }
   }]
 }
@@ -109,11 +104,21 @@ await browser.execute('smartui.takeScreenshot', {
 });
 ```
 
+**Ignore content that only moved**
+
+Set `'smartUI.smartIgnore': true` in `LT:Options` to ignore differences caused by elements that shifted position. The first build sets the baseline, and the comparison applies from the next build. See [Smart Ignore](https://www.testmuai.com/support/docs/smartui-smartignore/).
+
+## Troubleshooting
+
+**`ReferenceError: smartui is not defined`**
+
+The SmartUI hooks are not available in a WebDriver BiDi session, which WebdriverIO opens for Chrome by default. Add `'wdio:enforceWebDriverClassic': true` to the capability.
+
 ## Resources
 
 | Resource                                                                                          | Description                              |
 |---------------------------------------------------------------------------------------------------|------------------------------------------|
-| [Official Documentation](https://www.testmuai.com/support/docs/smart-ui-cypress/)              | SmartUI Documentation                    |
+| [Official Documentation](https://www.testmuai.com/support/docs/selenium-visual-regression/)    | SmartUI Documentation                    |
 | [SmartUI Dashboard](https://smartui.lambdatest.com/)                                              | Access your SmartUI projects and builds  |
 | [Advanced Settings](https://www.testmuai.com/support/docs/test-settings-options/)              | Configure comparison sensitivity         |
 | [Build Options](https://www.testmuai.com/support/docs/smart-ui-build-options/)                 | Advanced build configuration             |
