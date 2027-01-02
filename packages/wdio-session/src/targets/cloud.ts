@@ -33,8 +33,8 @@ interface MarkSession {
     key: string
     hostname: string
     mobile: boolean
-    app: boolean
-    browser: WebdriverIO.Browser
+    app: boolean | undefined
+    browser?: WebdriverIO.Browser
     result: SessionResult
     signal: AbortSignal
 }
@@ -65,19 +65,11 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
         tunnelPackage: 'browserstack-local',
         hub: () => ({ protocol: 'https', hostname: 'hub.browserstack.com', port: 443, path: '/wd/hub' }),
         upload: () => ({
-            url: 'https://api-cloud.browserstack.com/app-automate/upload',
+            url: `${BROWSERSTACK_APP_AUTOMATE}/upload`,
             fileField: 'file',
             appUrl: (body) => String(body.app_url || '')
         }),
-        markResult: ({ id, user, key, app, result, signal }) => fetch(
-            `${app ? 'https://api-cloud.browserstack.com/app-automate' : 'https://api.browserstack.com/automate'}/sessions/${id}.json`,
-            {
-                method: 'PUT',
-                headers: { Authorization: basicAuth(user, key), 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: statusOf(result.passed), ...(result.reason ? { reason: result.reason } : {}) }),
-                signal
-            }
-        )
+        markResult: markBrowserStack
     },
     saucelabs: {
         id: 'saucelabs',
@@ -99,7 +91,7 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
             }
         }),
         markResult: ({ id, user, key, hostname, result, signal }) => {
-            const region = /^ondemand\.(.+\.saucelabs\.com)$/.exec(hostname)?.[1]
+            const region = /^ondemand\.([a-z0-9.-]+\.saucelabs\.com)$/i.exec(hostname)?.[1]
             if (!region) {
                 throw new SessionError('NOT_SUPPORTED', `Sauce Labs result marking needs the Sauce Labs hub host (ondemand.<region>.saucelabs.com), not ${hostname}.`)
             }
@@ -162,6 +154,9 @@ const PROVIDERS: Record<CloudProviderId, Provider> = {
         }),
         markResult: async ({ id, user, key, mobile, browser, result, signal }) => {
             if (mobile) {
+                if (!browser) {
+                    throw usage('Marking a TestMu AI mobile session needs the browser object; it runs the lambda-status executor.')
+                }
                 await untilAborted(() => browser.execute(`lambda-status=${statusOf(result.passed)}`), signal)
                 return undefined
             }
@@ -195,6 +190,32 @@ function statusOf (passed: boolean) {
     return passed ? 'passed' : 'failed'
 }
 
+const BROWSERSTACK_AUTOMATE = 'https://api.browserstack.com/automate'
+const BROWSERSTACK_APP_AUTOMATE = 'https://api-cloud.browserstack.com/app-automate'
+
+async function markBrowserStack (session: MarkSession): Promise<Response> {
+    const { id, user, key, mobile, app, result, signal } = session
+    const put = (base: string) => fetch(`${base}/sessions/${id}.json`, {
+        method: 'PUT',
+        headers: { Authorization: basicAuth(user, key), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: statusOf(result.passed), ...(result.reason ? { reason: result.reason } : {}) }),
+        signal
+    })
+    if (app !== undefined) {
+        return put(app ? BROWSERSTACK_APP_AUTOMATE : BROWSERSTACK_AUTOMATE)
+    }
+    const [first, second] = mobile ? [BROWSERSTACK_APP_AUTOMATE, BROWSERSTACK_AUTOMATE] : [BROWSERSTACK_AUTOMATE, BROWSERSTACK_APP_AUTOMATE]
+    const response = await put(first)
+    if (response.status !== 404) {
+        return response
+    }
+    const fallback = await put(second)
+    if (fallback.status === 404) {
+        throw new SessionError('INTERNAL', 'session not found on Automate or App Automate')
+    }
+    return fallback
+}
+
 function isMobilePlan (plan: OpenPlan) {
     return plan.platform === 'mobile' || plan.applies.includes('M')
 }
@@ -220,8 +241,8 @@ function credentials (provider: Provider, env: NodeJS.ProcessEnv) {
     return { user, key }
 }
 
-function regionOf (provider: Provider, args: OpenArgs) {
-    const region = typeof args.region === 'string' && args.region ? args.region : 'us-west-1'
+function regionOf (provider: Provider, value: unknown) {
+    const region = typeof value === 'string' && value ? value : 'us-west-1'
     if (provider.id === 'saucelabs' && !SAUCE_REGIONS.includes(region as SauceRegion)) {
         throw usage(`Unknown Sauce Labs region "${region}".`, `Use ${SAUCE_REGIONS.join(', ')}.`)
     }
@@ -376,7 +397,7 @@ async function uploadApp (spec: UploadSpec, file: string, creds: { user: string,
 export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: NodeJS.ProcessEnv): Promise<OpenPlan> {
     const provider = providerOf(args.provider)
     const creds = credentials(provider, env)
-    const region = regionOf(provider, args)
+    const region = regionOf(provider, args.region)
     const mobile = isMobilePlan(plan)
     const caps = { ...(plan.capabilities as Record<string, unknown>) }
     stripLocalBrowserOptions(caps)
@@ -432,22 +453,10 @@ export async function applyCloudProvider (plan: OpenPlan, args: OpenArgs, env: N
 
 const MARK_RESULT_TIMEOUT_MS = 15_000
 
-export async function markCloudResult (plan: OpenPlan, browser: WebdriverIO.Browser, result: SessionResult) {
-    const provider = providerOf(plan.provider)
-    const session: MarkSession = {
-        id: browser.sessionId,
-        user: plan.remote.user ?? '',
-        key: plan.remote.key ?? '',
-        hostname: plan.remote.hostname ?? '',
-        mobile: isMobilePlan(plan),
-        app: plan.applies.includes('M'),
-        browser,
-        result,
-        signal: AbortSignal.timeout(MARK_RESULT_TIMEOUT_MS)
-    }
+async function sendMark (provider: Provider, session: Omit<MarkSession, 'signal'>) {
     let response: Response | undefined
     try {
-        response = await provider.markResult(session)
+        response = await provider.markResult({ ...session, signal: AbortSignal.timeout(MARK_RESULT_TIMEOUT_MS) })
     } catch (err) {
         if (err instanceof SessionError) {
             throw err
@@ -458,3 +467,58 @@ export async function markCloudResult (plan: OpenPlan, browser: WebdriverIO.Brow
         throw new SessionError('INTERNAL', `Marking the ${provider.id} session failed: HTTP ${response.status}`)
     }
 }
+
+export async function markCloudResult (plan: OpenPlan, browser: WebdriverIO.Browser, result: SessionResult) {
+    await sendMark(providerOf(plan.provider), {
+        id: browser.sessionId,
+        user: plan.remote.user ?? '',
+        key: plan.remote.key ?? '',
+        hostname: plan.remote.hostname ?? '',
+        mobile: isMobilePlan(plan),
+        app: plan.applies.includes('M'),
+        browser,
+        result
+    })
+}
+
+export interface CloudHub extends Hub {
+    user: string
+    key: string
+}
+
+export interface CloudHubOptions {
+    region?: string
+    mobile?: boolean
+}
+
+export interface MarkCloudSessionOptions {
+    region?: string
+    hostname?: string
+    mobile?: boolean
+    app?: boolean
+    browser?: WebdriverIO.Browser
+}
+
+export function resolveCloudHub (provider: CloudProviderId, env: NodeJS.ProcessEnv, opts: CloudHubOptions = {}): CloudHub {
+    const p = providerOf(provider)
+    const creds = credentials(p, env)
+    const region = regionOf(p, opts.region)
+    return { ...p.hub(region, Boolean(opts.mobile)), user: creds.user, key: creds.key }
+}
+
+export async function markCloudSessionResult (provider: CloudProviderId, sessionId: string, result: SessionResult, env: NodeJS.ProcessEnv, opts: MarkCloudSessionOptions = {}): Promise<void> {
+    const p = providerOf(provider)
+    const creds = credentials(p, env)
+    const mobile = Boolean(opts.mobile)
+    await sendMark(p, {
+        id: sessionId,
+        user: creds.user,
+        key: creds.key,
+        hostname: opts.hostname ?? p.hub(regionOf(p, opts.region), mobile).hostname,
+        mobile,
+        app: opts.app,
+        browser: opts.browser,
+        result
+    })
+}
+
