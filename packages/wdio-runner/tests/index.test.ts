@@ -7,7 +7,7 @@ import { describe, expect, it, vi, afterEach, beforeEach, onTestFinished } from 
 import { executeHooksWithArgs, initializePlugin } from '@wdio/utils'
 import { ConfigParser } from '@wdio/config/node'
 import type { Instances } from 'webdriverio'
-import { attach, PARALLEL_CONTEXT_STORE_KEY } from 'webdriverio'
+import { attach, attachMultiRemote, PARALLEL_CONTEXT_STORE_KEY } from 'webdriverio'
 import { _setGlobal } from '@wdio/globals'
 import { setDefaultOptions, SnapshotService, SoftAssertionService } from 'expect-webdriverio'
 
@@ -158,6 +158,53 @@ describe('wdio-runner', () => {
             expect(instances.foo.sessionId).toBeUndefined()
             expect(instances.bar.sessionId).toBeUndefined()
             expect(executeHooksWithArgs).toBeCalledWith('afterSession', [], expect.any(Array))
+        })
+
+        it('should attach to the multi-remote sessions of a watch run to delete them', async () => {
+            const instances: Record<string, { sessionId?: string, deleteSession: () => Promise<void> }> = {
+                foo: { sessionId: '123', deleteSession: vi.fn() },
+                bar: { sessionId: '456', deleteSession: vi.fn() }
+            }
+            vi.mocked(attachMultiRemote).mockResolvedValueOnce({
+                instances: ['foo', 'bar'],
+                getInstance: (name: string) => instances[name]
+            } as unknown as MultiRemoteBrowserObject)
+            const runner = new WDIORunner()
+
+            await runner.endSession({
+                args: {
+                    config: { hostname: 'localhost' },
+                    capabilities: {
+                        foo: { capabilities: { browserName: 'chrome' } },
+                        bar: { capabilities: { browserName: 'firefox' } },
+                        excluded: { capabilities: { browserName: 'chrome', 'wdio:exclude': ['./foo.test.js'] } }
+                    },
+                    watch: true,
+                    isMultiRemote: true,
+                    instances: { foo: { sessionId: '123', port: 1 }, bar: { sessionId: '456', port: 2 } }
+                }
+            })
+
+            expect(attachMultiRemote).toBeCalledWith({
+                foo: expect.objectContaining({ sessionId: '123', hostname: 'localhost', port: 1 }),
+                bar: expect.objectContaining({ sessionId: '456', hostname: 'localhost', port: 2 })
+            }, expect.any(Object))
+            expect(instances.foo.deleteSession).toBeCalledTimes(1)
+            expect(instances.bar.deleteSession).toBeCalledTimes(1)
+            expect(executeHooksWithArgs).not.toBeCalled()
+        })
+
+        it('should delete the session of a watch run without a loaded config', async () => {
+            const deleteSession = vi.fn()
+            vi.mocked(attach).mockResolvedValueOnce({ sessionId: '123', deleteSession } as any)
+            const runner = new WDIORunner()
+
+            await runner.endSession({
+                args: { config: { sessionId: '123' }, capabilities: { browserName: 'chrome' }, watch: true }
+            })
+
+            expect(deleteSession).toBeCalledTimes(1)
+            expect(executeHooksWithArgs).not.toBeCalled()
         })
     })
 

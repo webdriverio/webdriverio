@@ -153,12 +153,20 @@ function getMultiRemoteAttachOptions (
                 `No session to attach to for multi-remote instance "${browserName}", sessions given for: ${Object.keys(instances).join(', ') || 'none'}`
             )
         }
+        const { driverPid, ...connection } = session
         const instanceConfig = deepmerge(baseConfig, instanceCaps)
         /**
          * `reloadSession` requests the new session with these
          */
         const requestedCapabilities = instanceConfig.capabilities
-        const params = { ...instanceConfig, requestedCapabilities, ...session } as AttachOptions
+        /**
+         * `deleteSession` stops the driver that has this pid, as it does for a single
+         * session, which attaches with the capabilities the driver returned
+         */
+        const capabilities = driverPid
+            ? { ...instanceConfig.capabilities, 'wdio:driverPID': driverPid }
+            : instanceConfig.capabilities
+        const params = { ...instanceConfig, capabilities, requestedCapabilities, ...connection } as AttachOptions
         return [browserName, { ...params, options: params }]
     }))
 }
@@ -181,10 +189,15 @@ type BrowserData = {
     port: number
     path: string
     queryParams: Record<string, string>
+    /**
+     * pid of the driver that WebdriverIO started for the session
+     */
+    driverPid: number
 }
 
 /**
- * Gets { sessionId, protocol, hostname, port, path, queryParams } of every MultiRemote instance
+ * Gets { sessionId, protocol, hostname, port, path, queryParams } of every MultiRemote instance,
+ * and `driverPid` if WebdriverIO started its driver
  * @param {object} browser browser
  * @param {boolean} isMultiRemote isMultiRemote
  * @return {object}
@@ -201,9 +214,10 @@ export function getInstancesData (
     const instances: Record<string, Partial<BrowserData>> = {}
     multiRemoteBrowser.instances.forEach((browserName: string) => {
         const { protocol, hostname, port, path, queryParams } = multiRemoteBrowser.getInstance(browserName).options
-        const { sessionId } = multiRemoteBrowser.getInstance(browserName)
+        const { sessionId, capabilities } = multiRemoteBrowser.getInstance(browserName)
+        const driverPid = (capabilities as WebdriverIO.Capabilities | undefined)?.['wdio:driverPID']
 
-        instances[browserName] = { sessionId, protocol, hostname, port, path, queryParams }
+        instances[browserName] = { sessionId, protocol, hostname, port, path, queryParams, ...(driverPid ? { driverPid } : {}) }
     })
 
     return instances
