@@ -124,7 +124,7 @@ If you are using the WDIO testrunner, download and configure the [`@wdio/testing
 
 The only requirement is to set the `user` and `key` in your config (either exported by `wdio.conf.js` or passed into `webdriverio.remote(...)`) to your TestMu AI account username and access key.
 
-You can also pass in any optional [supported capabilities](https://www.testmuai.com/capabilities-generator/) as a key/value in the capabilities for any browser. If you set `visual` to `true` it will record a screencast of the session, which might be helpful.
+You can also pass in any optional [supported capabilities](https://www.testmuai.com/capabilities-generator/) as a key/value in the capabilities for any browser. Sessions are recorded as video by default (`video`). If you set `visual` to `true`, it also captures a screenshot at each command, which might be helpful.
 
 ### Tunnel for local testing
 
@@ -143,7 +143,7 @@ If you want to add Local Testing in Travis, you have to start it by yourself.
 The following script will download and start it in the background. You should run this in Travis before starting the tests.
 
 ```sh
-wget http://downloads.lambdatest.com/tunnel/linux/64bit/LT_Linux.zip
+wget https://downloads.lambdatest.com/tunnel/v3/linux/64bit/LT_Linux.zip
 unzip LT_Linux.zip
 ./LT -user $LT_USERNAME -key $LT_ACCESS_KEY -cui &
 sleep 3
