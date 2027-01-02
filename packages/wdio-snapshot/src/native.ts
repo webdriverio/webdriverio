@@ -160,6 +160,7 @@ const ANDROID_ROLES: Record<string, string> = {
 const IOS_ROLES: Record<string, string> = {
     Button: 'button',
     Link: 'link',
+    MenuItem: 'menuitem',
     TextField: 'textbox',
     SecureTextField: 'textbox',
     TextView: 'textbox',
@@ -350,39 +351,43 @@ interface BuildContext {
     hiddenCounts: Map<string, number>
 }
 
-function build (xml: XmlNode, ctx: BuildContext): Built | undefined {
+/** an explicitly visible node under a hidden ancestor, e.g. a menu inside a hidden XCUITest window */
+function revealed (xml: XmlNode) {
+    return xml.attrs.visible === 'true' && !hidden(xml.attrs, boundsOf(xml.attrs))
+}
+
+function dropHidden (xml: XmlNode, ctx: BuildContext): Built[] {
+    // count the dropped node: a candidate that matches a visible element must
+    // know about twins that sit inside a dropped container, or it would be
+    // offered as unique while matching several elements
+    const position = ctx.indexed.get(xml)
+    if (position) {
+        const tagged = nativeCandidates(selectorInfo(ctx.platform, xml.name, xml.attrs, nameOf(ctx.platform, xml.name, xml.attrs)))
+        for (const key of new Set([...tagged.map((candidate) => candidate.selector), ...position.matches])) {
+            ctx.hiddenCounts.set(key, (ctx.hiddenCounts.get(key) || 0) + 1)
+        }
+    }
+    return xml.children.flatMap((child) => (revealed(child) ? build(child, ctx) : dropHidden(child, ctx)))
+}
+
+function build (xml: XmlNode, ctx: BuildContext): Built[] {
     const { platform } = ctx
     if (isStructural(xml)) {
-        const children = xml.children.map((child) => build(child, ctx)).filter((child): child is Built => Boolean(child))
-        return {
+        const children = xml.children.flatMap((child) => build(child, ctx))
+        return [{
             node: { role: 'document', children: children.map((child) => child.node) },
             refs: children.flatMap((child) => child.refs),
             located: children.flatMap((child) => child.located)
-        }
+        }]
     }
     const box = boundsOf(xml.attrs)
     const skip = hidden(xml.attrs, box)
     if (skip && !ctx.all) {
-        // count the skipped node and every hidden descendant: a candidate that
-        // matches a visible element must know about twins that sit inside a
-        // hidden container, or it would be offered as unique while matching
-        // several elements
-        const countHidden = (node: XmlNode) => {
-            const position = ctx.indexed.get(node)
-            if (position) {
-                const tagged = nativeCandidates(selectorInfo(platform, node.name, node.attrs, nameOf(platform, node.name, node.attrs)))
-                for (const key of new Set([...tagged.map((candidate) => candidate.selector), ...position.matches])) {
-                    ctx.hiddenCounts.set(key, (ctx.hiddenCounts.get(key) || 0) + 1)
-                }
-            }
-            node.children.forEach(countHidden)
-        }
-        countHidden(xml)
-        return undefined
+        return dropHidden(xml, ctx)
     }
     const role = roleOf(platform, xml.name, xml.attrs)
     const name = nameOf(platform, xml.name, xml.attrs)
-    const children = xml.children.map((child) => build(child, ctx)).filter((child): child is Built => Boolean(child))
+    const children = xml.children.flatMap((child) => build(child, ctx))
     const node: SnapshotNode = {
         role,
         ...(name ? { name } : {}),
@@ -402,7 +407,7 @@ function build (xml: XmlNode, ctx: BuildContext): Built | undefined {
     }
     const position = ctx.indexed.get(xml)!
     located.push({ node, candidates: tagged.map((candidate) => candidate.selector), matches: position.matches, fallback: position.selector })
-    return { node, refs, located }
+    return [{ node, refs, located }]
 }
 
 export interface ParsedNative {
@@ -422,9 +427,9 @@ export function parseNativeSource (xml: string, platform: NativePlatform, opts: 
         indexed: indexedSelectors(root, platform),
         hiddenCounts: new Map<string, number>()
     }
-    const built = build(root, ctx)
-    const tree = built?.node || { role: 'document' }
-    const located = built?.located || []
+    const tops = build(root, ctx)
+    const tree: SnapshotNode = tops.length === 1 ? tops[0].node : { role: 'document', children: tops.map((top) => top.node) }
+    const located = tops.flatMap((top) => top.located)
     const counts = new Map<string, number>()
     for (const { candidates, matches } of located) {
         for (const candidate of new Set([...candidates, ...matches])) {
@@ -435,7 +440,7 @@ export function parseNativeSource (xml: string, platform: NativePlatform, opts: 
         counts.set(key, (counts.get(key) || 0) + n)
     }
     const fallbacks = new Map(located.flatMap(({ node, fallback }) => node.ref ? [[node.ref, fallback] as const] : []))
-    const refs = (built?.refs || []).map((ref) => {
+    const refs = tops.flatMap((top) => top.refs).map((ref) => {
         const unique = ref.candidates.filter((candidate) => counts.get(candidate.selector) === 1)
         const indexed: SnapshotCandidate = { kind: 'indexed', selector: fallbacks.get(ref.id)! }
         return { ...ref, candidates: unique.length ? unique : [indexed] }
