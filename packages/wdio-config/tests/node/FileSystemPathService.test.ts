@@ -71,7 +71,11 @@ describe('FileSystemPathService', () => {
             vi.mocked(globSync).mockReturnValue(['glob result'])
             const svc = new FileSystemPathService()
             expect(svc.glob('globtrotter', '/foo/bar')).toEqual(['glob result'])
-            expect(globSync).toHaveBeenCalledWith('globtrotter', { cwd: '/foo/bar', matchBase: true })
+            expect(globSync).toHaveBeenCalledWith('globtrotter', {
+                cwd: '/foo/bar',
+                matchBase: true,
+                windowsPathsNoEscape: process.platform === 'win32'
+            })
         })
         it('should process file name with []', function () {
             vi.mocked(globSync).mockReturnValue([])
