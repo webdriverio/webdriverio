@@ -54,4 +54,10 @@ describe('renderResourcesPage', () => {
         expect(page).toContain('- foo')
         expect(page).not.toContain('# Awesome')
     })
+
+    it('drops the links back to the contents list, which the page does not keep', () => {
+        const page = renderResourcesPage('# Awesome\n## Contents\n- [Ecosystem](#webdriverio-ecosystem)\n## WebdriverIO Ecosystem\n- foo\n\n[Back to top](#contents)\n')
+        expect(page).not.toContain('#contents')
+        expect(page).toContain('- foo')
+    })
 })

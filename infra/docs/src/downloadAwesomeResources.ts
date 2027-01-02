@@ -10,6 +10,8 @@ export interface AwesomeResourcesOptions {
 export function renderResourcesPage(content: string) {
     let lines = content.split(/\n/)
     lines = lines.slice(lines.findIndex((line) => line.includes('WebdriverIO Ecosystem')))
+        // the contents list above the ecosystem heading is not on the page
+        .filter((line) => line.trim() !== '[Back to top](#contents)')
     return `---
 id: resources
 title: Resources
