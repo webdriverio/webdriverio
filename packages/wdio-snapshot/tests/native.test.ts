@@ -42,6 +42,50 @@ describe('native snapshots', () => {
         expect(text('ios.xml', 'ios', { all: true })).toContain('[hidden]')
     })
 
+    it('keeps a visible menu under a hidden window', () => {
+        const parsed = parseNativeSource(`<AppiumAUT>
+  <XCUIElementTypeApplication type="XCUIElementTypeApplication" name="App" visible="true" accessible="false" x="0" y="0" width="393" height="852">
+    <XCUIElementTypeWindow type="XCUIElementTypeWindow" visible="false" accessible="false" x="0" y="0" width="393" height="852">
+      <XCUIElementTypeOther type="XCUIElementTypeOther" visible="false" accessible="false" x="0" y="0" width="393" height="852">
+        <XCUIElementTypeOther type="XCUIElementTypeOther" visible="true" accessible="false" x="16" y="161" width="255" height="48">
+          <XCUIElementTypeCollectionView type="XCUIElementTypeCollectionView" visible="true" accessible="false" x="16" y="161" width="255" height="48">
+            <XCUIElementTypeMenuItem type="XCUIElementTypeMenuItem" name="Select All" label="Select All" visible="true" accessible="true" x="91" y="161" width="97" height="48"/>
+            <XCUIElementTypeMenuItem type="XCUIElementTypeMenuItem" name="AutoFill" label="AutoFill" visible="true" accessible="true" x="187" y="161" width="84" height="48"/>
+          </XCUIElementTypeCollectionView>
+        </XCUIElementTypeOther>
+      </XCUIElementTypeOther>
+    </XCUIElementTypeWindow>
+  </XCUIElementTypeApplication>
+</AppiumAUT>`, 'ios')
+        expect(formatSnapshot(parsed.tree, {})).toBe([
+            '- document',
+            '  - application "App"',
+            '    - group',
+            '      - list',
+            '        - menuitem "Select All" [ref=e1]',
+            '        - menuitem "AutoFill" [ref=e2]'
+        ].join('\n'))
+    })
+
+    it('prunes a hidden subtree that has no visible descendant', () => {
+        const parsed = parseNativeSource(`<AppiumAUT>
+  <XCUIElementTypeApplication type="XCUIElementTypeApplication" name="App" visible="true" accessible="false" x="0" y="0" width="393" height="852">
+    <XCUIElementTypeWindow type="XCUIElementTypeWindow" visible="false" accessible="false" x="0" y="0" width="393" height="852">
+      <XCUIElementTypeButton type="XCUIElementTypeButton" name="Ghost" visible="false" accessible="true" x="0" y="0" width="50" height="50"/>
+      <XCUIElementTypeOther type="XCUIElementTypeOther" visible="false" accessible="false" x="0" y="0" width="393" height="852">
+        <XCUIElementTypeButton type="XCUIElementTypeButton" name="Inner" visible="false" accessible="true" x="0" y="0" width="50" height="50"/>
+      </XCUIElementTypeOther>
+    </XCUIElementTypeWindow>
+    <XCUIElementTypeButton type="XCUIElementTypeButton" name="Save" visible="true" accessible="true" x="0" y="100" width="80" height="40"/>
+  </XCUIElementTypeApplication>
+</AppiumAUT>`, 'ios')
+        expect(formatSnapshot(parsed.tree, {})).toBe([
+            '- document',
+            '  - application "App"',
+            '    - button "Save" [ref=e1]'
+        ].join('\n'))
+    })
+
     it('maps a Mac2 page source', () => {
         expect(text('mac2.xml', 'mac')).toBe([
             '- document',
