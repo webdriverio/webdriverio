@@ -7,7 +7,7 @@ import type { Session } from '../src/session.js'
 
 const tree = { role: 'document', name: 'Shop', children: [{ role: 'button', name: 'Pay', ref: 'e1', interactive: true }] }
 
-function fakeSession (opts: { isWeb?: boolean, applies?: string[] } = {}) {
+function fakeSession (opts: { isWeb?: boolean, applies?: string[], isMobile?: boolean, isNativeContext?: boolean } = {}) {
     const settleCalls: unknown[][] = []
     const url = { current: 'https://shop.test/' }
     const held = { current: undefined as unknown }
@@ -29,7 +29,7 @@ function fakeSession (opts: { isWeb?: boolean, applies?: string[] } = {}) {
         refs: new RefRegistry(),
         settledKey: undefined as string | undefined,
         get: (key: string) => held.current && key === 'activeContext' ? held.current : undefined,
-        browser: { execute }
+        browser: { execute, isMobile: opts.isMobile, isNativeContext: opts.isNativeContext }
     } as unknown as Session
     return { session, settleCalls, url, held, origin }
 }
@@ -99,7 +99,7 @@ describe('settling a fresh page before a snapshot', () => {
     })
 
     it('does not wait in a native session', async () => {
-        const { session, settleCalls } = fakeSession({ isWeb: false, applies: ['M'] })
+        const { session, settleCalls } = fakeSession({ isWeb: false, applies: ['M'], isMobile: true, isNativeContext: true })
         await takeSnapshot(session).catch(() => undefined)
         expect(settleCalls).toHaveLength(0)
     })
