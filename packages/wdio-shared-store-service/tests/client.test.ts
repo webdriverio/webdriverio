@@ -163,6 +163,11 @@ describe('client', () => {
                 vi.mocked(fetch).mockRejectedValue({ message: 'getError' })
                 await expect(() => getValueFromPool('foo')).rejects.toThrowError('getError')
             })
+
+            it('should include the HTTP status if there is no error body', async () => {
+                vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }))
+                await expect(getValueFromPool('foo')).rejects.toThrow('Shared store server returned HTTP 503')
+            })
         })
     })
 
