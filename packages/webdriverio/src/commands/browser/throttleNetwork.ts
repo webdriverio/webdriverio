@@ -5,7 +5,7 @@
  *
  * There are many presets available with default configurations for ease of use.
  * They are `offline`, `GPRS`, `Regular2G`, `Good2G`, `Regular3G`, `Good3G`,
- * `Regular4G`, `DSL`, `WiFi`, `online`.
+ * `Regular4G`, `DSL`, `WiFi`, `online`. Use `online` to remove the throttling again.
  *
  * You can see the values for these presets [in the source code](https://github.com/webdriverio/webdriverio/blob/6824e4eb118a8d20685f12f4bc42f13fd56f8a25/packages/webdriverio/src/commands/browser/throttleNetwork.js#L29).
  *
@@ -51,9 +51,18 @@
 import { getBrowserObject } from '@wdio/utils'
 import logger from '@wdio/logger'
 import { assertNotInParallelScope } from '../../utils/parallelGuard.js'
+import type { CDPSession, Target } from 'puppeteer-core'
 import type { ThrottleOptions } from '../../types.js'
 
 const log = logger('webdriverio:throttleNetwork')
+
+/**
+ * Network conditions stay active for as long as the CDP session that set them.
+ * Conditions sent on a second session don't replace them, so the browser would
+ * stay offline or slow. Keep one session per target and send every change on it.
+ * The promise is stored so that calls at the same time share the session too.
+ */
+const throttleSessions = new WeakMap<Target, Promise<CDPSession>>()
 
 const NETWORK_PRESETS = {
     'offline': {
@@ -120,6 +129,18 @@ const NETWORK_PRESETS = {
 
 const NETWORK_PRESET_TYPES = Object.keys(NETWORK_PRESETS)
 
+async function getThrottleSession (target: Target): Promise<CDPSession> {
+    const session = throttleSessions.get(target) ?? target.createCDPSession()
+    throttleSessions.set(target, session)
+    try {
+        return await session
+    } catch (err) {
+        // let the next call try again
+        throttleSessions.delete(target)
+        throw err
+    }
+}
+
 export async function throttleNetwork (
     this: WebdriverIO.Browser,
     params: ThrottleOptions
@@ -166,7 +187,7 @@ export async function throttleNetwork (
         ? NETWORK_PRESETS[params]
         : params
 
-    const client = await pages[0].target().createCDPSession()
+    const client = await getThrottleSession(pages[0].target())
 
     // Set throttling property
     await client.send('Network.emulateNetworkConditions', conditions)
@@ -186,7 +207,7 @@ export async function throttleNetwork (
 
     for (const serviceWorker of serviceWorkers) {
         try {
-            const serviceWorkerClient = await serviceWorker.createCDPSession()
+            const serviceWorkerClient = await getThrottleSession(serviceWorker)
             await serviceWorkerClient.send('Network.enable')
             await serviceWorkerClient.send('Network.emulateNetworkConditions', conditions)
         } catch {
