@@ -25,6 +25,33 @@ function pidsUsing (needle: string) {
     return found
 }
 
+function createElectronProject (): Project {
+    const project = createProject('electron')
+    const e2eModules = path.resolve(__dirname, '..', 'node_modules')
+    const nm = path.join(project.dir, 'node_modules')
+    fs.mkdirSync(path.join(nm, '.bin'), { recursive: true })
+    fs.mkdirSync(path.join(nm, '@wdio'), { recursive: true })
+    const electronPkg = fs.realpathSync(path.join(e2eModules, 'electron'))
+    fs.symlinkSync(electronPkg, path.join(nm, 'electron'))
+    /**
+     * `@wdio/electron-service` launches `node_modules/.bin/electron`. The
+     * published shim computes paths from `$0`, which breaks when that
+     * path is a symlink, so this project gets a shim that execs the
+     * real binary.
+     */
+    const bin = path.join(nm, '.bin', 'electron')
+    fs.writeFileSync(bin, `#!/bin/sh\nexec ${JSON.stringify(path.join(electronPkg, 'dist', 'electron'))} "$@"\n`)
+    fs.chmodSync(bin, 0o755)
+    const visual = path.resolve(__dirname, '..', '..', 'packages', 'wdio-session', 'node_modules', '@wdio', 'visual-service')
+    fs.symlinkSync(visual, path.join(nm, '@wdio', 'visual-service'))
+    fs.writeFileSync(path.join(project.dir, 'package.json'), JSON.stringify({
+        name: 'electron-session-e2e',
+        private: true,
+        dependencies: { electron: '44.4.5' }
+    }))
+    return project
+}
+
 describe('wdio session electron', () => {
     let project: Project
     const app = path.join(FIXTURES, 'electron-app', 'main.js')
@@ -36,29 +63,7 @@ describe('wdio session electron', () => {
     }
 
     beforeAll(async () => {
-        project = createProject('electron')
-        const e2eModules = path.resolve(__dirname, '..', 'node_modules')
-        const nm = path.join(project.dir, 'node_modules')
-        fs.mkdirSync(path.join(nm, '.bin'), { recursive: true })
-        fs.mkdirSync(path.join(nm, '@wdio'), { recursive: true })
-        const electronPkg = fs.realpathSync(path.join(e2eModules, 'electron'))
-        fs.symlinkSync(electronPkg, path.join(nm, 'electron'))
-        /**
-         * `@wdio/electron-service` launches `node_modules/.bin/electron`. The
-         * published shim computes paths from `$0`, which breaks when that
-         * path is a symlink, so this project gets a shim that execs the
-         * real binary.
-         */
-        const bin = path.join(nm, '.bin', 'electron')
-        fs.writeFileSync(bin, `#!/bin/sh\nexec ${JSON.stringify(path.join(electronPkg, 'dist', 'electron'))} "$@"\n`)
-        fs.chmodSync(bin, 0o755)
-        const visual = path.resolve(__dirname, '..', '..', 'packages', 'wdio-session', 'node_modules', '@wdio', 'visual-service')
-        fs.symlinkSync(visual, path.join(nm, '@wdio', 'visual-service'))
-        fs.writeFileSync(path.join(project.dir, 'package.json'), JSON.stringify({
-            name: 'electron-session-e2e',
-            private: true,
-            dependencies: { electron: '44.4.5' }
-        }))
+        project = createElectronProject()
         const opened = await project.run([
             'open', 'electron', app,
             // GitHub-hosted Linux rejects the Electron sandbox and exits Chrome immediately.
@@ -101,5 +106,32 @@ describe('wdio session electron', () => {
         await run('close')
         const gone = await waitFor(() => pidsUsing(app).filter(isAlive).length === 0, 15_000)
         expect(gone, `electron still running: ${pidsUsing(app).filter(isAlive).join(',')}`).toBe(true)
+    }, 180_000)
+})
+
+describe('wdio session electron from capabilities', () => {
+    let project: Project
+    const app = path.join(FIXTURES, 'electron-app', 'main.js')
+
+    beforeAll(() => {
+        project = createElectronProject()
+    })
+
+    afterAll(async () => {
+        await project?.cleanup()
+    })
+
+    it('opens the entry point from --capabilities and snapshots it', async () => {
+        const opened = await project.run([
+            'open', 'electron',
+            '--capabilities', JSON.stringify({ 'wdio:electronServiceOptions': { appEntryPoint: app } }),
+            '--app-arg=--no-sandbox',
+            '--app-arg=--disable-dev-shm-usage'
+        ], { timeout: 120_000 })
+        expect(opened.code, `${opened.stderr}\n${opened.stdout}`).toBe(0)
+        const snapshot = await project.run(['snapshot', '--interactive'], { timeout: 120_000 })
+        expect(snapshot.code, `${snapshot.stderr}\n${snapshot.stdout}`).toBe(0)
+        expect(snapshot.stdout).toContain('button "Increment"')
+        await project.run(['close'], { timeout: 120_000 })
     }, 180_000)
 })

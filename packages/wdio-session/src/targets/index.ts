@@ -8,7 +8,7 @@ import { parseDuration } from '../daemon/events.js'
 import { BROWSER_TARGETS, browserPlan, type BrowserTarget } from './browser.js'
 import { applyCloudProvider } from './cloud.js'
 import { configPlan } from './config.js'
-import { electronPlan } from './electron.js'
+import { absolutizeElectronPaths, electronPlan } from './electron.js'
 import { MOBILE_SESSION_START_TIMEOUT, appiumTargetPlan, assertMobileApp, assertRemoteApp, hasAppSource } from './mobile.js'
 import { deepMerge, parseCapabilitiesFlag, parseRemoteUrl, toArray, type OpenArgs } from './utils.js'
 import { nativeWebviewPlan } from './webview.js'
@@ -138,6 +138,9 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
     }
     if (Object.keys(extra).length) {
         plan.capabilities = deepMerge(plan.capabilities as Record<string, unknown>, extra) as OpenPlan['capabilities']
+        if (target === 'electron') {
+            plan.capabilities = absolutizeElectronPaths(plan.capabilities as Record<string, unknown>, ctx.cwd) as OpenPlan['capabilities']
+        }
     }
     if (plan.bidi === false) {
         (plan.capabilities as Record<string, unknown>).webSocketUrl = false

@@ -65,6 +65,7 @@ export interface DriverPlan {
 }
 
 export interface ElectronPlan {
+    rootDir?: string
     appBinaryPath?: string
     appEntryPoint?: string
     appArgs: string[]
