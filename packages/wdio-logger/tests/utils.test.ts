@@ -208,5 +208,31 @@ describe('wdio-logger utils', () => {
 
             expect(maskedValue).toEqual('**MASKED**\n')
         })
+
+        it('should mask the captured value rather than an earlier identical substring', () => {
+            expect(mask('password=password', [/password=([^ ]*)/])).toEqual('password=**MASKED**')
+            expect(mask('--key=same --key=same', [/--key=([^ ]*)/g])).toEqual('--key=**MASKED** --key=**MASKED**')
+        })
+
+        it('should handle named capturing groups without corrupting text with match offsets', () => {
+            expect(mask('prefix --key7=secret', [/--key7=(?<val>[^ ]*)/])).toEqual('prefix --key7=**MASKED**')
+        })
+
+        it('should skip unmatched optional capturing groups', () => {
+            expect(mask('undefined=abc', [/(?:foo=(bar)|undefined=(abc))/])).toEqual('undefined=**MASKED**')
+        })
+
+        it('should not prepend a mask for empty capturing groups', () => {
+            expect(mask('--key= after', [/--key=([^ ]*)/])).toEqual('--key= after')
+        })
+
+        it('should handle nested capturing groups cleanly', () => {
+            expect(mask('--key=secret_123', [/--key=((secret)_(\d+))/])).toEqual('--key=**MASKED**')
+        })
+
+        it('should not hang on zero-length matches with global unicode patterns and astral characters', () => {
+            expect(mask('😀', [/a*/gu])).toEqual('😀')
+            expect(mask('a😀a', [/a*/gu])).toEqual('**MASKED**😀**MASKED**')
+        })
     })
 })

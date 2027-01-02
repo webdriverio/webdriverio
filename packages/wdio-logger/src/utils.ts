@@ -40,6 +40,54 @@ export const parseMaskingPatterns = (maskingRegexString: string | undefined) => 
     }).filter((regex) => regex !== undefined)
 }
 
+const maskPattern = (text: string, maskingRegex: RegExp): string => {
+    const flags = maskingRegex.flags.includes('d') ? maskingRegex.flags : `${maskingRegex.flags}d`
+    const regex = new RegExp(maskingRegex.source, flags)
+    const ranges: [number, number][] = []
+
+    let match: RegExpExecArray | null
+    while ((match = regex.exec(text)) !== null) {
+        const { indices } = match
+        if (!indices) {
+            break
+        }
+
+        const spans = indices.length === 1 ? indices : indices.slice(1)
+        for (const span of spans) {
+            if (span && span[0] < span[1]) {
+                ranges.push(span)
+            }
+        }
+
+        if (!regex.global) {
+            break
+        }
+
+        if (match[0].length === 0) {
+            const isUnicode = regex.unicode || regex.flags.includes('v')
+            regex.lastIndex += isUnicode && (text.codePointAt(regex.lastIndex) ?? 0) > 0xffff ? 2 : 1
+        }
+    }
+
+    if (ranges.length === 0) {
+        return text
+    }
+
+    ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1])
+
+    let result = ''
+    let cursor = 0
+    for (const [start, end] of ranges) {
+        if (end <= cursor) {
+            continue
+        }
+        result += text.slice(cursor, Math.max(start, cursor)) + SENSITIVE_DATA_REPLACER
+        cursor = end
+    }
+
+    return result + text.slice(cursor)
+}
+
 /**
  * Masks sensitive data in a string using the provided masking patterns.
  *
@@ -54,29 +102,8 @@ export const mask = (text: string, maskingPatterns: RegExp[] | undefined) => {
     if (!maskingPatterns) { return text }
 
     const endsWithNewline = text.endsWith('\n')
-    let maskedText = text
-    maskingPatterns.forEach((maskingRegex) => {
-
-        // Replace the whole match when no capturing groups or each capturing group
-        maskedText = maskedText.replace(maskingRegex, (fullMatch, ...capturedGroupsAndMore) => {
-            const capturedGroups = capturedGroupsAndMore.slice(0, capturedGroupsAndMore.length - 2)
-
-            if (capturedGroups.length === 0) {
-                return SENSITIVE_DATA_REPLACER
-            }
-
-            let matchedMaskedText = fullMatch
-            capturedGroups.forEach((group) => {
-                matchedMaskedText = matchedMaskedText.replace(group, SENSITIVE_DATA_REPLACER )
-            })
-            return matchedMaskedText
-        })
-    })
+    const maskedText = maskingPatterns.reduce(maskPattern, text)
 
     // Ensure a trailing newline is preserved if present in the original text
-    if (endsWithNewline && !maskedText.endsWith('\n')) {
-        maskedText += '\n'
-    }
-
-    return maskedText
+    return endsWithNewline && !maskedText.endsWith('\n') ? `${maskedText}\n` : maskedText
 }
