@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ELEMENT_KEY } from 'webdriver'
 import type * as WdioUtils from '@wdio/utils'
 
@@ -8,6 +8,8 @@ import type * as WdioUtils from '@wdio/utils'
 const mockGetShadowElementsByContextId = vi.fn()
 const mockForgetNode = vi.fn()
 const mockGetCurrentContext = vi.fn()
+const mockIsSwitchedWindow = vi.fn().mockReturnValue(false)
+const mockClearSwitchedWindow = vi.fn()
 
 vi.mock('@wdio/utils', async (importOriginal) => {
     const orig = await importOriginal<WdioUtils>()
@@ -28,6 +30,8 @@ vi.mock('../../src/session/shadowRoot.js', () => ({
 vi.mock('../../src/session/context.js', () => ({
     getContextManager: vi.fn(() => ({
         getCurrentContext: mockGetCurrentContext,
+        isSwitchedWindow: mockIsSwitchedWindow,
+        clearSwitchedWindow: mockClearSwitchedWindow,
     })),
     getParallelContextStore: () => ({ getStore: () => undefined }),
 }))
@@ -927,5 +931,91 @@ describe('findDeepElement(s) - link text', () => {
 
         expect(browser.execute).not.toHaveBeenCalled()
         expect(result.map((node) => node[ELEMENT_KEY])).toEqual(['n-1'])
+    })
+})
+
+describe('findDeepElement / findDeepElements - sharedId without a context', () => {
+    const UNKNOWN = 'f.UNKNOWN.d.DOC.e.1'
+    const KNOWN = 'f.CTX.d.DOC.e.1'
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        vi.useFakeTimers()
+        mockGetCurrentContext.mockResolvedValue('ctx-1')
+        mockGetShadowElementsByContextId.mockReturnValue([])
+        // switchToWindow selected the tab
+        mockIsSwitchedWindow.mockReturnValue(true)
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    it('locates the element again until its sharedId has a context', async () => {
+        const browser = createMockBrowser()
+        browser.browsingContextLocateNodes
+            .mockResolvedValueOnce({ nodes: [{ sharedId: UNKNOWN }] })
+            .mockResolvedValueOnce({ nodes: [{ sharedId: UNKNOWN }] })
+            .mockResolvedValueOnce({ nodes: [{ sharedId: KNOWN }] })
+
+        const result = findDeepElement.call(browser, '.page')
+        await vi.runAllTimersAsync()
+
+        expect((await result)?.[ELEMENT_KEY]).toBe(KNOWN)
+        expect(browser.browsingContextLocateNodes).toHaveBeenCalledTimes(3)
+    })
+
+    it('locates the elements again until every sharedId has a context', async () => {
+        const browser = createMockBrowser()
+        browser.browsingContextLocateNodes
+            .mockResolvedValueOnce({ nodes: [{ sharedId: KNOWN }, { sharedId: 'f.UNKNOWN.d.DOC.e.2' }] })
+            .mockResolvedValueOnce({ nodes: [{ sharedId: KNOWN }, { sharedId: 'f.CTX.d.DOC.e.2' }] })
+
+        const result = findDeepElements.call(browser, 'div')
+        await vi.runAllTimersAsync()
+
+        expect((await result).map((node) => node[ELEMENT_KEY])).toEqual([KNOWN, 'f.CTX.d.DOC.e.2'])
+        expect(browser.browsingContextLocateNodes).toHaveBeenCalledTimes(2)
+    })
+
+    it('returns the sharedId without a context when the browser never adds one', async () => {
+        const browser = createMockBrowser()
+        browser.browsingContextLocateNodes.mockResolvedValue({ nodes: [{ sharedId: UNKNOWN }] })
+
+        const result = findDeepElement.call(browser, '.page')
+        await vi.runAllTimersAsync()
+
+        expect((await result)?.[ELEMENT_KEY]).toBe(UNKNOWN)
+        expect(browser.browsingContextLocateNodes.mock.calls.length).toBeGreaterThan(2)
+        expect(browser.browsingContextLocateNodes.mock.calls.length).toBeLessThanOrEqual(31)
+    })
+
+    it('does not locate again when the sharedId has a context', async () => {
+        const browser = createMockBrowser()
+        browser.browsingContextLocateNodes.mockResolvedValue({ nodes: [{ sharedId: KNOWN }] })
+
+        expect((await findDeepElement.call(browser, '.page'))?.[ELEMENT_KEY]).toBe(KNOWN)
+        expect(browser.browsingContextLocateNodes).toHaveBeenCalledTimes(1)
+        expect(mockClearSwitchedWindow).toHaveBeenCalledWith('ctx-1')
+    })
+
+    it('does not locate again in a tab that switchToWindow did not select', async () => {
+        mockIsSwitchedWindow.mockReturnValue(false)
+        const browser = createMockBrowser()
+        browser.browsingContextLocateNodes.mockResolvedValue({ nodes: [{ sharedId: UNKNOWN }] })
+
+        expect((await findDeepElement.call(browser, '.page'))?.[ELEMENT_KEY]).toBe(UNKNOWN)
+        expect(browser.browsingContextLocateNodes).toHaveBeenCalledTimes(1)
+        expect(mockClearSwitchedWindow).not.toHaveBeenCalled()
+    })
+
+    it('keeps the mark of the tab while no element is found', async () => {
+        const browser = createMockBrowser()
+        browser.browsingContextLocateNodes.mockResolvedValue({ nodes: [] })
+
+        await findDeepElements.call(browser, '.page')
+
+        expect(browser.browsingContextLocateNodes).toHaveBeenCalledTimes(1)
+        expect(mockClearSwitchedWindow).not.toHaveBeenCalled()
     })
 })

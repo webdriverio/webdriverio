@@ -19,7 +19,11 @@ vi.mock('../../src/session/shadowRoot.js', () => ({
 }))
 
 vi.mock('../../src/session/context.js', () => ({
-    getContextManager: vi.fn(() => ({ getCurrentContext: vi.fn().mockResolvedValue('ctx-1') })),
+    getContextManager: vi.fn(() => ({
+        getCurrentContext: vi.fn().mockResolvedValue('ctx-1'),
+        isSwitchedWindow: vi.fn().mockReturnValue(false),
+        clearSwitchedWindow: vi.fn()
+    })),
     getParallelContextStore: vi.fn(() => ({ getStore: () => parallelStore.value }))
 }))
 

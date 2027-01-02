@@ -198,6 +198,62 @@ describe('ContextManager', () => {
         expect(getContextManager(browser).getCurrentWindowHandle()).toBeUndefined()
     })
 
+    describe('the tab that a switchToWindow selects', () => {
+        const toTab2 = { command: 'switchToWindow', body: { handle: 'tab-2' } }
+        const setup = (isBidi = true) => {
+            const wid = process.env.WDIO_UNIT_TESTS
+            delete process.env.WDIO_UNIT_TESTS
+            const stub = createBrowserStub({ isBidi } as any)
+            const manager = getContextManager(stub.browser)
+            process.env.WDIO_UNIT_TESTS = wid
+            const emit = (event: string, payload: unknown) => (stub.getListeners()[event] || []).forEach((handler) => handler(payload))
+            emit('result', { command: 'getWindowHandle', result: { value: 'tab-1' } })
+            return { manager, emit }
+        }
+
+        it('is marked after the switch succeeds', () => {
+            const { manager, emit } = setup()
+            emit('command', toTab2)
+            emit('result', { ...toTab2, result: { value: null } })
+            expect(manager.isSwitchedWindow('tab-2')).toBe(true)
+            expect(manager.isSwitchedWindow('tab-1')).toBe(false)
+        })
+
+        it('is not marked when the switch fails', () => {
+            const { manager, emit } = setup()
+            emit('command', toTab2)
+            emit('result', { ...toTab2, result: { error: new Error('no such window') } })
+            expect(manager.isSwitchedWindow('tab-2')).toBe(false)
+        })
+
+        it('is not marked when the driver is already in that tab', () => {
+            const { manager, emit } = setup()
+            const toTab1 = { command: 'switchToWindow', body: { handle: 'tab-1' } }
+            emit('command', toTab1)
+            emit('result', { ...toTab1, result: { value: null } })
+            expect(manager.isSwitchedWindow('tab-1')).toBe(false)
+        })
+
+        it('is not marked in a session without BiDi', () => {
+            const { manager, emit } = setup(false)
+            emit('result', { ...toTab2, result: { value: null } })
+            expect(manager.isSwitchedWindow('tab-2')).toBe(false)
+        })
+
+        it('loses the mark when it is cleared or the tab closes', () => {
+            const { manager, emit } = setup()
+            const toTab3 = { command: 'switchToWindow', body: { handle: 'tab-3' } }
+            for (const command of [toTab2, toTab3]) {
+                emit('command', command)
+                emit('result', { ...command, result: { value: null } })
+            }
+            manager.clearSwitchedWindow('tab-2')
+            emit('browsingContext.contextDestroyed', { context: 'tab-3', children: [] })
+            expect(manager.isSwitchedWindow('tab-2')).toBe(false)
+            expect(manager.isSwitchedWindow('tab-3')).toBe(false)
+        })
+    })
+
     describe('a switchToWindow that fails in a BiDi session', () => {
         const switchToWindow = { command: 'switchToWindow', body: { handle: 'closed-tab' } }
         const setup = () => {

@@ -21,7 +21,7 @@ import { getContextManager } from '../session/context.js'
 import { contextIdOf, foreignContextId, heldBrowsingContext } from '../session/browsingContext.js'
 import { findLinksInContext, foreignContext, withKnownElement } from './foreignContext.js'
 import { bidiGetRect, isBidiCommandsEnabled } from './bidi/elementCommands.js'
-import { isParallelContextActive, locateRelativeXPath } from './bidi/locate.js'
+import { isParallelContextActive, locateNodesInKnownContext, locateRelativeXPath } from './bidi/locate.js'
 import { createBidiFunctionDeclaration } from './bidi/serialize.js'
 import { LocalValue } from './bidi/value.js'
 import { parseScriptResult } from './bidi/index.js'
@@ -871,7 +871,7 @@ export async function findDeepElement(
                 : shadowRoots.length > 0 ? shadowRoots.map((sharedId) => ({ sharedId })) : undefined
         })
     })
-    const deepElementResult = await locateNodes().then(async (result) => {
+    const deepElementResult = await locateNodesInKnownContext(browser, context, locateNodes).then(async (result) => {
         let nodes: ExtendedElementReference[] = result.nodes.filter((node) => Boolean(node.sharedId)).map((node) => ({
             [ELEMENT_KEY]: node.sharedId as string,
             locator
@@ -1077,7 +1077,7 @@ export async function findDeepElements(
                 : shadowRoots.length > 0 ? shadowRoots.map((sharedId) => ({ sharedId })) : undefined
         })
     })
-    const deepElementResult = await locateNodes().then(async (result) => {
+    const deepElementResult = await locateNodesInKnownContext(browser, context, locateNodes).then(async (result) => {
         let nodes: ExtendedElementReference[] = result.nodes.filter((node) => Boolean(node.sharedId))
             .map((node) => ({
                 [ELEMENT_KEY]: node.sharedId as string,
