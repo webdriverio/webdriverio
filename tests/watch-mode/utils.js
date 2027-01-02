@@ -134,31 +134,31 @@ export async function runWatchModeTest({ name, temporaryDirectoryPrefix, configP
         }
 
         /**
-         * `filesToWatch` reruns only workers that are idle. A total completion
-         * count can be satisfied by one worker ending twice, so wait until
-         * each worker has finished the requested number of runs.
+         * Only idle workers rerun. Check each worker's exit codes in order,
+         * regardless of which worker finishes first on any given run.
          */
-        const waitForWorkerRuns = async (workerCount, runsPerWorker, expectedExitCode = 0) => {
+        const waitForWorkerRuns = async (workerCount, expectedExitCodes) => {
             const deadline = performance.now() + 30_000
             while (true) {
                 const counts = new Map()
                 for (const run of runs) {
+                    const runIndex = counts.get(run.cid) ?? 0
                     assert.equal(
                         run.exitCode,
-                        expectedExitCode,
-                        `${name} worker ${run.cid} exited with an unexpected code`
+                        expectedExitCodes[runIndex],
+                        `${name} worker ${run.cid} run ${runIndex + 1} exited with an unexpected code`
                     )
-                    counts.set(run.cid, (counts.get(run.cid) ?? 0) + 1)
+                    counts.set(run.cid, runIndex + 1)
                 }
-                const finished = [...counts.values()].filter((count) => count >= runsPerWorker).length
-                if (finished >= workerCount) {
+                assert.ok(counts.size <= workerCount, `${name} started more than ${workerCount} workers`)
+                if (counts.size === workerCount && [...counts.values()].every(count => count === expectedExitCodes.length)) {
                     return
                 }
                 assert.ifError(spawnError)
                 assert.ok(!closed, 'Watch process exited before completing the run')
                 assert.ok(
                     performance.now() < deadline,
-                    `Timed out waiting for ${workerCount} ${name} workers to each finish ${runsPerWorker} run(s)`
+                    `Timed out waiting for ${workerCount} ${name} workers to each finish ${expectedExitCodes.length} run(s)`
                 )
                 await sleep(50)
             }

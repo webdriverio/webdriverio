@@ -34,9 +34,9 @@ export default async function watchFilesToWatch() {
             // Both workers have to be idle before the file changes. A busy
             // worker is left out of the filesToWatch rerun, and two total
             // completions can both belong to the first worker.
-            await waitForWorkerRuns(2, 1)
+            await waitForWorkerRuns(2, [0])
             await fs.writeFile(watchedFile, 'changed')
-            await waitForWorkerRuns(2, 2)
+            await waitForWorkerRuns(2, [0, 0])
 
             assert.equal(driver.created.length, 2, 'Each spec must keep its own session across the rerun')
             const sessionIds = new Set(driver.created)
