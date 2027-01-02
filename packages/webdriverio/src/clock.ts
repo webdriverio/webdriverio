@@ -40,6 +40,7 @@ export class ClockManager {
      */
     #scope: WebdriverIO.Browser | WebdriverIO.BrowsingContext
     #resetFn: (() => Promise<unknown>) = () => Promise.resolve()
+    #restorePromise?: Promise<unknown>
     #isInstalled = false
 
     constructor(scope: WebdriverIO.Browser | WebdriverIO.BrowsingContext) {
@@ -102,7 +103,7 @@ export class ClockManager {
         this.#resetFn = async () => Promise.all([
             this.#browser.scriptRemovePreloadScript({ script: libScript.script }),
             this.#execute(uninstallFakeTimers),
-            restoreInstallScript
+            restoreInstallScript?.remove()
         ])
         this.#isInstalled = true
     }
@@ -126,8 +127,21 @@ export class ClockManager {
      * @returns {Promise<void>}
      */
     async restore() {
-        await this.#resetFn()
-        this.#isInstalled = false
+        if (this.#restorePromise) {
+            await this.#restorePromise
+            return
+        }
+        if (!this.#isInstalled) {
+            return
+        }
+        try {
+            this.#restorePromise = this.#resetFn()
+            await this.#restorePromise
+        } finally {
+            this.#resetFn = () => Promise.resolve()
+            this.#isInstalled = false
+            this.#restorePromise = undefined
+        }
     }
 
     /**
