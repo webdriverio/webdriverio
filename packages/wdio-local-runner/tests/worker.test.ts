@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { PassThrough } from 'node:stream'
 import { EventEmitter } from 'node:events'
 import type { ChildProcess } from 'node:child_process'
 import WritableBuffer from '../src/writableBuffer.js'
@@ -503,5 +504,27 @@ describe('startProcess NODE_OPTIONS', () => {
     it('appends source maps when WDIO_SOURCE_MAPS opts in', async () => {
         const nodeOptions = await runStartProcess('--import tsx', {}, '1')
         expect(nodeOptions).toBe('--import tsx --enable-source-maps')
+    })
+})
+
+describe('groupLogsByTestSpec', () => {
+    it('should collect all worker output, also beyond the stream buffers', async () => {
+        vi.stubEnv('WDIO_UNIT_TESTS', '')
+        const stdout = new PassThrough()
+        forkMock.mockReturnValueOnce({ on: vi.fn(), stdout, stderr: null } as any)
+        try {
+            const worker = new Worker({ groupLogsByTestSpec: true } as any, workerConfig, new WritableStreamBuffer(), new WritableStreamBuffer())
+            await worker.startProcess()
+
+            const line = 'x'.repeat(200)
+            for (let i = 0; i < 5000; i++) {
+                stdout.write(`${line}\n`)
+            }
+            stdout.end()
+
+            await vi.waitFor(() => expect(worker.logsAggregator).toHaveLength(5000))
+        } finally {
+            vi.unstubAllEnvs()
+        }
     })
 })
