@@ -2,7 +2,7 @@ import path from 'node:path'
 
 import { DEFAULT_VIEWPORT } from '../constants.js'
 import { notSupported, SessionError, usage } from '../errors.js'
-import { hasDisplay, parseViewport, toArray, type OpenArgs } from './utils.js'
+import { hasDisplay, parseViewport, remoteFields, toArray, type OpenArgs } from './utils.js'
 import type { OpenPlan } from '../types.js'
 
 export const BROWSER_TARGETS = ['chrome', 'firefox', 'edge', 'safari'] as const
@@ -40,9 +40,22 @@ export async function waitForDebugger (address: string, timeoutMs: number): Prom
     }
 }
 
+/** Mirrors `definesRemoteDriver` in @wdio/utils, which is not exported from its index. */
+function isRemotePlan (args: OpenArgs) {
+    const remote = remoteFields(args)
+    return Boolean(
+        args.provider ||
+        (remote.hostname && remote.hostname !== 'localhost') ||
+        remote.port ||
+        (remote.path && remote.path !== '/') ||
+        (remote.protocol && remote.protocol !== 'http')
+    )
+}
+
 export function browserPlan (target: BrowserTarget, args: OpenArgs, { cwd, platform = process.platform, env = process.env }: { cwd: string, platform?: NodeJS.Platform, env?: NodeJS.ProcessEnv }): PlanPart {
     const notes: string[] = []
-    if (target === 'safari' && platform !== 'darwin') {
+    const remote = isRemotePlan(args)
+    if (target === 'safari' && platform !== 'darwin' && !remote) {
         throw notSupported('Safari sessions require macOS.')
     }
     const attach = args.attach ? String(args.attach) : undefined
@@ -124,7 +137,7 @@ export function browserPlan (target: BrowserTarget, args: OpenArgs, { cwd, platf
         headless,
         viewport: attach ? undefined : viewport,
         detach: Boolean(attach),
-        display: !headless && platform === 'linux' && !hasDisplay(env),
+        display: !remote && !headless && platform === 'linux' && !hasDisplay(env),
         notes
     }
 }

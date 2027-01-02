@@ -10,7 +10,7 @@ import { applyCloudProvider } from './cloud.js'
 import { configPlan } from './config.js'
 import { absolutizeElectronPaths, electronPlan } from './electron.js'
 import { MOBILE_SESSION_START_TIMEOUT, appiumTargetPlan, assertMobileApp, assertRemoteApp, hasAppSource } from './mobile.js'
-import { deepMerge, parseCapabilitiesFlag, parseRemoteUrl, toArray, type OpenArgs } from './utils.js'
+import { deepMerge, parseCapabilitiesFlag, parseRemoteUrl, remoteFields, toArray, type OpenArgs } from './utils.js'
 import { nativeWebviewPlan } from './webview.js'
 import type { OpenPlan } from '../types.js'
 
@@ -43,15 +43,8 @@ export async function buildPlan (args: OpenArgs, ctx: PlanContext): Promise<Open
     const idleTimeout = parseDuration(args.idleTimeout === undefined ? DEFAULT_IDLE_TIMEOUT : String(args.idleTimeout))!
     const launchTimeout = typeof args.launchTimeout === 'number' ? args.launchTimeout : DEFAULT_LAUNCH_TIMEOUT
     const remote: OpenPlan['remote'] = {
-        logLevel: typeof args.logLevel === 'string' ? args.logLevel : 'warn'
-    }
-    for (const key of ['hostname', 'protocol', 'path'] as const) {
-        if (typeof args[key] === 'string') {
-            remote[key] = args[key] as string
-        }
-    }
-    if (typeof args.port === 'number') {
-        remote.port = args.port
+        logLevel: typeof args.logLevel === 'string' ? args.logLevel : 'warn',
+        ...remoteFields(args)
     }
 
     const base = {

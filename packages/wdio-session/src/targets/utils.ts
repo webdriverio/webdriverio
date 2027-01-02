@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { usage } from '../errors.js'
 import { DISPLAY_ENV_KEYS, ownedDisplay } from './display-owner.js'
+import type { RemoteOptions } from '../types.js'
 
 export type OpenArgs = Record<string, unknown> & {
     target: string
@@ -71,6 +72,19 @@ export function toArray (value: unknown): string[] {
 export function hasDisplay (env = process.env) {
     const owned = ownedDisplay()
     return DISPLAY_ENV_KEYS.some((key) => Boolean(env[key]) && env[key] !== owned[key])
+}
+
+export function remoteFields (args: OpenArgs) {
+    const remote: Partial<RemoteOptions> = {}
+    for (const key of ['hostname', 'protocol', 'path'] as const) {
+        if (typeof args[key] === 'string') {
+            remote[key] = args[key] as string
+        }
+    }
+    if (typeof args.port === 'number') {
+        remote.port = args.port
+    }
+    return remote
 }
 
 export function parseRemoteUrl (value: string) {
