@@ -59,6 +59,22 @@ describe('executeHooksWithArgs', () => {
         const res = await executeHooksWithArgs('hookName', [hookHoge, hookFuga], [])
         expect(res).toEqual([new Error('Hoge'), 'fuga'])
     })
+
+    it('settles when a hook rejects without a reason', async () => {
+        const hook = () => Promise.reject(undefined)
+        const res = await executeHooksWithArgs('hookName', [hook, async () => 'fuga'], [])
+        expect(res).toEqual([
+            new Error('The "hookName" hook failed without an error: it threw or rejected with undefined'),
+            'fuga'
+        ])
+    })
+
+    it('settles when a hook throws without a reason', async () => {
+        const res = await executeHooksWithArgs('hookName', [() => { throw null }], [])
+        expect(res).toEqual([
+            new Error('The "hookName" hook failed without an error: it threw or rejected with null')
+        ])
+    })
 })
 
 describe('executeAsync', () => {
