@@ -42,22 +42,22 @@ describe('toggleEnrollTouchId', () => {
             })
         })
 
-        it('should call mobile: enrollBiometric with enabled=true', async () => {
+        it('should call mobile: enrollBiometric with isEnabled=true', async () => {
             const executeSpy = vi.spyOn(browser, 'executeScript').mockResolvedValue(undefined)
             await browser.toggleEnrollTouchId(true)
-            expect(executeSpy).toHaveBeenCalledWith('mobile: enrollBiometric', [{ enabled: true }])
+            expect(executeSpy).toHaveBeenCalledWith('mobile: enrollBiometric', [{ isEnabled: true }])
         })
 
-        it('should call mobile: enrollBiometric with enabled=false', async () => {
+        it('should call mobile: enrollBiometric with isEnabled=false', async () => {
             const executeSpy = vi.spyOn(browser, 'executeScript').mockResolvedValue(undefined)
             await browser.toggleEnrollTouchId(false)
-            expect(executeSpy).toHaveBeenCalledWith('mobile: enrollBiometric', [{ enabled: false }])
+            expect(executeSpy).toHaveBeenCalledWith('mobile: enrollBiometric', [{ isEnabled: false }])
         })
 
-        it('should call mobile: enrollBiometric without enabled (undefined)', async () => {
+        it('should call mobile: enrollBiometric without isEnabled (undefined)', async () => {
             const executeSpy = vi.spyOn(browser, 'executeScript').mockResolvedValue(undefined)
             await browser.toggleEnrollTouchId()
-            expect(executeSpy).toHaveBeenCalledWith('mobile: enrollBiometric', [{ enabled: undefined }])
+            expect(executeSpy).toHaveBeenCalledWith('mobile: enrollBiometric', [{ isEnabled: undefined }])
         })
 
         it('should re-throw non-unknown-method errors', async () => {

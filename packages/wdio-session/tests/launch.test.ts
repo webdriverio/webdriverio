@@ -7,6 +7,13 @@ import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import * as entry from '../src/launch.js'
 import { buildPlan } from '../src/targets/index.js'
 import { launch, SESSION_LOG_LEVELS } from '../src/targets/launch.js'
+import type * as Tunnels from '../src/targets/tunnels.js'
+
+const acquireTunnel = vi.hoisted(() => vi.fn())
+vi.mock('../src/targets/tunnels.js', async (importActual) => ({
+    ...await importActual<typeof Tunnels>(),
+    acquireTunnel
+}))
 
 const remote = vi.hoisted(() => vi.fn())
 vi.mock('webdriverio', () => ({ remote }))
@@ -222,6 +229,31 @@ describe('in-process launch', () => {
         expect(remote.mock.calls[0][0].capabilities).toBe(plan.capabilities)
         await launched.cleanup()
         expect(browser.deleteSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('acquires the plan tunnel with its credentials and releases it on cleanup', async () => {
+        const release = vi.fn()
+        acquireTunnel.mockResolvedValue(release)
+        const plan = await buildPlan({ target: 'chrome' }, ctx)
+        plan.tunnel = { provider: 'browserstack', package: 'browserstack-local', entry: '/unused', name: 'ci' }
+        plan.remote = { ...plan.remote, user: 'bs-user', key: 'bs-key' }
+        const launched = await launch(plan)
+
+        expect(acquireTunnel).toHaveBeenCalledWith(plan.tunnel, { user: 'bs-user', key: 'bs-key' })
+        expect(release).not.toHaveBeenCalled()
+        await launched.cleanup()
+        expect(release).toHaveBeenCalledTimes(1)
+    })
+
+    it('releases the tunnel when the launch fails after acquiring it', async () => {
+        const release = vi.fn()
+        acquireTunnel.mockResolvedValue(release)
+        remote.mockRejectedValueOnce(new Error('no session'))
+        const plan = await buildPlan({ target: 'chrome' }, ctx)
+        plan.tunnel = { provider: 'browserstack', package: 'browserstack-local', entry: '/unused', name: 'ci' }
+
+        await expect(launch(plan)).rejects.toThrow('no session')
+        expect(release).toHaveBeenCalledTimes(1)
     })
 
     it('exposes buildPlan and launch from the entry point', () => {

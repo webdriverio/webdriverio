@@ -12,6 +12,7 @@ import { SessionError, usage } from './errors.js'
 import { cmdWith, type Cmd, type HintFormatter } from './hints.js'
 import { History } from './history.js'
 import { RingBuffer, type LogEntry, type NetworkEntry } from './daemon/events.js'
+import { providerNames } from './snapshot/target.js'
 import { backToTop, describeNewTabs, dialogOpenError, frame as enterFrame, holdFrame, openDialog } from './actions/contexts.js'
 import { OBSERVED_ACTIONS, describeChanges, pageState, type PageState } from './actions/changes.js'
 import { failedRequestNote, networkMark } from './network-notes.js'
@@ -112,9 +113,7 @@ export class Session {
     readonly cmd: Cmd
     browser: WebdriverIO.Browser
     history: History
-    refs = new RefRegistry({
-        createError: (code, message, { resnapshot }) => new SessionError(code, message, { hint: resnapshot ? this.#refHint(code) : undefined })
-    })
+    refs: RefRegistry
     logs = new RingBuffer<LogEntry>()
     network = new RingBuffer<NetworkEntry>()
     lastSnapshot?: string
@@ -164,6 +163,10 @@ export class Session {
         this.runtimeDir = init.runtimeDir
         this.browser = init.browser
         this.plan = init.plan
+        this.refs = new RefRegistry({
+            createError: (code, message, { resnapshot }) => new SessionError(code, message, { hint: resnapshot ? this.#refHint(code) : undefined }),
+            providerNames: providerNames(init.plan)
+        })
         this.cmd = cmdWith(init.hint)
         this.#onAction = init.onAction
         fs.mkdirSync(this.artifactsDir, { recursive: true })
@@ -361,7 +364,7 @@ export class Session {
         if (dialog && !DIALOG_SAFE_ACTIONS.has(req.action)) {
             throw dialogOpenError(dialog, this.cmd)
         }
-        const args: ActionArgs = { ...req.args, $cwd: req.cwd || this.cwd, ...(opts.timeout ? { $timeout: opts.timeout } : {}) }
+        const args: ActionArgs = { ...req.args, $cwd: req.cwd || this.cwd, ...(opts.timeout === undefined ? {} : { $timeout: opts.timeout }) }
         const trace = this.get<{ before: (a: string, args: ActionArgs) => Promise<void>, after: (a: string, args: ActionArgs, r?: ActionOutcome, e?: SessionError) => Promise<void> }>('trace')
         const pagePath = spec.mutation || req.action === 'exec' ? await this.currentPath() : undefined
         await trace?.before(req.action, args)

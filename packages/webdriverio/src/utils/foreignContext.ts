@@ -421,7 +421,7 @@ async function captureInContext (held: WebdriverIO.BrowsingContext, elementId: s
  *
  * @see https://w3c.github.io/webdriver/#element-click
  */
-async function clickInContext (held: WebdriverIO.BrowsingContext, elementId: string) {
+export async function clickInContext (held: WebdriverIO.BrowsingContext, elementId: string, { skipRelease = false } = {}) {
     throwOnFailure(await inElement(held, elementId, prepareInteraction, 'click', held.isFrame))
 
     const isOption = await inElement(held, elementId, (el: HTMLElement) => {
@@ -479,6 +479,10 @@ async function clickInContext (held: WebdriverIO.BrowsingContext, elementId: str
             ]
         }]
     })
+    // The pointer is already up. Releasing all inputs would also drop held modifier keys.
+    if (skipRelease) {
+        return null
+    }
     /**
      * A click that navigates the top-level page destroys the frame before
      * the release. The gesture already landed; there is no context left to

@@ -29,5 +29,5 @@ export async function powerAC(
         throw new Error('The `powerAC` command is only available for Android.')
     }
 
-    return executeMobile(browser, 'mobile: powerAC', { state })
+    return executeMobile(browser, 'mobile: powerAc', { state })
 }

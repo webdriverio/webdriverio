@@ -28,4 +28,10 @@ describe('renderResult', () => {
     it('prints no code with --quiet', () => {
         expect(renderResult({ text: 'value', code: 'await browser.getUrl()' }, { ...opts, quiet: true })).toBe('value\n')
     })
+
+    it('prints no code for exec, and keeps it in json', () => {
+        const exec = { ...opts, action: 'exec' }
+        expect(renderResult({ text: '2', code: '1 + 1' }, exec)).toBe('2\n')
+        expect(JSON.parse(renderResult({ text: '2', code: '1 + 1' }, { ...exec, json: true })).result.code).toBe('1 + 1')
+    })
 })

@@ -130,6 +130,30 @@ describe('utils', () => {
             expect(attach).toHaveBeenCalledTimes(0)
         })
 
+        it('gives the driver pid of a multi-remote instance to the session that attaches', async () => {
+            await initializeInstance(
+                {
+                    instances: {
+                        browserA: { sessionId: 'session-a', port: 1111, driverPid: 42 },
+                        browserB: { sessionId: 'session-b', port: 2222 }
+                    }
+                } as unknown as ConfigWithSessionId,
+                {
+                    browserA: { capabilities: { browserName: 'chrome' } },
+                    browserB: { capabilities: { browserName: 'firefox' } }
+                },
+                true
+            )
+
+            const [{ browserA, browserB }] = vi.mocked(attachMultiRemote).mock.calls[0]
+            // `deleteSession` stops the driver that has this pid
+            expect(browserA.capabilities).toEqual({ browserName: 'chrome', 'wdio:driverPID': 42 })
+            // a session that `reloadSession` requests must not ask for it
+            expect(browserA.requestedCapabilities).toEqual({ browserName: 'chrome' })
+            expect(browserA).not.toHaveProperty('driverPid')
+            expect(browserB.capabilities).toEqual({ browserName: 'firefox' })
+        })
+
         it('attaches to multi-remote sessions before a single session id', async () => {
             await initializeInstance(
                 { sessionId: '', instances: { browserA: { sessionId: 'session-a' } } } as unknown as ConfigWithSessionId,
@@ -265,27 +289,19 @@ describe('utils', () => {
                 .toEqual({ foo: { sessionId, protocol, hostname, port, path, queryParams } })
         })
 
-        it('preserves per-instance capabilities (e.g. wdio:driverPID) when present', () => {
+        it('reports the pid of a driver that WebdriverIO started', () => {
+            const instances: Record<string, object> = {
+                foo: { sessionId: 'foo', options: { port: 1 }, capabilities: { browserName: 'chrome', 'wdio:driverPID': 42 } },
+                bar: { sessionId: 'bar', options: { port: 2 }, capabilities: { browserName: 'chrome' } }
+            }
+
             expect(getInstancesData({
-                instances: ['foo'],
-                getInstance: vi.fn().mockReturnValue({
-                    sessionId: 'bar',
-                    capabilities: { browserName: 'chrome', 'wdio:driverPID': 4321 },
-                    options: { protocol: 'http', hostname: 'localhost', port: 4441, path: '/', queryParams: {} }
-                })
-            // @ts-expect-error
-            } as unknown as WebdriverIO.MultiRemoteBrowserObject, true))
-                .toEqual({
-                    foo: {
-                        sessionId: 'bar',
-                        protocol: 'http',
-                        hostname: 'localhost',
-                        port: 4441,
-                        path: '/',
-                        queryParams: {},
-                        capabilities: { browserName: 'chrome', 'wdio:driverPID': 4321 }
-                    }
-                })
+                instances: ['foo', 'bar'],
+                getInstance: (name: string) => instances[name]
+            } as unknown as WebdriverIO.MultiRemoteBrowser, true)).toEqual({
+                foo: { sessionId: 'foo', port: 1, driverPid: 42 },
+                bar: { sessionId: 'bar', port: 2 }
+            })
         })
 
         it('isMultiRemote = false', () => {

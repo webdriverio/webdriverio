@@ -7,7 +7,7 @@ import { SessionError } from '../errors.js'
 /**
  * a subset of ESTree, enough for the rewrites below
  */
-interface AnyNode extends Node {
+export interface AnyNode extends Node {
     [key: string]: unknown
 }
 
@@ -70,7 +70,7 @@ export function parseCode (code: string) {
     }
 }
 
-function walk (node: unknown, visit: (node: AnyNode, parent?: AnyNode) => void, parent?: AnyNode) {
+export function walk (node: unknown, visit: (node: AnyNode, parent?: AnyNode) => void, parent?: AnyNode) {
     if (!node || typeof node !== 'object') {
         return
     }
@@ -261,3 +261,44 @@ export function transform (source: string): TransformResult {
 }
 
 export { IMPORT_FN }
+
+/**
+ * Whether an assignment target writes `name`: `name`, `[name]`, `{ key: name }`, `name = fallback`, `...name`.
+ * A member such as `el.$$` writes a property, not a binding.
+ */
+export function writes (node: { type: string, [key: string]: unknown } | undefined | null, name: string): boolean {
+    if (!node) {
+        return false
+    }
+    switch (node.type) {
+    case 'Identifier':
+        return node.name === name
+    case 'ArrayPattern':
+        return (node.elements as (AnyNode | null)[]).some((element) => writes(element, name))
+    case 'ObjectPattern':
+        return (node.properties as AnyNode[]).some((property) => writes((property.type === 'RestElement' ? property.argument : property.value) as AnyNode, name))
+    case 'AssignmentPattern':
+        return writes(node.left as AnyNode, name)
+    case 'RestElement':
+        return writes(node.argument as AnyNode, name)
+    default:
+        return false
+    }
+}
+
+/**
+ * The target that a node writes: `x = …`, `x++`, `for (x of …)`. `for (const x of …)` declares a new binding.
+ */
+export function assignmentTarget (node: { type: string, [key: string]: unknown }) {
+    switch (node.type) {
+    case 'AssignmentExpression':
+        return node.left as AnyNode
+    case 'UpdateExpression':
+        return node.argument as AnyNode
+    case 'ForOfStatement':
+    case 'ForInStatement':
+        return (node.left as AnyNode).type === 'VariableDeclaration' ? undefined : node.left as AnyNode
+    default:
+        return undefined
+    }
+}

@@ -104,8 +104,8 @@ const log = logger('webdriver')
  *        // For Android
  *        await driver.getContext({
  *            returnDetailedContext: true,
- *            // Wait for webview to become available at the Appium level before WebdriverIO's retry logic
- *            waitForWebviewMs: 3000,  // Wait 3 seconds for webview to become available
+ *            // Every `mobile: getContexts` request waits at the Appium level, the first one and each retry
+ *            waitForWebviewMs: 3000,  // Wait up to 3 seconds per request for a webview to become available
  *        })
  *    })
  * </example>
@@ -114,7 +114,7 @@ const log = logger('webdriver')
  * @param {boolean=}            options.returnDetailedContext               By default, we only return the context name based on the default Appium `context` API, which is only a string. If you want to get back detailed context information, set this to `true`. Default is `false` (optional).
  * @param {number=}             options.androidWebviewConnectionRetryTime   The time in milliseconds to wait between each retry to connect to the webview. Default is `500` ms (optional). <br /><strong>ANDROID-ONLY</strong>
  * @param {number=}             options.androidWebviewConnectTimeout        The maximum amount of time in milliseconds to wait for a web view page to be detected. Default is `5000` ms (optional). <br /><strong>ANDROID-ONLY</strong>
- * @param {number=}             options.waitForWebviewMs                    The time in milliseconds to wait for webviews to become available before returning contexts. This parameter is passed directly to the Appium `mobile: getContexts` command. Default is `0` ms (optional). <br /><strong>ANDROID-ONLY</strong> <br />This is useful when you know that a webview is loading but needs additional time to become available. This option works at the Appium level, before WebdriverIO's retry logic (`androidWebviewConnectionRetryTime` and `androidWebviewConnectTimeout`) is applied.
+ * @param {number=}             options.waitForWebviewMs                    The time in milliseconds to wait for webviews to become available before returning contexts. This parameter is passed directly to the Appium `mobile: getContexts` command. Default is `0` ms (optional). <br /><strong>ANDROID-ONLY</strong> <br />This is useful when you know that a webview is loading but needs additional time to become available. This option works at the Appium level: every `mobile: getContexts` request waits up to this time, the first one and each retry of WebdriverIO's retry logic (`androidWebviewConnectionRetryTime` and `androidWebviewConnectTimeout`).
  * @skipUsage
  *
  * @support ["ios","android"]

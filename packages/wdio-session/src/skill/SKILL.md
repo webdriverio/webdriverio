@@ -60,7 +60,7 @@ WebdriverIO v10 rules: always `await` commands; `$` returns exactly one element 
 
 ## Turn it into a test
 
-Every action prints the WebdriverIO code it ran (`→ …`). `export` writes those steps as a spec:
+Every action except `exec` prints the WebdriverIO code it ran (`→ …`); `exec` prints only its result, but its code is still recorded. `export` writes those steps as a spec:
 
 ```sh
 npx wdio session export --out test/specs/cart.e2e.ts
