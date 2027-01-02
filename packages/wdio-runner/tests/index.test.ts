@@ -19,6 +19,7 @@ vi.mock('expect-webdriverio', () => ({
     setDefaultOptions: vi.fn(),
     expect: vi.fn(),
     SoftAssertionService: vi.fn(),
+    SoftAssertService: { getInstance: vi.fn() },
     SnapshotService: {
         initiate: vi.fn().mockReturnValue({
             results: ['foobar']

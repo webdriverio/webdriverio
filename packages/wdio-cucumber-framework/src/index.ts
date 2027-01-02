@@ -780,12 +780,22 @@ export class CucumberAdapter {
         })
 
         supportCodeLibraryBuilder.methods.AfterStep(async function wdioHookAfterStep(world) {
+            const result = getResultObject(world)
+            // `result.passed` is also true for a skipped step
+            const hasPassed = world.result?.status === Status.PASSED
             await executeHooksWithArgs('afterStep', config.afterStep, [
                 world.pickleStep,
                 world.pickle,
-                getResultObject(world),
+                result,
                 this,
             ])
+            /**
+             * the soft assertion service does not throw, it sets the error on the result
+             */
+            const reportedError: unknown = result.error
+            if (hasPassed && config.autoAssertOnTestEnd !== false && reportedError instanceof Error) {
+                throw reportedError
+            }
         })
 
         supportCodeLibraryBuilder.methods.After(async function wdioHookAfterScenario(world) {

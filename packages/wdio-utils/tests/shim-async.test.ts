@@ -2,7 +2,7 @@ import path from 'node:path'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 
-import { executeHooksWithArgs, executeAsync, wrapCommand, setCommandHookStore } from '../src/shim.js'
+import { executeHooksWithArgs, executeAsync, wrapCommand, setCommandHookStore, setAttemptListener } from '../src/shim.js'
 
 const globalAny: any = global
 
@@ -62,6 +62,38 @@ describe('executeHooksWithArgs', () => {
 })
 
 describe('executeAsync', () => {
+    it('should call the attempt listener before every retry and let it fail an attempt', async () => {
+        const calls: string[] = []
+        setAttemptListener({
+            onRetry: () => calls.push('retry'),
+            onPass: (value) => {
+                expect(value).toBe('done')
+                calls.push('pass')
+                if (calls.length < 7) {
+                    throw new Error('soft')
+                }
+            }
+        })
+        try {
+            const fn = async () => {
+                calls.push('run')
+                if (calls.length < 3) {
+                    throw new Error('ups')
+                }
+                return 'done'
+            }
+            await executeAsync.call({}, fn, { limit: 3, attempts: 0 })
+            expect(calls).toEqual(['run', 'retry', 'run', 'pass', 'retry', 'run', 'pass'])
+
+            // nothing to retry, so the hooks report the failures
+            calls.length = 0
+            await executeAsync.call({}, async () => 'done', { limit: 1, attempts: 1 })
+            expect(calls).toEqual([])
+        } finally {
+            setAttemptListener(undefined)
+        }
+    })
+
     it('should pass with default values and fn returning synchronous value', async () => {
         const result = await executeAsync.call({}, async () => 'foo', { limit: 0, attempts: 0 })
         expect(result).toEqual('foo')

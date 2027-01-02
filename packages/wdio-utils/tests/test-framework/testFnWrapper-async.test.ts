@@ -389,6 +389,26 @@ describe('testFnWrapper', () => {
             expect(process.send).toBeCalledTimes(2)
         })
 
+        it('fails a passed test if a hook sets an error on the result', async () => {
+            const error = new Error('1 soft assertion failure')
+            executeHooksWithArgs.mockImplementation(async (hookName: string, _: unknown, args: any[]) => {
+                if (hookName === 'afterTest') {
+                    Object.assign(args[args.length - 1], { error, passed: false })
+                }
+                return []
+            })
+
+            await expect(run(() => 'done')).rejects.toBe(error)
+            // it is the failure of the test, not of the hook
+            expect(process.send).not.toBeCalled()
+
+            const testError = new Error('test failed')
+            await expect(run(() => { throw testError })).rejects.toBe(testError)
+
+            const skip = new Error('sync skip; aborting execution')
+            await expect(run(() => { throw skip })).rejects.toBe(skip)
+        })
+
         it('only applies to tests', async () => {
             for (const type of ['Step', 'Hook']) {
                 hookResults({ [`before${type}`]: [severeError()], [`after${type}`]: [severeError()] })
