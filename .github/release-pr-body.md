@@ -6,9 +6,11 @@ Version {{previous}} → **{{version}}** on the npm `latest` dist-tag. Started b
 |---|---|---|
 {{packages}}
 
+{{unlabeled}}
+
 ## Next steps
 - [ ] Click **Approve workflows to run** on this PR: a PR opened by GitHub Actions waits for it.
-- [ ] Review the versions and the `CHANGELOG.md` entry below. It is also the body of the GitHub release.
+- [ ] Review the versions and the `CHANGELOG.md` entry below. It is also the body of the GitHub release. If a warning lists commits with no changelog label, label their PRs and run Prepare Release again.
 - [ ] Squash merge this PR when the tests pass.
 - [ ] The merge starts [NPM Publish]({{publishUrl}}). On its newest run, click **Review deployments**, select `release`, then **Approve and deploy**.
 - [ ] Check the packages on npm, the tag `v{{version}}` and the GitHub release.

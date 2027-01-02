@@ -115,6 +115,8 @@ jobs:
         run: |
           pnpm run changelog
           pnpm -r --filter=@wdio/release run notes "$VERSION" "$RUNNER_TEMP/notes.md"
+          # feat and fix PRs with no changelog label: the entry leaves them out.
+          pnpm -r --filter=@wdio/release run unlabeled "$RUNNER_TEMP/unlabeled.md"
       - name: Open Version PR
         env:
           GH_TOKEN: ${{ github.token }}
@@ -146,6 +148,7 @@ jobs:
             const values = { version: e.VERSION, previous: e.PREVIOUS, actor: e.ACTOR, releaseType: e.RELEASE_TYPE,
               forcePublish: e.FORCE_PUBLISH === "true" || e.RELEASE_TYPE === "major" ? ", every package" : "",
               packages: rows.join("\n"), publishUrl: e.PUBLISH_URL,
+              unlabeled: fs.readFileSync(e.RUNNER_TEMP + "/unlabeled.md", "utf8").trimEnd(),
               notes: fs.readFileSync(e.RUNNER_TEMP + "/notes.md", "utf8").trimEnd() }
             let body = fs.readFileSync(".github/release-pr-body.md", "utf8")
             // A replacer function, so a $& or $` in a PR title stays literal.

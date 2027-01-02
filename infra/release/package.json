@@ -6,7 +6,8 @@
   "scripts": {
     "changelog": "tsx ./src/changelog.cli.ts",
     "notes": "tsx ./src/notes.cli.ts",
-    "backport": "tsx ./src/backport.cli.ts"
+    "backport": "tsx ./src/backport.cli.ts",
+    "unlabeled": "tsx ./src/unlabeled.cli.ts"
   },
   "dependencies": {
     "@wdio/repo-utils": "workspace:*",
