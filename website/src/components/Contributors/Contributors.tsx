@@ -16,6 +16,15 @@ type ContibutorProps = {
     contributorsIgnore: Array<string>;
 }
 
+// `contributors.css` renders avatars at 35px or less; GitHub serves 460px unless asked for a
+// smaller size, so request twice the largest rendered size to stay sharp on 2x screens
+const AVATAR_SIZE = 70
+const getAvatarUrl = (avatarUrl: string) => {
+    const url = new URL(avatarUrl)
+    url.searchParams.set('s', String(AVATAR_SIZE))
+    return url.toString()
+}
+
 const defaultIgnoreContributors: string[] = ['wdio-bot', 'dependabot']
 const ContributorList: React.FC = ({ contributorsPerPage = 99, contributorsIgnore = defaultIgnoreContributors }:ContibutorProps) => {
     const [contributors, setContributors] = useState<Contributor>([])
@@ -72,7 +81,7 @@ const ContributorList: React.FC = ({ contributorsPerPage = 99, contributorsIgnor
                                         <a href={contributor.html_url} target="_blank" key={contributor.login}>
                                             <img
                                                 className="circle"
-                                                src={contributor.avatar_url}
+                                                src={getAvatarUrl(contributor.avatar_url)}
                                                 alt={`${contributor.login}'s avatar`}
                                             />
                                         </a>
