@@ -176,7 +176,7 @@ export default class AppiumLauncher implements Services.ServiceInstance {
         this._process = await this._startAppium(command, this._appiumCliArgs, timeout)
 
         if (this._logPath) {
-            this._redirectLogStream(this._logPath)
+            await this._redirectLogStream(this._logPath)
         } else {
             log.info('Appium logs written to stdout')
             this._process.stdout.on('data', this.#logStdout)
@@ -260,8 +260,8 @@ export default class AppiumLauncher implements Services.ServiceInstance {
          */
         const appiumEnv = { ...process.env, NODE_OPTIONS: '' }
         const appiumProcess: ChildProcessByStdio<null, Readable, Readable> = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env: appiumEnv })
-        // just for validate the first error
-        let errorCaptured = false
+        // Track whether startup promise has settled (resolved or rejected)
+        let settled = false
         // to set a timeout for the promise
         let timeoutId: NodeJS.Timeout
         // to store the first error message
@@ -270,13 +270,12 @@ export default class AppiumLauncher implements Services.ServiceInstance {
         return new Promise<ChildProcessByStdio<null, Readable, Readable>>((resolve, reject) => {
             let outputBuffer = ''
 
-            /**
-             * set timeout for promise. If Appium does not start within given timeout,
-             * e.g. if the port is already in use, reject the promise.
-             */
-            timeoutId = setTimeout(() => {
-                rejectOnce(new Error('Timeout: Appium did not start within expected time'))
-            }, timeout)
+            const cleanup = () => {
+                clearTimeout(timeoutId)
+                appiumProcess.stdout.off('data', onStdout)
+                appiumProcess.stderr.off('data', onErrorMessage)
+                appiumProcess.off('exit', onExit)
+            }
 
             /**
              * reject promise if Appium does not start within given timeout,
@@ -285,9 +284,9 @@ export default class AppiumLauncher implements Services.ServiceInstance {
              * @param err - error to reject with
              */
             const rejectOnce = (err: Error) => {
-                if (!errorCaptured) {
-                    errorCaptured = true
-                    clearTimeout(timeoutId)
+                if (!settled) {
+                    settled = true
+                    cleanup()
                     reject(err)
                 }
             }
@@ -313,21 +312,27 @@ export default class AppiumLauncher implements Services.ServiceInstance {
 
             const onStdout = (data: Buffer) => {
                 outputBuffer += data.toString()
-                if (outputBuffer.includes('Appium REST http interface listener started')) {
+                if (!settled && outputBuffer.includes('Appium REST http interface listener started')) {
                     outputBuffer = ''
+                    settled = true
                     log.info(`Appium started with ID: ${appiumProcess.pid}`)
-                    clearTimeout(timeoutId)
-
-                    appiumProcess.stdout.off('data', onStdout)
-                    appiumProcess.stderr.off('data', onErrorMessage)
+                    cleanup()
                     resolve(appiumProcess)
                 }
             }
 
-            appiumProcess.stdout.on('data', onStdout)
-            appiumProcess.stderr.on('data', onErrorMessage)
-            appiumProcess.once('exit', (exitCode: number) => {
-                if (this._isShuttingDown) {
+            // Keep this listener attached after settlement so late spawn/kill errors cannot crash the process.
+            const onSpawnError = (err: Error) => {
+                if (settled) {
+                    log.warn(`Appium process emitted error after startup settled: ${err.message}`)
+                    return
+                }
+                log.error(`Failed to spawn Appium: ${err.message}`)
+                rejectOnce(err)
+            }
+
+            const onExit = (exitCode: number) => {
+                if (settled || this._isShuttingDown) {
                     return
                 }
                 let errorMessage = `Appium exited before timeout (exit code: ${exitCode})`
@@ -340,7 +345,49 @@ export default class AppiumLauncher implements Services.ServiceInstance {
                     log.error(errorMessage)
                 }
                 rejectOnce(new Error(errorMessage))
-            })
+            }
+
+            /**
+             * set timeout for promise. If Appium does not start within given timeout,
+             * e.g. if the port is already in use, terminate the orphaned process and reject.
+             */
+            timeoutId = setTimeout(async () => {
+                if (settled) {
+                    return
+                }
+                settled = true
+                cleanup()
+                const directKill = () => {
+                    try {
+                        appiumProcess.kill('SIGKILL')
+                    } catch {
+                        // Process may have already exited
+                    }
+                }
+                try {
+                    if (appiumProcess.pid) {
+                        try {
+                            await this.promisifiedTreeKill(appiumProcess.pid, 'SIGKILL')
+                        } catch (killErr) {
+                            log.warn('Failed to kill timed-out Appium process tree, attempting direct SIGKILL:', killErr)
+                            directKill()
+                        }
+                    } else {
+                        directKill()
+                    }
+                } finally {
+                    reject(new Error('Timeout: Appium did not start within expected time'))
+                }
+            }, timeout)
+
+            appiumProcess.stdout.on('data', onStdout)
+            appiumProcess.stderr.on('data', onErrorMessage)
+            appiumProcess.once('exit', onExit)
+            appiumProcess.on('error', onSpawnError)
+            // Synchronous mocks (e.g., emitting ready/exit inside .on/.once) may settle before later registrations.
+            if (settled) {
+                cleanup()
+            }
         })
     }
 
