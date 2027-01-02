@@ -15,6 +15,17 @@ if (answers.isUsingTypeScript && answers.serenityAdapter) {
     %>import type { WebdriverIOConfig } from '@serenity-js/webdriverio'
 <% }
 
+if (answers.purpose === 'dioxus' && !answers.dioxusAppBinaryPath) {
+    %>// your debug binary from `dx build --desktop`, which differs on each OS:
+// replace `my_app` / `MyApp` with your crate's and app's names
+const dioxusAppPaths<%- answers.isUsingTypeScript ? ': Record<string, string>' : '' %> = {
+    darwin: './target/dx/my_app/debug/macos/MyApp.app/Contents/MacOS/my_app',
+    linux: './target/dx/my_app/debug/linux/app/my_app',
+    win32: './target/dx/my_app/debug/windows/app/my_app.exe'
+}
+
+<% }
+
 if (answers.isUsingTypeScript) {
     %>export const config: <%= answers.serenityAdapter ? 'WebdriverIOConfig' : 'WebdriverIO.Config' %> = {<%
 } else if (answers.esmSupport) {

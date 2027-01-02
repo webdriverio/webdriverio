@@ -2,6 +2,8 @@
 %><%- include('../../snippets/vscodeTest.js.ejs', { answers }) %><%
 } else if (answers.purpose === 'electron') {
 %><%- include('../../snippets/electronTest.js.ejs', { answers }) %><%
+} else if (answers.purpose === 'tauri' || answers.purpose === 'dioxus') {
+%><%- include('../../snippets/desktopAppTest.js.ejs', { answers }) %><%
 } else if (answers.purpose === 'macos') {
 %><%- include('../../snippets/macosTest.js.ejs', { answers }) %><%
 } else if (answers.usePageObjects) {
