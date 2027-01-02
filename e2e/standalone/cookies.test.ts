@@ -57,6 +57,38 @@ describe.each(Object.entries(BROWSERS))('cookies in %s', (_, capabilities) => {
             await browser?.deleteSession()
         })
 
+        it.runIf(mode !== 'classic')('reads an explicit cookie partition before navigation', async () => {
+            const partition = { type: 'storageKey', sourceOrigin: 'https://cookies.test' } as const
+            await browser.storageSetCookie({
+                cookie: {
+                    name: 'partition-probe', value: { type: 'string', value: 'synthetic' },
+                    domain: 'cookies.test', path: '/', secure: true, sameSite: 'none'
+                },
+                partition
+            })
+            try {
+                const requested = await browser.getCookies(undefined, partition.sourceOrigin)
+                expect(requested.find((cookie) => cookie.name === 'partition-probe')?.value).toBe('synthetic')
+                const all = await browser.getCookies(undefined, null)
+                expect(all.find((cookie) => cookie.name === 'partition-probe')?.value).toBe('synthetic')
+            } finally {
+                await browser.storageDeleteCookies({ filter: { name: 'partition-probe' }, partition })
+            }
+        })
+
+        it.runIf(mode !== 'classic')('keeps an empty explicit partition on a populated page', async () => {
+            await browser.url(page('ck.test'))
+            await browser.addCookie({ name: 'focused-probe', value: 'synthetic' })
+            try {
+                expect((await browser.getAllCookies()).map((cookie) => cookie.name)).toContain('focused-probe')
+                const sourceOrigin = 'https://unused.test'
+                expect((await browser.storageGetCookies({ partition: { type: 'storageKey', sourceOrigin } })).cookies).toEqual([])
+                expect(await browser.getCookies(undefined, sourceOrigin)).toEqual([])
+            } finally {
+                await browser.deleteCookie('focused-probe')
+            }
+        })
+
         // WebDriver Classic only accepts "Strict" / "Lax" / "None", WebDriver BiDi only lowercase values
         it('sets sameSite in both spellings', async () => {
             await browser.url(page('ck.test'))
