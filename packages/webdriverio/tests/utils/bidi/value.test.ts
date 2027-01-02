@@ -57,7 +57,7 @@ describe('LocalValue', () => {
               },
               {
                 "type": "bigint",
-                "value": 9007199254740991
+                "value": "9007199254740991"
               },
               {
                 "type": "map",
@@ -343,5 +343,25 @@ describe('LocalValue', () => {
             },
           ]
         `)
+    })
+
+    it('should serialize BigInt as a JSON-safe string without losing precision', () => {
+        const arg = LocalValue.getArgument(9007199254740993n).asMap()
+        expect(JSON.parse(JSON.stringify(arg))).toEqual({
+            type: 'bigint',
+            value: '9007199254740993'
+        })
+        expect(deserialize(arg as any)).toBe(9007199254740993n)
+    })
+
+    it('should serialize Map entries in createMapValue', () => {
+        const arg = LocalValue.createMapValue(new Map<unknown, unknown>([['a', 1], [2, true]])).asMap()
+        expect(JSON.parse(JSON.stringify(arg))).toEqual({
+            type: 'map',
+            value: [
+                ['a', { type: 'number', value: 1 }],
+                [{ type: 'number', value: 2 }, { type: 'boolean', value: true }]
+            ]
+        })
     })
 })

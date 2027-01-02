@@ -109,7 +109,7 @@ export class LocalValue {
      * @returns {LocalValue} - The created LocalValue object.
      */
     static createBigIntValue(value: bigint) {
-        return new LocalValue(PrimitiveType.BigInt, value)
+        return new LocalValue(PrimitiveType.BigInt, value.toString())
     }
 
     /**
@@ -139,8 +139,11 @@ export class LocalValue {
      */
     static createMapValue(map: Map<unknown, unknown>) {
         const value: [Serializeable, Serializeable][] = []
-        Object.entries(map).forEach((entry) => {
-            value.push(entry)
+        map.forEach((val, key) => {
+            const objectKey = typeof key === 'string'
+                ? key
+                : LocalValue.getArgument(key)
+            value.push([objectKey, LocalValue.getArgument(val)])
         })
         return new LocalValue(NonPrimitiveType.Map, value)
     }
@@ -221,16 +224,7 @@ export class LocalValue {
                 return LocalValue.createDateValue(argument)
             }
             if (argument instanceof Map) {
-                const map: ([unknown, unknown] | LocalValue)[] = []
-
-                argument.forEach((value, key) => {
-                    const objectKey = typeof key === 'string'
-                        ? key
-                        : LocalValue.getArgument(key)
-                    const objectValue = LocalValue.getArgument(value)
-                    map.push([objectKey, objectValue])
-                })
-                return new LocalValue(NonPrimitiveType.Map, map)
+                return LocalValue.createMapValue(argument)
             }
             if (argument instanceof Set) {
                 const set: (ReferenceValue | LocalValue)[] = []
