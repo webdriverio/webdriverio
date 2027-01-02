@@ -49,6 +49,7 @@ declare global {
             function1: (arg?: any) => Promise<void>
             function2: (arg?: any) => Promise<void>
             noImplicitWait: () => Promise<void>
+            scroll: (arg?: any) => Promise<any>
         }
 
         interface MultiRemoteElement {
@@ -142,6 +143,22 @@ describe('addCommand', () => {
             const elem = await browser.$('#foo')
 
             expect(await elem.myCustomElementCommand()).toBe(50)
+        })
+
+        test('should add an element command with the name of a browser command', async () => {
+            const browser = await remote(remoteConfig)
+            const browserScroll = browser.scroll
+
+            browser.addCommand('scroll', function (this: WebdriverIO.Element) {
+                return 'scrolled ' + this.selector
+            }, { attachToElement: true })
+
+            const elem = await browser.$('#foo')
+            expect(await elem.scroll()).toBe('scrolled #foo')
+            expect(await elem.$('#bar').scroll()).toBe('scrolled #bar')
+            const elems = await browser.$$('#foo')
+            expect(await elems[0].scroll()).toBe('scrolled #foo')
+            expect(browser.scroll).toBe(browserScroll)
         })
 
         test('should allow to add custom commands to elements', async () => {
