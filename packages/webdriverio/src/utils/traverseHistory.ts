@@ -13,7 +13,7 @@ const DEFAULT_PAGE_LOAD_TIMEOUT = 300_000
  * `navigationCommitted` arrives. Retry until the realm accepts the call.
  * A network navigation reports `loading` and still waits for the load event.
  */
-const READY_STATE_RETRY_MS = 50
+export const READY_STATE_RETRY_MS = 50
 
 /**
  * `browsingContext.historyUpdated` has no navigation id. `pushState` and
@@ -162,7 +162,7 @@ function matchesContext (params: NavigationInfo | undefined, context: string) {
     return params?.context === context
 }
 
-async function evaluateString (
+export async function evaluateString (
     browser: WebdriverIO.Browser,
     context: string,
     expression: string
@@ -192,7 +192,7 @@ function delay (ms: number) {
     })
 }
 
-function readyStateSatisfies (readiness: HistoryReadiness, state: string | undefined) {
+export function readyStateSatisfies (readiness: HistoryReadiness, state: string | undefined) {
     if (readiness === 'interactive') {
         return state === 'interactive' || state === 'complete'
     }

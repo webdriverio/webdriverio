@@ -4,7 +4,7 @@ import { getBrowsingContext } from '../../browsingContext.js'
 import { getContextManager } from '../../session/context.js'
 import { heldBrowsingContext, isBrowsingContext } from '../../session/browsingContext.js'
 import { clickInContext } from '../foreignContext.js'
-import { pageLoadTimeout } from '../traverseHistory.js'
+import { evaluateString, historyReadiness, pageLoadTimeout, readyStateSatisfies, READY_STATE_RETRY_MS } from '../traverseHistory.js'
 
 /**
  * How long the driver gets to answer the round trip that follows the click.
@@ -22,6 +22,10 @@ const EVENT_FLUSH_TIMEOUT = 1000
  * Like the classic click, it waits for a navigation of the document that was
  * clicked or of one of its parents (a link with `target="_top"` in a frame),
  * and it does not fail when that navigation fails or is aborted.
+ *
+ * A click handler can also call `history.back()` or `history.forward()`. A page
+ * that Chrome restores from the back-forward cache is complete when it commits
+ * and gets no `load` event, so the committed document is asked for its state.
  */
 export async function clickWithMock (element: WebdriverIO.Element, browser: WebdriverIO.Browser) {
     let target = heldBrowsingContext(element)
@@ -53,7 +57,7 @@ export async function clickWithMock (element: WebdriverIO.Element, browser: Webd
     ] as const
     // a subscription for a frame covers its whole tab, so also the parents
     const { subscription } = await browser.sessionSubscribe({
-        events: ['browsingContext.navigationStarted', ...endEvents],
+        events: ['browsingContext.navigationStarted', 'browsingContext.navigationCommitted', ...endEvents],
         contexts: [contextId]
     })
 
@@ -70,7 +74,24 @@ export async function clickWithMock (element: WebdriverIO.Element, browser: Webd
             finish?.()
         }
     }
+    const readiness = historyReadiness(browser.capabilities.pageLoadStrategy)
+    let done = false
+    const onCommitted = async (event: local.BrowsingContextNavigationInfo) => {
+        /**
+         * The realm of a restored page can reject the script at the instant it
+         * commits: retry until it answers. A page that is still loading gets
+         * its `load` event.
+         */
+        while (!done && watched.has(event.context) && pending === event.navigation) {
+            const state = await evaluateString(browser, event.context, 'document.readyState')
+            if (state) {
+                return readyStateSatisfies(readiness, state) && onEnd(event)
+            }
+            await new Promise((resolve) => setTimeout(resolve, READY_STATE_RETRY_MS))
+        }
+    }
     browser.on('browsingContext.navigationStarted', onStart)
+    browser.on('browsingContext.navigationCommitted', onCommitted)
     for (const event of endEvents) {
         browser.on(event, onEnd)
     }
@@ -99,8 +120,10 @@ export async function clickWithMock (element: WebdriverIO.Element, browser: Webd
             })
         }
     } finally {
+        done = true
         timers.forEach((timer) => clearTimeout(timer))
         browser.off('browsingContext.navigationStarted', onStart)
+        browser.off('browsingContext.navigationCommitted', onCommitted)
         for (const event of endEvents) {
             browser.off(event, onEnd)
         }

@@ -33,11 +33,16 @@ describe('click that navigates while a network mock is active', () => {
                 const scripts = Array.from({ length: SCRIPTS }, (_, i) => `<script src="/script${i}.js"></script>`).join('')
                 return response.end(`<!doctype html><title>next</title>${scripts}`)
             }
+            if (path === '/history') {
+                return response.end('<!doctype html><title>history</title><button onclick="history.back()">back</button>')
+            }
             if (path === '/frame') {
                 return response.end('<!doctype html><a id="top" href="/next" target="_top">top</a>')
             }
             response.end(`<!doctype html><title>start</title>
                 <a id="go" href="/next">go</a>
+                <a id="history" href="/history">history</a>
+                <button id="forward" onclick="history.forward()">forward</button>
                 <a id="unreachable" href="http://127.0.0.1:1/">unreachable</a>
                 <iframe src="/frame"></iframe>`)
         })
@@ -95,6 +100,20 @@ describe('click that navigates while a network mock is active', () => {
         const frame = await page.frame(await page.$('iframe'))
         await frame.$('#top').click()
         await expectNextPage()
+    })
+
+    it('returns from a click that goes back or forward to a page of the back-forward cache', async () => {
+        const mock = await browser.mock(`${baseUrl}/**`)
+        mock.request({ headers: { 'x-mocked': 'true' } })
+        await browser.url(baseUrl)
+        await browser.$('#history').click()
+        await expect(browser).toHaveTitle('history', { wait: 0 })
+        // a restored page gets no `load` event: the click waited for the page load timeout
+        await browser.setTimeout({ pageLoad: 5000 })
+        await browser.$('button').click()
+        await expect(browser).toHaveTitle('start', { wait: 0 })
+        await browser.$('#forward').click()
+        await expect(browser).toHaveTitle('history', { wait: 0 })
     })
 
     it('does not fail the click when the navigation fails', async () => {

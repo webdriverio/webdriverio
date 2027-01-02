@@ -358,6 +358,45 @@ describe('click test', () => {
         expect(browser.eventNames()).toEqual([])
     })
 
+    it.each([
+        { readyState: 'complete', waitsForLoad: false },
+        { readyState: 'loading', waitsForLoad: true }
+    ])('a mocked click that commits a $readyState page waits for its load event: $waitsForLoad', async ({ readyState, waitsForLoad }) => {
+        const events = new EventEmitter()
+        const navigation = { context: 'tab', navigation: 'back' }
+        // the realm of a page restored from the back-forward cache can reject the first script
+        const scriptEvaluate = vi.fn()
+            .mockRejectedValueOnce(new Error('no such frame'))
+            .mockResolvedValue({ type: 'success', result: { type: 'string', value: readyState } })
+        const browser = Object.assign(events, {
+            capabilities: {},
+            getTimeouts: vi.fn().mockResolvedValue({ pageLoad: 2000 }),
+            sessionSubscribe: vi.fn().mockResolvedValue({ subscription: 'click' }),
+            sessionUnsubscribe: vi.fn().mockResolvedValue({}),
+            scriptEvaluate,
+            inputPerformActions: vi.fn(async () => {
+                events.emit('browsingContext.navigationStarted', navigation)
+            }),
+            browsingContextGetTree: vi.fn().mockResolvedValue({ contexts: [] })
+        })
+        const tab = setWdioKind({
+            browser, contextId: 'tab', isFrame: false, execute: vi.fn().mockResolvedValue(false)
+        }, 'browsing-context')
+        const element = { elementId: 'back', parent: tab } as unknown as WebdriverIO.Element
+
+        let resolved = false
+        const clicked = clickWithMock(element, browser as unknown as WebdriverIO.Browser).then(() => { resolved = true })
+        await vi.waitFor(() => expect(browser.inputPerformActions).toHaveBeenCalled())
+        events.emit('browsingContext.navigationCommitted', navigation)
+        await vi.waitFor(() => expect(scriptEvaluate).toHaveBeenCalledTimes(2))
+        expect(scriptEvaluate).toHaveBeenCalledWith(expect.objectContaining({ expression: 'document.readyState', target: { context: 'tab' } }))
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        expect(resolved).toBe(!waitsForLoad)
+        events.emit('browsingContext.load', navigation)
+        await clicked
+        expect(browser.eventNames()).toEqual([])
+    })
+
     it('returns from a mocked click when the driver stops answering, as after a click that opens a tab', async () => {
         const events = new EventEmitter()
         const browser = Object.assign(events, {
