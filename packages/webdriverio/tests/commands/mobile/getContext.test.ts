@@ -179,4 +179,29 @@ describe('getContext test', () => {
         getContextsSpy.mockRestore()
         getAppiumContextSpy.mockRestore()
     })
+
+    it('should not modify the options object so it can be reused', async () => {
+        browser = await remote({
+            baseUrl: 'http://foobar.com',
+            capabilities: {
+                browserName: 'foobar',
+                mobileMode: true,
+                platformName: 'Android',
+            } as any,
+        })
+
+        const getContextsSpy = vi.spyOn(browser, 'getContexts').mockResolvedValue(androidContexts)
+        const getAppiumContextSpy = vi.spyOn(browser, 'getAppiumContext').mockResolvedValue('WEBVIEW_com.wdiodemoapp')
+        const options = { returnDetailedContext: true }
+
+        const first = await browser.getContext(options)
+        const second = await browser.getContext(options)
+
+        expect(options).toEqual({ returnDetailedContext: true })
+        expect(first).toEqual(androidContexts[1])
+        expect(second).toEqual(androidContexts[1])
+
+        getContextsSpy.mockRestore()
+        getAppiumContextSpy.mockRestore()
+    })
 })
