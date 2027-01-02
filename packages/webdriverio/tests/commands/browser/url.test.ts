@@ -295,6 +295,43 @@ describe('url', () => {
             expect(url).toBeCalledWith('http://google.com')
         })
 
+        it('should not fallback to navigateTo for a navigation with headers, which hangs on the headers mock', async () => {
+            browsingContextNavigate.mockImplementation((async () => {
+                throw new Error('WebDriver Bidi command "browsingContext.navigate" failed with error: unknown error - net::ERR_CONNECTION_REFUSED')
+            }) as any)
+            const navigateTo = vi.spyOn(browser, 'navigateTo')
+            await expect(browser.url('http://google.com', { headers: { 'X-Custom': 'value' } }))
+                .rejects.toThrow('net::ERR_CONNECTION_REFUSED')
+            expect(navigateTo).not.toBeCalled()
+            expect(browsingContextNavigate).toBeCalledTimes(1)
+            expect(mockMock.restore).toBeCalledTimes(1)
+            navigateTo.mockRestore()
+        })
+
+        it('should not fallback to navigateTo for a navigation with auth credentials', async () => {
+            browsingContextNavigate.mockImplementation((async () => {
+                throw new Error('navigation canceled by concurrent navigation')
+            }) as any)
+            const navigateTo = vi.spyOn(browser, 'navigateTo')
+            await expect(browser.url('http://google.com', { auth: { user: 'test', pass: 'test' } }))
+                .rejects.toThrow('navigation canceled by concurrent navigation')
+            expect(navigateTo).not.toBeCalled()
+            expect(mockMock.restore).toBeCalledTimes(1)
+            navigateTo.mockRestore()
+        })
+
+        it('should still fallback to navigateTo when a navigation without headers fails the same way', async () => {
+            browsingContextNavigate.mockImplementation((async () => {
+                throw new Error('WebDriver Bidi command "browsingContext.navigate" failed with error: unknown error - net::ERR_CONNECTION_REFUSED')
+            }) as any)
+            const navigateTo = vi.spyOn(browser, 'navigateTo')
+            await browser.url('http://google.com', { wait: 'interactive' })
+            expect(navigateTo).toBeCalledTimes(1)
+            expect(navigateTo).toBeCalledWith('http://google.com/')
+            expect(mock).not.toBeCalled()
+            navigateTo.mockRestore()
+        })
+
         it('should retry over BiDi with the same wait state on concurrent navigation in a parallel test scope', async () => {
             let callCount = 0
             browsingContextNavigate.mockImplementation((async () => {
