@@ -155,6 +155,17 @@ describe('execute BiDi element arguments', () => {
         ])
     })
 
+    it('passes an element that was not awaited as its reference', async () => {
+        const browser = bidiBrowser()
+        const found = element({ selector: '.found', elementId: 'el-1', [ELEMENT_KEY]: 'el-1' })
+        const pending = setWdioKind({ then: (resolve: (value: unknown) => void) => resolve(found) }, 'element')
+        await execute.call(browser as unknown as WebdriverIO.Browser, (el: HTMLElement) => el, pending as never)
+
+        expect(browser.scriptCallFunction.mock.calls[0][0].arguments).toEqual([
+            LocalValue.getArgument({ [ELEMENT_KEY]: 'el-1' }).asMap()
+        ])
+    })
+
     it('throws that an element that was not found can not be passed, as in Classic', async () => {
         const browser = bidiBrowser()
         const missing = element({ selector: '.missing', error: new Error('no such element') })
