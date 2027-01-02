@@ -104,8 +104,8 @@ const log = logger('webdriver')
  *        // For Android
  *        await driver.getContext({
  *            returnDetailedContext: true,
- *            // Wait for webview to become available at the Appium level before WebdriverIO's retry logic
- *            waitForWebviewMs: 3000,  // Wait 3 seconds for webview to become available
+ *            // Every `mobile: getContexts` request waits at the Appium level, the first one and each retry
+ *            waitForWebviewMs: 3000,  // Wait up to 3 seconds per request for a webview to become available
  *        })
  *    })
  * </example>

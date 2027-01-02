@@ -156,8 +156,8 @@ const log = logger('webdriver')
  *        // For Android
  *        await driver.getContexts({
  *            returnDetailedContexts: true,
- *            // Wait for webview to become available at the Appium level before WebdriverIO's retry logic
- *            waitForWebviewMs: 3000,  // Wait 3 seconds for webview to become available
+ *            // Every `mobile: getContexts` request waits at the Appium level, the first one and each retry
+ *            waitForWebviewMs: 3000,  // Wait up to 3 seconds per request for a webview to become available
  *        })
  *    })
  * </example>
@@ -414,17 +414,15 @@ async function getCurrentContexts({
     const startTime = Date.now()
     const retryInterval = androidWebviewConnectionRetryTime
     let isPackageNameMissing = false
-    let isFirstAttempt = true
 
-    while (Date.now() - startTime < androidWebviewConnectTimeout) {
+    for (let attempt = 0; Date.now() - startTime < androidWebviewConnectTimeout; attempt++) {
         /**
          * a retry asks the driver again: a webview that was not ready in the last
          * answer can only show up in a new one (#16413)
          */
-        if (!isFirstAttempt) {
+        if (attempt > 0) {
             contexts = await fetchContexts()
         }
-        isFirstAttempt = false
 
         // 2. Parse the Android context data in a more readable format
         const parsedContexts = await parsedAndroidContexts({
