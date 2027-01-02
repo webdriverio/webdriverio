@@ -6,7 +6,7 @@ import { URLPattern } from 'urlpattern-polyfill'
 
 import Timer from '../Timer.js'
 import { encodeBase64, decodeBase64 } from '../base64.js'
-import { parseOverwrite, getPatternParam } from './utils.js'
+import { parseOverwrite, getPatternParam, mergeResponseHeaders } from './utils.js'
 import { SESSION_MOCKS } from '../../commands/browser/mock.js'
 import type { MockFilterOptions, RequestWithOptions, RespondWithOptions, Response } from './types.js'
 import type { WaitForOptions } from '../../types.js'
@@ -478,6 +478,10 @@ export default class WebDriverInterception {
             const responseData = parseOverwrite(overwrite as RespondWithOptions, response)
             if (responseData.body) {
                 this.#overwrittenResponseBodies.set(requestId, responseData.body)
+            }
+            const headers = mergeResponseHeaders(response.response.headers, responseData.headers)
+            if (headers.length > 0) {
+                responseData.headers = headers
             }
             // a `fetchResponse: false` answer that gave way before the request was sent keeps the status of the early answer
             const statusCode = 'fetchResponse' in overwrite && overwrite.fetchResponse === false ? { statusCode: 200 } : {}

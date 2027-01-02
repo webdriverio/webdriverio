@@ -47,7 +47,7 @@
  * @alias mock.respond
  * @param {MockOverwrite}       overwrites              payload to overwrite the response
  * @param {MockResponseParams=} params                  additional respond parameters to overwrite
- * @param {Object=}             params.header           overwrite specific headers
+ * @param {Object=}             params.header           overwrite specific headers, keeping the other headers of the fetched response. Firefox answers before the request is sent, like `fetchResponse: false`, so there are none to keep there: a cross-origin request needs `access-control-allow-origin` in `headers`
  * @param {Number=}             params.statusCode       overwrite response status code
  * @param {Boolean=}            params.fetchResponse    fetch the real response before responding. `false` skips the backend (unless this mock gives way to another mock before the request is sent) and throws when the mock filters on `statusCode` or `responseHeaders`
  * @skipAwait
