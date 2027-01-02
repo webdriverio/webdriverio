@@ -84,11 +84,17 @@ type ReportLane = {
 const AFTER_HOOK_PATTERN = /^"after\s+(?:each|all)"\s+hook/i
 // the Cucumber scenario that runs in a parallel unit
 const CUCUMBER_UNIT = Symbol('allure cucumber unit')
+type CucumberCommand = { name: string; closed: boolean }
 
 type MaybeUid = { uid?: string }
 type MaybeFile = { file?: string }
 type MaybeResult = { result?: unknown }
 type MaybeBody = { body?: unknown; params?: unknown }
+
+function commandStepName({ command, method, endpoint }: BeforeCommandArgs | AfterCommandArgs): string {
+    if (typeof command === 'string' && command.length > 0) { return command }
+    return method && endpoint ? `${method} ${endpoint}` : 'unknown command'
+}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
     return typeof v === 'object' && v !== null
@@ -179,7 +185,7 @@ export default class AllureReporter extends WDIOReporter {
     private _pkgByCid: Map<string, string> = new Map()
     private _titlePathFileByCid: Map<string, string> = new Map()
 
-    private _cukeScenarioActiveByCid = new Map<string, boolean>()
+    private _cukeCommandsByCid = new Map<string, CucumberCommand[]>()
 
     private _laneMode = false
     /** the framework of the run, from its name in any case or its scoped package; `undefined` when not known */
@@ -376,24 +382,29 @@ export default class AllureReporter extends WDIOReporter {
     }
 
     /** the state of a Cucumber scenario in a parallel unit; `undefined` in a sequential run */
-    private _cukeUnit(): { scenario: boolean, tpSkip: boolean } | undefined {
+    private _cukeUnit(): { commands?: CucumberCommand[], tpSkip: boolean } | undefined {
         return this._framework === 'cucumber' && this.getContextUnit?.()?.contextId
-            ? this.unitState?.(CUCUMBER_UNIT, () => ({ scenario: false, tpSkip: false }))
+            ? this.unitState?.(CUCUMBER_UNIT, () => ({ tpSkip: false }))
             : undefined
     }
 
+    private _cukeCommands(cid: string): CucumberCommand[] | undefined {
+        const unit = this._cukeUnit()
+        return unit ? unit.commands : this._cukeCommandsByCid.get(cid)
+    }
+
     private _cukeScenarioActive(cid: string): boolean {
-        return this._cukeUnit()?.scenario ?? Boolean(this._cukeScenarioActiveByCid.get(cid))
+        return this._cukeCommands(cid) !== undefined
     }
 
     private _setCukeScenarioActive(cid: string, active: boolean): void {
         const unit = this._cukeUnit()
         if (unit) {
-            unit.scenario = active
+            unit.commands = active ? [] : undefined
         } else if (active) {
-            this._cukeScenarioActiveByCid.set(cid, true)
+            this._cukeCommandsByCid.set(cid, [])
         } else {
-            this._cukeScenarioActiveByCid.delete(cid)
+            this._cukeCommandsByCid.delete(cid)
         }
     }
 
@@ -476,6 +487,13 @@ export default class AllureReporter extends WDIOReporter {
     ): void {
         this._attachLogs()
         const stop = AllureReporter.getTimeOrNow((t as TestStats).end)
+        // Allure pops the innermost step. Close unfinished commands before their Gherkin step.
+        for (const command of this._cukeCommands(this._currentCid()) ?? []) {
+            if (!command.closed) {
+                command.closed = true
+                this._endStep({ status, stop })
+            }
+        }
         this._endStep({ status, stop, statusDetails: details })
     }
 
@@ -787,7 +805,7 @@ export default class AllureReporter extends WDIOReporter {
 
         switch (suite.type) {
         case 'feature': {
-            this._cukeScenarioActiveByCid.delete(cid)
+            this._cukeCommandsByCid.delete(cid)
             this._suiteStack(cid).push(suite.title)
             this._startSuite({ name: suite.title, feature: true })
             const featureFile = (suite as unknown as MaybeFile).file
@@ -1198,12 +1216,10 @@ export default class AllureReporter extends WDIOReporter {
         const { disableWebdriverStepsReporting } = this._options
         if (disableWebdriverStepsReporting || this._isMultiRemote) { return }
 
-        const { method, endpoint } = command
-        const named = typeof command.command === 'string' && command.command.length > 0
-        const httpNamed = method && endpoint
-        const stepName = named ? String(command.command) : (httpNamed ? `${method} ${endpoint}` : 'unknown command')
+        const stepName = commandStepName(command)
         const body = (command as unknown as MaybeBody).body
 
+        this._cukeCommands(cid)?.push({ name: stepName, closed: false })
         this._startStep({ name: stepName, start: Date.now() })
         if (body !== undefined && !(isObject(body) && isEmptyObject(body))) {
             this._attachJSON({ name: 'Request', json: body })
@@ -1211,6 +1227,13 @@ export default class AllureReporter extends WDIOReporter {
     }
 
     onAfterCommand(command: AfterCommandArgs): void {
+        const commands = this._cukeCommands(this._currentCid())
+        if (commands?.length) {
+            const name = commandStepName(command)
+            const index = commands.findIndex(entry => entry.name === name)
+            // A late result must not close the next Gherkin step or attach its response there.
+            if (index !== -1 && commands.splice(index, 1)[0].closed) { return }
+        }
         const { disableWebdriverStepsReporting, disableWebdriverScreenshotsReporting } = this._options
         const allow = (this._hasPendingTest || this._hasPendingHook) && !this._tpSkipActive(this._currentCid())
         const resUnknown: unknown = (command as unknown as MaybeResult).result
