@@ -157,6 +157,10 @@ function bubbleNestedMeta (parts: string[]) {
     return parsed.map((entry) => entry.part)
 }
 
+function githubSlug (text: string) {
+    return text.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/ /g, '-')
+}
+
 export function formatOptionDocs (markdown: string) {
     const parts = bubbleNestedMeta(markdown.split(/^(?=#{2,6} )/m))
     return parts.map((part) => {
@@ -169,9 +173,11 @@ export function formatOptionDocs (markdown: string) {
         }
         let heading = part.slice(0, newline)
         let sectionBody = part.slice(newline + 1)
-        const optionHeading = heading.match(/^(#{2,6} `[^`]+`) \((.+)\)\s*$/)
+        // `(type)` or `(type, optional)`, but not a qualifier such as `(Windows, external provider)`
+        const optionHeading = heading.match(/^(#{2,6} `[^`]+`) \(([^,]+|.+,\s*(?:optional|required)\b[^,]*)\)\s*$/i)
         if (optionHeading) {
-            heading = optionHeading[1]
+            // keep the anchor GitHub gives the full heading, which the source docs link to
+            heading = `${optionHeading[1]} {#${githubSlug(heading.replace(/^#+ /, ''))}}`
             const inner = optionHeading[2].replace(/\\</g, '<')
             const comma = inner.lastIndexOf(',')
             let type = inner

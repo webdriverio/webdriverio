@@ -179,14 +179,16 @@
                 "id": "desktop-testing/electron"
               },
               "items": [
+                "desktop-testing/electron/quick-start",
                 "desktop-testing/electron/configuration",
                 "desktop-testing/electron/api",
                 "desktop-testing/electron/api-reference",
                 "desktop-testing/electron/window-management",
+                "desktop-testing/electron/browser-mode",
                 "desktop-testing/electron/deeplink-testing",
                 "desktop-testing/electron/standalone",
-                "desktop-testing/electron/debugging",
-                "desktop-testing/electron/common-issues"
+                "desktop-testing/electron/log-forwarding",
+                "desktop-testing/electron/troubleshooting"
               ]
             },
             {
@@ -198,10 +200,10 @@
               },
               "items": [
                 "desktop-testing/tauri/quick-start",
+                "desktop-testing/tauri/plugin-setup",
                 "desktop-testing/tauri/configuration",
                 "desktop-testing/tauri/api",
-                "desktop-testing/tauri/plugin-setup",
-                "desktop-testing/tauri/platform-support",
+                "desktop-testing/tauri/browser-mode",
                 "desktop-testing/tauri/usage-examples",
                 "desktop-testing/tauri/log-forwarding",
                 "desktop-testing/tauri/edge-webdriver-windows",
@@ -219,16 +221,13 @@
               },
               "items": [
                 "desktop-testing/dioxus/quick-start",
+                "desktop-testing/dioxus/app-setup",
                 "desktop-testing/dioxus/configuration",
                 "desktop-testing/dioxus/api",
-                "desktop-testing/dioxus/plugin-setup",
-                "desktop-testing/dioxus/platform-support",
-                "desktop-testing/dioxus/usage-examples",
                 "desktop-testing/dioxus/browser-mode",
+                "desktop-testing/dioxus/usage-examples",
                 "desktop-testing/dioxus/log-forwarding",
-                "desktop-testing/dioxus/edge-webdriver-windows",
                 "desktop-testing/dioxus/deeplink-testing",
-                "desktop-testing/dioxus/coexistence",
                 "desktop-testing/dioxus/troubleshooting"
               ]
             }

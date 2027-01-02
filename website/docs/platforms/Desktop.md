@@ -11,7 +11,7 @@ How WebdriverIO automates a desktop app depends on how the app is built. Native 
 | Native app | Yes | Not recommended | Not documented | Appium Mac2 driver |
 | Electron | Yes | Yes | Yes | `@wdio/electron-service` (Chromedriver) |
 | Tauri | Yes | Yes | Yes | `@wdio/tauri-service` (embedded plugin, `tauri-driver` or CrabNebula) |
-| Dioxus | Yes | Yes | Yes | `@wdio/dioxus-service` (embedded driver; external driver on Windows only) |
+| Dioxus | Yes | Yes | Yes | `@wdio/dioxus-service` (embedded driver) |
 
 ## Quick start
 
@@ -33,7 +33,8 @@ export const config: WebdriverIO.Config = {
         'wdio:electronServiceOptions': {
             // only needed if auto-detection of Electron Forge / electron-builder output fails
             // appBinaryPath: './dist-electron/linux-unpacked/myApp',
-            appArgs: []
+            // app arguments replace the default ['--no-sandbox']
+            // appArgs: ['--no-sandbox']
         }
     }],
     services: ['electron'],
@@ -104,16 +105,18 @@ describe('MacOS Testing', () => {
 
 Both need a Rust-side addition to your app, so follow their quick starts:
 
-- Tauri: add the `tauri-plugin-wdio-webdriver` crate (the embedded provider), then use `services: [['tauri', { appBinaryPath: './src-tauri/target/release/my-tauri-app', driverProvider: 'embedded' }]]`. See the [Tauri Quick Start](/docs/desktop-testing/tauri/quick-start).
-- Dioxus: add the `wdio-dioxus-bridge` crate and create a debug build (`cargo build`). Then use `services: [['dioxus', { driverProvider: 'embedded' }]]` with `browserName: 'dioxus'` and `'dioxus:options': { application: './target/debug/my-app' }`. See the [Dioxus Quick Start](/docs/desktop-testing/dioxus/quick-start).
+- Tauri: add the `tauri-plugin-wdio` and `tauri-plugin-wdio-webdriver` crates (the latter is the embedded provider) and the `@wdio/tauri-plugin` frontend package, and create a debug build (`npm run tauri build -- --debug`). Then use `services: ['tauri']` with `browserName: 'tauri'` and `'tauri:options': { application: './src-tauri/target/debug/my-tauri-app' }`. See the [Tauri Quick Start](/docs/desktop-testing/tauri/quick-start).
+- Dioxus: add the `wdio-dioxus` crate and create a debug build (`dx build --desktop`). Then use `services: ['dioxus']` with `browserName: 'dioxus'` and `'dioxus:options': { application }` set to the binary `dx` prints. See the [Dioxus Quick Start](/docs/desktop-testing/dioxus/quick-start).
+
+The Electron, Tauri and Dioxus services support WebdriverIO v9 and v10.
 
 ## Choose your path
 
 - [macOS](/docs/desktop-testing/macos): native macOS apps with Appium and the Mac2 driver.
 - [Windows](/docs/desktop-testing/windows): current state of native Windows app automation.
-- [Electron](/docs/desktop-testing/electron): setup, then [configuration](/docs/desktop-testing/electron/configuration) (including binary paths per OS), [accessing Electron APIs](/docs/desktop-testing/electron/api), [API reference and mocking](/docs/desktop-testing/electron/api-reference), [window management](/docs/desktop-testing/electron/window-management), [deeplinks](/docs/desktop-testing/electron/deeplink-testing), [standalone mode](/docs/desktop-testing/electron/standalone) and [debugging](/docs/desktop-testing/electron/debugging).
-- [Tauri](/docs/desktop-testing/tauri): [platform support](/docs/desktop-testing/tauri/platform-support), [configuration](/docs/desktop-testing/tauri/configuration), [plugin setup](/docs/desktop-testing/tauri/plugin-setup), [CrabNebula](/docs/desktop-testing/tauri/crabnebula-setup), [Edge WebDriver on Windows](/docs/desktop-testing/tauri/edge-webdriver-windows), [usage examples](/docs/desktop-testing/tauri/usage-examples) and the [API reference](/docs/desktop-testing/tauri/api).
-- [Dioxus](/docs/desktop-testing/dioxus): [platform support](/docs/desktop-testing/dioxus/platform-support), [configuration](/docs/desktop-testing/dioxus/configuration), [bridge setup](/docs/desktop-testing/dioxus/plugin-setup), [browser mode](/docs/desktop-testing/dioxus/browser-mode) (frontend-only tests in Chrome with mocked commands), [usage examples](/docs/desktop-testing/dioxus/usage-examples) and the [API reference](/docs/desktop-testing/dioxus/api).
+- [Electron](/docs/desktop-testing/electron): setup, then [configuration](/docs/desktop-testing/electron/configuration) (including binary paths per OS), [accessing Electron APIs](/docs/desktop-testing/electron/api), [API reference and mocking](/docs/desktop-testing/electron/api-reference), [window management](/docs/desktop-testing/electron/window-management), [browser mode](/docs/desktop-testing/electron/browser-mode) (renderer-only tests in Chrome with mocked IPC), [deeplinks](/docs/desktop-testing/electron/deeplink-testing), [standalone mode](/docs/desktop-testing/electron/standalone) and [log forwarding](/docs/desktop-testing/electron/log-forwarding).
+- [Tauri](/docs/desktop-testing/tauri): [quick start and platform requirements](/docs/desktop-testing/tauri/quick-start), [configuration](/docs/desktop-testing/tauri/configuration), [plugin setup](/docs/desktop-testing/tauri/plugin-setup), [browser mode](/docs/desktop-testing/tauri/browser-mode), [CrabNebula](/docs/desktop-testing/tauri/crabnebula-setup), [Edge WebDriver on Windows](/docs/desktop-testing/tauri/edge-webdriver-windows), [usage examples](/docs/desktop-testing/tauri/usage-examples) and the [API reference](/docs/desktop-testing/tauri/api).
+- [Dioxus](/docs/desktop-testing/dioxus): [quick start and platform requirements](/docs/desktop-testing/dioxus/quick-start), [configuration](/docs/desktop-testing/dioxus/configuration), [app setup](/docs/desktop-testing/dioxus/app-setup), [browser mode](/docs/desktop-testing/dioxus/browser-mode) (frontend-only tests in Chrome with mocked commands), [usage examples](/docs/desktop-testing/dioxus/usage-examples) and the [API reference](/docs/desktop-testing/dioxus/api).
 - [Multi-remote](/docs/multiremote): the Electron, Tauri and Dioxus services support multi-remote sessions, e.g. two app instances in one test.
 
 ## Linux
@@ -121,13 +124,13 @@ Both need a Rust-side addition to your app, so follow their quick starts:
 On Linux, WebdriverIO drives Electron, Tauri and Dioxus apps. Things to know:
 
 - Headless CI: these apps need a display server. When no display exists, the testrunner starts Weston, or Xvfb as a fallback. Set `displayServerAutoInstall: true` to install one if neither is installed. Alternatively, wrap the testrunner with xvfb-run, e.g. `xvfb-run -a npx wdio run wdio.conf.ts`. See [Headless & Display Servers](/docs/headless-and-display-servers).
-- Tauri with the `official` provider needs WebKitWebDriver (`webkit2gtk-driver` package). The `embedded` provider needs no external driver.
-- Dioxus supports only the `embedded` provider on Linux, and building Dioxus apps requires the WebKitGTK development libraries.
+- Tauri with the `external` provider needs WebKitWebDriver (`webkit2gtk-driver` package). The `embedded` provider needs no external driver.
+- Dioxus supports only the `embedded` provider, and building Dioxus apps requires the WebKitGTK development libraries.
 - Electron on Ubuntu 24.04+ and other AppArmor-enabled distributions: set the service option `apparmorAutoInstall` if Electron fails to start.
 
 ## Troubleshooting
 
-- Electron: [Common Issues](/docs/desktop-testing/electron/common-issues), e.g. "DevToolsActivePort file doesn't exist" in CI.
+- Electron: [Troubleshooting](/docs/desktop-testing/electron/troubleshooting), e.g. "DevToolsActivePort file doesn't exist" in CI.
 - Tauri: [Troubleshooting](/docs/desktop-testing/tauri/troubleshooting), including Edge WebDriver and WebView2 version mismatches.
 - Dioxus: [Troubleshooting](/docs/desktop-testing/dioxus/troubleshooting).
 - macOS: see the [Appium Mac2 Driver](https://appium.github.io/appium-mac2-driver/) project for driver-specific setup such as Xcode.

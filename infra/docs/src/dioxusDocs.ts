@@ -8,38 +8,23 @@ import { getRootDir } from '@wdio/repo-utils'
  */
 export const DIOXUS_DOCS: Record<string, PageProps> = {
     'quick-start': { sourcePath: 'quick-start.md', title: 'Quick Start' },
+    'app-setup': { sourcePath: 'app-setup.md', title: 'App Setup' },
     configuration: { sourcePath: 'configuration.md', title: 'Configuration' },
     api: { sourcePath: 'api-reference.md', title: 'API Reference' },
-    'plugin-setup': { sourcePath: 'plugin-setup.md', title: 'Bridge Setup' },
-    'platform-support': { sourcePath: 'platform-support.md', title: 'Platform Support' },
-    'usage-examples': { sourcePath: 'usage-examples.md', title: 'Usage Examples' },
     'browser-mode': { sourcePath: 'browser-mode.md', title: 'Browser Mode' },
+    'usage-examples': { sourcePath: 'usage-examples.md', title: 'Usage Examples' },
     'log-forwarding': { sourcePath: 'log-forwarding.md', title: 'Log Forwarding' },
-    'edge-webdriver-windows': { sourcePath: 'edge-webdriver-windows.md', title: 'Edge WebDriver on Windows' },
     'deeplink-testing': { sourcePath: 'deeplink-testing.md', title: 'Deeplink Testing' },
-    coexistence: { sourcePath: 'coexistence.md', title: 'Coexistence' },
     troubleshooting: { sourcePath: 'troubleshooting.md', title: 'Troubleshooting' }
 }
 
 export const DIOXUS_DOCS_CONFIG: DesktopDocsConfig = {
     allDocs: DIOXUS_DOCS,
     githubRepo: 'webdriverio/desktop-mobile',
-    docsSha: '34f791f7984e1a32e816251f318ee64e48c23cf6',
+    docsSha: '60c192e174883e9d6ee97081cfdc5d4547b2dbe5',
     docsSourceDir: 'packages/dioxus-service/docs',
     websiteDocsPath: ['website', 'docs', 'desktop-testing', 'dioxus'],
     publishedUrlPrefix: '/docs/desktop-testing/dioxus',
-    transformContent: (content, helpers) => (
-        // Any relative link rewriteLinks() didn't resolve — a sibling package README, a
-        // source file (../../native-types/src/….ts), or a doc we don't publish — can't
-        // resolve in the site and fails both the MDX build and Docusaurus' broken-link
-        // check. Point it at GitHub instead. (In-doc links were already rewritten to
-        // absolute /docs/… paths above, so they no longer start with ./ or ../.)
-        content.replace(
-            /(\]\()((?:\.\.?\/)[^)\s#]+)((?:#[\w-]+)?)(\))/g,
-            (_match, open: string, relativePath: string, anchor: string, close: string) =>
-                `${open}${helpers.resolveRepoBlobUrl(relativePath)}${anchor}${close}`
-        )
-    ),
     transformLine: (line, inCodeBlock) => {
         if (inCodeBlock) {
             return line

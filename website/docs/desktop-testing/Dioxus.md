@@ -8,9 +8,8 @@ description: "Test Dioxus desktop apps on Windows, macOS and Linux with the Webd
 
 The advantages of using WebdriverIO for testing Dioxus applications are:
 
-- 🚗 auto-provisioning of the WebDriver layer — the recommended embedded in-process driver needs no external driver binary on any platform
-- 📦 cross-platform binary detection (Edge WebView2 driver bundled on Windows for the `external` provider)
-- 🧩 `browser.dioxus.execute()`, mocking and window management, provided by the service via the `wdio-dioxus-bridge` crate
+- 🚗 an embedded in-process WebDriver server, so no external driver binary is needed on any platform
+- 🧩 `browser.dioxus.execute()`, mocking and window management, provided by the service via the `wdio-dioxus` crate
 - 🔗 deeplink + protocol handler testing
 - 🪵 forwarding of Rust + frontend logs into the WebdriverIO test reporter
 
@@ -22,26 +21,26 @@ To initiate a new WebdriverIO project, run:
 npm create wdio@latest ./
 ```
 
-When the wizard asks what type of testing you'd like to do, select _"Desktop Testing - of Electron, Tauri, Dioxus, or macOS Applications"_, then choose _Dioxus_ at the framework prompt. The wizard will then ask which WebDriver provider you want to use (the recommended embedded in-process driver, or the Windows-only external driver) and the path to your built debug binary.
+When the wizard asks what type of testing you'd like to do, select _"Desktop Testing - of Electron, Tauri, Dioxus, or macOS Applications"_, then choose _Dioxus_ at the framework prompt. The wizard then asks for the path to your debug binary. If you leave it blank, the generated config points at the `dx build --desktop` output: replace the placeholder crate and app names in it.
 
-The wizard installs the npm packages automatically and prints the required Cargo additions to stdout for you to paste into your `Cargo.toml`.
+The wizard installs the npm packages and prints the changes to make in your app: the `wdio-dioxus` crate, its setup in `src/main.rs` and the debug build. [Manual Setup](#manual-setup) shows each one.
 
 ## Manual Setup
 
-If you already have a WebdriverIO project, install the service:
+The service supports WebdriverIO v9 (9.33.0 or later) and v10 (10.2.0 or later). If you already have a WebdriverIO project, install the service:
 
 ```sh
 npm install --save-dev @wdio/dioxus-service
 ```
 
-Testing requires the `wdio-dioxus-bridge` crate — it enables `browser.dioxus.execute()`, mocking, and log capture. Add it to your `Cargo.toml`:
+Testing requires the `wdio-dioxus` crate. When the service launches the app, it starts the WebDriver server the service connects to, and enables `browser.dioxus.execute()`, mocking, and log capture. Add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-wdio-dioxus-bridge = "1"
+wdio-dioxus = "2"
 ```
 
-…and install it into your Dioxus desktop config in `src/main.rs`. The `#[cfg(debug_assertions)]` guard keeps the bridge out of release builds:
+…and install it into your Dioxus desktop config in `src/main.rs`. The `#[cfg(debug_assertions)]` guard keeps it out of release builds:
 
 ```rust
 fn main() {
@@ -49,7 +48,7 @@ fn main() {
 
     #[cfg(debug_assertions)]
     {
-        config = wdio_dioxus_bridge::install(config);
+        config = wdio_dioxus::install(config);
     }
 
     dioxus::LaunchBuilder::desktop()
@@ -58,23 +57,25 @@ fn main() {
 }
 ```
 
-Build the app for testing (a debug build keeps the bridge active):
+Build the app for testing with the [Dioxus CLI](https://dioxuslabs.com/learn) (a debug build keeps the driver active). `dx` bundles the files your app loads with `asset!()`, which a plain `cargo build` binary can't load:
 
 ```sh
-cargo build
+dx build --desktop
 ```
 
-Then add the service and capabilities to your config:
+Then add the service and capabilities to your config. `dx` prints the binary's path, which differs on each OS:
 
 ```ts
 // wdio.conf.ts
 export const config: WebdriverIO.Config = {
     // ...
-    services: [['dioxus', { driverProvider: 'embedded' }]],
+    services: ['dioxus'],
     capabilities: [{
         browserName: 'dioxus',
         'dioxus:options': {
-            application: './target/debug/my-app'
+            // on Linux ./target/dx/my_app/debug/linux/app/my_app,
+            // on Windows ./target/dx/my_app/debug/windows/app/my_app.exe
+            application: './target/dx/my_app/debug/macos/MyApp.app/Contents/MacOS/my_app'
         }
     }]
 }
@@ -82,4 +83,6 @@ export const config: WebdriverIO.Config = {
 
 That's it 🎉
 
-Learn more about [configuring the Dioxus Service](/docs/desktop-testing/dioxus/configuration), [the bridge setup](/docs/desktop-testing/dioxus/plugin-setup), [platform-specific notes](/docs/desktop-testing/dioxus/platform-support), and [common usage patterns](/docs/desktop-testing/dioxus/usage-examples).
+Learn more about [platform requirements](/docs/desktop-testing/dioxus/quick-start), [configuring the Dioxus Service](/docs/desktop-testing/dioxus/configuration), [the app setup](/docs/desktop-testing/dioxus/app-setup), and [common usage patterns](/docs/desktop-testing/dioxus/usage-examples).
+
+Upgrading from version 1 of the service? See the [v1 to v2 migration guide](https://github.com/webdriverio/desktop-mobile/blob/wdio-dioxus-service@v2.0.0/packages/dioxus-service/docs/migration/v1-to-v2.md).
