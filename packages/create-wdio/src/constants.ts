@@ -204,7 +204,8 @@ export const SUPPORTED_PACKAGES = {
         { name: 'qunit', value: 'wdio-qunit-service$--$qunit' },
         { name: 'roku', value: 'wdio-roku-service$--$roku' },
         { name: 'obsidian', value: 'wdio-obsidian-service$--$obsidian' },
-        { name: 'null-driver', value: 'wdio-null-driver-service$--$null-driver' }
+        { name: 'null-driver', value: 'wdio-null-driver-service$--$null-driver' },
+        { name: 'failure-lookup', value: 'wdio-failure-lookup-service$--$failure-lookup' }
     ]
 }
 
