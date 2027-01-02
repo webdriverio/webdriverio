@@ -47,8 +47,8 @@ export const DEFAULT_VITE_CONFIG: Partial<InlineConfig> = {
          */
         include: [
             'expect', 'minimatch', 'css-shorthand-properties', 'lodash.merge', 'ws',
-            'lodash.clonedeep', 'lodash.pickby', 'lodash.flattendeep', 'aria-query', 'grapheme-splitter',
-            'css-value', 'rgb2hex', 'p-iteration', 'deepmerge-ts', 'jest-util', 'jest-matcher-utils', 'split2'
+            'lodash.clonedeep', 'aria-query',
+            'css-value', 'rgb2hex', 'p-iteration', 'deepmerge-ts', 'jest-util', 'jest-matcher-utils'
         ],
         esbuildOptions: {
             logLevel: 'silent',

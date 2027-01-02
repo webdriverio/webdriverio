@@ -4,7 +4,6 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import cp from 'node:child_process'
 
-import decamelize from 'decamelize'
 import logger from '@wdio/logger'
 import {
     install, canDownload, resolveBuildId, detectBrowserPlatform, getVersionComparator, Browser, BrowserPlatform,
@@ -19,6 +18,7 @@ import type { Options } from '@wdio/types'
 import { ElectronChromedriverProvider, getElectronVersionForChromium } from './electronChromedriverProvider.js'
 import { warnIfDownloadProxyIgnored } from './downloadProxy.js'
 import { installAtomically } from './atomicInstall.js'
+import { kebabCase } from '../utils.js'
 
 const log = logger('webdriver')
 
@@ -80,7 +80,7 @@ export function parseParams(params: EdgedriverParameters & Pick<GeckodriverParam
                 return ''
             }
             const vals = Array.isArray(val) ? val : [val]
-            return vals.map((v) => `--${decamelize(key, { separator: '-' })}${typeof v === 'boolean' ? '' : `=${v}`}`)
+            return vals.map((v) => `--${kebabCase(key)}${typeof v === 'boolean' ? '' : `=${v}`}`)
         })
         .flat()
         .filter(Boolean)
@@ -486,13 +486,19 @@ export async function setupPuppeteerBrowser(cacheDir: string, caps: WebdriverIO.
         browser: browserName,
         downloadProgressCallback: (downloadedBytes, totalBytes) => downloadProgressCallback(`${browserName} (${buildId})`, downloadedBytes, totalBytes)
     }
-    const isCombinationAvailable = await canDownload(installOptions)
-    if (!isCombinationAvailable) {
-        throw new Error(`Couldn't find a matching ${browserName} browser for tag "${buildId}" on platform "${platform}"`)
+    const cachedExecutablePath = computeExecutablePath(installOptions)
+    /**
+     * a cached build is installed without a request to the download server
+     */
+    const isCached = await fsp.access(cachedExecutablePath).then(() => true, () => false)
+    if (!isCached) {
+        const isCombinationAvailable = await canDownload(installOptions)
+        if (!isCombinationAvailable) {
+            throw new Error(`Couldn't find a matching ${browserName} browser for tag "${buildId}" on platform "${platform}"`)
+        }
     }
 
     log.info(`Setting up ${browserName} v${buildId}`)
-    const cachedExecutablePath = computeExecutablePath(installOptions)
     let executablePath = await installBuild(installOptions, platform, cachedExecutablePath)
     if (executablePath === cachedExecutablePath && !await fsp.access(executablePath).then(() => true, () => false)) {
         /**

@@ -32,10 +32,8 @@ export const config = {
             retries: retries
         }
 
-        if (test.description.includes('pass')) {
-            fs.writeFile(path.resolve(__dirname, 'actualResultsPassed.log'), JSON.stringify(actualTestResult))
-        } else {
-            fs.writeFile(path.resolve(__dirname, 'actualResultsFailed.log'), JSON.stringify(actualTestResult))
-        }
+        // wait for the file: the worker can exit right after the last hook
+        const file = test.description.includes('pass') ? 'actualResultsPassed.log' : 'actualResultsFailed.log'
+        await fs.writeFile(path.resolve(__dirname, file), JSON.stringify(actualTestResult))
     }
 }

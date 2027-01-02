@@ -142,7 +142,8 @@ export async function launchElectron (plan: OpenPlan): Promise<{ browser: Webdri
         cwd: plan.cwd,
         from: import.meta.url
     }) as ElectronModule
-    const browser = await mod.startWdioSession([plan.capabilities], { rootDir: plan.cwd })
+    // @wdio/electron-service 11 takes one capability object; 10 takes an object or an array
+    const browser = await mod.startWdioSession(plan.capabilities, { rootDir: plan.cwd })
     const end = async (died?: boolean) => {
         if (died) {
             const pid = driverPid(browser)

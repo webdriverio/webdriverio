@@ -3,15 +3,13 @@ import url from 'node:url'
 import path from 'node:path'
 
 import chokidar from 'chokidar'
-import pickBy from 'lodash.pickby'
-import flattenDeep from 'lodash.flattendeep'
-import union from 'lodash.union'
 import { minimatch } from 'minimatch'
 
 import logger from '@wdio/logger'
 import type { Capabilities, Workers } from '@wdio/types'
 
 import Launcher from './launcher.js'
+import { pickBy } from './utils.js'
 import type { RunCommandArguments, ValueKeyIteratee } from './types.js'
 
 const log = logger('@wdio/cli:watch')
@@ -77,21 +75,21 @@ export default class Watcher {
          */
         const capSpecs = this._launcher.isMultiRemote
             ? []
-            : union(flattenDeep(
+            : [...new Set(
                 (this._launcher.configParser.getCapabilities() as Capabilities.RequestedStandaloneCapabilities[]).map((cap) => {
                     const caps = 'alwaysMatch' in cap ? cap.alwaysMatch : cap
                     const capSpecs = caps['wdio:specs']
                     return Array.isArray(capSpecs)
                         ? this._launcher.configParser.getSpecs(capSpecs, caps['wdio:exclude'])
                         : []
-                }) as Spec[]
-            ))
+                }).flat(2)
+            )]
         this._specs = [...specs, ...capSpecs]
 
         /**
          * listen on spec changes and rerun specific spec file
          */
-        const flattenedSpecs = flattenDeep(this._specs).map((fileUrl) => url.fileURLToPath(fileUrl))
+        const flattenedSpecs = this._specs.flat().map((fileUrl) => url.fileURLToPath(fileUrl))
         chokidar.watch(flattenedSpecs, { ignoreInitial: true })
             .on('add', this.getFileListener())
             .on('change', this.getFileListener())
@@ -221,7 +219,7 @@ export default class Watcher {
 
     /**
      * helper method to get workers from worker pool of wdio runner
-     * @param  predicate         filter by property value (see lodash.pickBy)
+     * @param  predicate         filter by property value (a function invoked with the worker and its id)
      * @param  includeBusyWorker don't filter out busy worker (default: false)
      * @return                   Object with workers, e.g. {'0-0': { ... }}
      */
@@ -230,7 +228,7 @@ export default class Watcher {
             throw new Error('Internal Error: no runner initialized, call run() first')
         }
 
-        let workers = this._launcher.runner.workerPool
+        let workers: Workers.WorkerPool = this._launcher.runner.workerPool
 
         if (typeof predicate === 'function') {
             workers = pickBy(workers, predicate)
@@ -279,9 +277,10 @@ export default class Watcher {
          * trigger new run for non busy worker
          */
         for (const [, worker] of Object.entries(workers)) {
-            const { cid, capabilities, specs, sessionId } = worker
+            const { cid, capabilities, specs, sessionId, isMultiRemote, instances } = worker
             const { hostname, path, port, protocol, automationProtocol } = worker.config
-            const args = Object.assign({ sessionId, baseUrl: worker.config.baseUrl, hostname, path, port, protocol, automationProtocol }, params)
+            const session = isMultiRemote ? { instances } : { sessionId }
+            const args = Object.assign({ ...session, baseUrl: worker.config.baseUrl, hostname, path, port, protocol, automationProtocol }, params)
             worker.postMessage('run', args)
             this._launcher.interface.emit('job:start', { cid, caps: capabilities, specs })
         }

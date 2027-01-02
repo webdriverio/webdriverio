@@ -3,6 +3,7 @@ import { BIDI_MASK, ELEMENT_KEY, type remote } from 'webdriver'
 import { getContextManager } from '../session/context.js'
 import { contextIdValue, heldBrowsingContext } from '../session/browsingContext.js'
 import { frameOffset } from './frameOffset.js'
+import { isChromiumSession } from './isChromiumSession.js'
 import { withScreenshotEvents } from './screenshotEvents.js'
 import { GET_VISIBLE_TEXT } from './thirdParty/getVisibleText.js'
 
@@ -420,7 +421,7 @@ async function captureInContext (held: WebdriverIO.BrowsingContext, elementId: s
  *
  * @see https://w3c.github.io/webdriver/#element-click
  */
-async function clickInContext (held: WebdriverIO.BrowsingContext, elementId: string) {
+export async function clickInContext (held: WebdriverIO.BrowsingContext, elementId: string, { skipRelease = false } = {}) {
     throwOnFailure(await inElement(held, elementId, prepareInteraction, 'click', held.isFrame))
 
     const isOption = await inElement(held, elementId, (el: HTMLElement) => {
@@ -478,6 +479,10 @@ async function clickInContext (held: WebdriverIO.BrowsingContext, elementId: str
             ]
         }]
     })
+    // The pointer is already up. Releasing all inputs would also drop held modifier keys.
+    if (skipRelease) {
+        return null
+    }
     /**
      * A click that navigates the top-level page destroys the frame before
      * the release. The gesture already landed; there is no context left to
@@ -735,13 +740,7 @@ export const FOREIGN_ELEMENT_ENDPOINTS: Record<string, Endpoint> = {
             ),
             name
         ) as string
-        /**
-         * `isChromium` misses a Chrome session whose capabilities have no
-         * `goog:chromeOptions`, so the browser name counts as well.
-         */
-        const browserName = (held.browser.capabilities.browserName || '').toLowerCase()
-        const isChromium = held.browser.isChromium || ['chrome', 'chromium', 'chrome-headless-shell', 'msedge', 'microsoftedge'].includes(browserName)
-        return isChromium
+        return isChromiumSession(held.browser)
             ? value.replace(/rgb\((\s*\d+\s*),(\s*\d+\s*),(\s*\d+\s*)\)/g, 'rgba($1,$2,$3, 1)')
             : value
     },

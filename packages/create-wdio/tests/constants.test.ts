@@ -73,6 +73,34 @@ describe('constants', () => {
         })
     })
 
+    describe('framework question', () => {
+        const VITEST = '@wdio/vitest-framework$--$vitest'
+        const frameworkQuestion = QUESTIONNAIRE.find(({ name }) => name === 'framework') as any
+        const offeredFrameworks = (answers: object) => frameworkQuestion.choices(answers).map(({ value }: { value: string }) => value)
+        const runnerFor = (purpose: string) => SUPPORTED_PACKAGES.runner.find(
+            ({ value }) => convertPackageHashToObject(value).purpose === purpose
+        )!.value
+
+        it('offers Vitest for E2E tests', () => {
+            expect(offeredFrameworks({ runner: runnerFor('e2e') })).toContain(VITEST)
+        })
+
+        it.each([
+            ['Electron', { runner: runnerFor('desktop'), desktopFramework: DesktopFrameworkChoice.Electron }],
+            ['Tauri', { runner: runnerFor('desktop'), desktopFramework: DesktopFrameworkChoice.Tauri }],
+            ['Dioxus', { runner: runnerFor('desktop'), desktopFramework: DesktopFrameworkChoice.Dioxus }],
+            ['macOS', { runner: runnerFor('desktop'), desktopFramework: DesktopFrameworkChoice.MacOS }],
+            ['VS Code', { runner: runnerFor('vscode') }],
+            ['Roku', { runner: runnerFor('roku') }]
+        ])('does not offer Vitest for %s', (_, answers) => {
+            expect(offeredFrameworks(answers)).not.toContain(VITEST)
+        })
+
+        it('offers only Mocha for the browser runner', () => {
+            expect(offeredFrameworks({ runner: runnerFor('component') })).toEqual(['@wdio/mocha-framework$--$mocha'])
+        })
+    })
+
     describe('buildTauriBanner', () => {
         it('emits Cargo crate instructions for the embedded driver', () => {
             const banner = buildTauriBanner(TauriDriverProviderChoice.Embedded, false)

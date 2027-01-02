@@ -1,5 +1,5 @@
 import { getBrowserObject } from '@wdio/utils'
-import isPlainObject from 'is-plain-obj'
+import { isPlainObject } from './isPlainObject.js'
 import { ELEMENT_KEY } from 'webdriver'
 import type { ElementReference } from '@wdio/protocols'
 

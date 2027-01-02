@@ -1,7 +1,7 @@
 ---
 id: debugging
 title: Debugging
-description: "Debug WebdriverIO tests with browser.debug, VS Code or WebStorm breakpoints, strategies for flaky tests, and CPU and heap profiling."
+description: "Debug WebdriverIO tests with browser.debug, DevTools replay of failed runs, VS Code or WebStorm breakpoints, strategies for flaky tests, and CPU and heap profiling."
 ---
 
 Debugging is significantly more difficult when several processes spawn dozens of tests in multiple browsers.
@@ -55,6 +55,13 @@ Paused in cart.e2e.ts › adds a blue t-shirt. Inspect with `wdio session -s deb
 ```
 
 Inspect the paused browser with [`wdio session`](/docs/session/debug) (`snapshot`, `exec`, …), then `wdio session -s debug-0-0 resume` to continue. `wdio session -s debug-0-0 close` fails the paused test with `Session closed from wdio session`. The session name is `debug-<cid>` (`debug-0-0` for the first worker). The rest of that workflow is in the [WebdriverIO Session](/docs/session) section.
+
+## Replay a failed test with DevTools
+
+`browser.debug()` pauses a test that is still running. To find out why a test already failed, including one that fails only in CI, [WebdriverIO DevTools](/docs/devtools) records each command's page, screenshot, network requests and console output, so you can step through the run afterwards. Install `@wdio/devtools-service`, add `'devtools'` to `services` in `wdio.conf`, run the failing spec, and select the failed command in the dashboard. In CI, trace mode keeps a replayable file of each failed test.
+
+The [Debug WebdriverIO Tests](/docs/devtools/debug-webdriverio-tests) guide walks through a failing test on your machine, a test that fails only in CI, and a flaky test. The same works for [Selenium](/docs/devtools/debug-selenium-tests) (JavaScript and Python) and [Nightwatch](/docs/devtools/debug-nightwatch-tests) tests.
+
 ## Dynamic configuration
 
 Note that `wdio.conf.js` can contain Javascript. Since you probably do not want to permanently change your timeout value to 1 day, it can be often helpful to change these settings from the command line using an environment variable.
@@ -142,6 +149,9 @@ Watch this [YouTube Video](https://www.youtube.com/watch?v=Qcqnmle6Wu8) for more
 ## Debugging flaky tests
 
 Flaky tests can be really hard to debug so here are some tips how you can try and get that flaky result you got in your CI, reproduced locally.
+
+### Compare a failed run with a passing one
+DevTools [Preserve & Rerun](/docs/devtools/wdio/preserve-and-rerun) keeps the failed run, reruns the test, and lines the two runs up command by command, with their network and console, so the first point where they differ is highlighted. See [Debug a flaky test](/docs/devtools/debug-webdriverio-tests#debug-a-flaky-test).
 
 ### Network
 To debug network related flakiness use the [throttleNetwork](https://webdriver.io/docs/api/browser/throttleNetwork) command.

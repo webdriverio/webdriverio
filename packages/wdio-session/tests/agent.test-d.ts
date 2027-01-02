@@ -1,9 +1,21 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
-import type { ActionArgsOf, AgentActionName } from '../src/actions/args.js'
-import type { AgentSession, AgentSnapshot, AgentSnapshotOptions } from '../src/agent.js'
+import type { ActionArgsOf, AgentActionName, ExecArgs } from '../src/actions/args.js'
+import { createAgentSession, type AgentActionEvent, type AgentActionResult, type AgentSession, type AgentSnapshot, type AgentSnapshotOptions } from '../src/agent.js'
 
 declare const agent: AgentSession
+declare const browser: WebdriverIO.Browser
+
+describe('onAction', () => {
+    it('receives typed action events', () => {
+        void createAgentSession(browser, {
+            onAction: (event) => {
+                expectTypeOf(event).toEqualTypeOf<AgentActionEvent>()
+                expectTypeOf(event.phase).toEqualTypeOf<'before' | 'after'>()
+            }
+        })
+    })
+})
 
 describe('action args types', () => {
     it('click requires target', () => {
@@ -47,5 +59,26 @@ describe('action args types', () => {
         void agent.run('click', { target: 'e3' })
         void agent.run('snapshot')
         void agent.run('snapshot', { interactive: true })
+    })
+})
+
+describe('exec', () => {
+    it('takes code and optional args and timeout', () => {
+        expectTypeOf<ActionArgsOf<'exec'>>().toEqualTypeOf<ExecArgs>()
+        expectTypeOf<ActionArgsOf<'exec'>['code']>().toEqualTypeOf<string>()
+        void agent.run('exec', { code: 'await browser.getTitle()' })
+        void agent.run('exec', { code: 'args[0]', args: ['a', 1, { x: [true, null] }] })
+        void agent.run('exec', { code: 'x' }, { timeout: 5000 })
+        void agent.run('snapshot', undefined, { timeout: 1000 })
+        void agent.runAction('exec', { code: 'x' }, { timeout: 0 })
+        // @ts-expect-error code is required
+        void agent.run('exec')
+        // @ts-expect-error `e` is the CLI flag
+        void agent.run('exec', { e: 'x' })
+        // @ts-expect-error args are JSON values
+        void agent.run('exec', { code: 'x', args: [() => 1] })
+        // @ts-expect-error args are JSON values
+        void agent.run('exec', { code: 'x', args: [new Date()] })
+        expectTypeOf<AgentActionResult<'exec'>['code']>().toEqualTypeOf<string | undefined>()
     })
 })

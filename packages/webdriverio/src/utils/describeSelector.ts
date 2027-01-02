@@ -2,7 +2,7 @@
  * Only type imports from this package: `implicitWait.ts` and `refetchElement.ts`
  * import this module and must not import the `utils/index.ts` barrel.
  */
-import isPlainObject from 'is-plain-obj'
+import { isPlainObject } from './isPlainObject.js'
 import type { CustomStrategyReference } from '../types.js'
 
 /**

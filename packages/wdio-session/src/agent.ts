@@ -10,10 +10,10 @@ import { Session } from './session.js'
 import { SessionError } from './errors.js'
 import type { ErrorCode } from './constants.js'
 import type { HintFormatter } from './hints.js'
-import { ACTIONS, type ActionSpec } from './actions/specs.js'
+import { ACTIONS, ACTION_MAP, type ActionSpec } from './actions/specs.js'
 import type { SnapshotOptions, TakenSnapshot } from './actions/observe.js'
-import type { ActionArgsOf, AgentActionName } from './actions/args.js'
-import type { ActionData, ActionDataMap, AgentActionResult, AgentSnapshot, AgentSnapshotOptions, PageChange, PageInfo } from './agent/types.js'
+import type { ActionArgsOf, AgentActionName, ExecArgs, JsonValue } from './actions/args.js'
+import type { ActionData, ActionDataMap, AgentActionEvent, AgentActionResult, AgentRunOptions, AgentSnapshot, AgentSnapshotOptions, PageChange, PageInfo } from './agent/types.js'
 import { startEventCapture } from './daemon/capture.js'
 import { formatSnapshot } from './snapshot/render.js'
 import { installPageRecorder } from './snapshot/recorder.js'
@@ -23,7 +23,7 @@ import { resolveElement, scopeOf } from './snapshot/target.js'
 
 export type { ActionSpec, LogEntry, NetworkEntry, RefEntry, SnapshotNode, SnapshotOptions, SnapshotRef, TakenSnapshot, HistoryEntry }
 export { formatSnapshot, onlyInteractive, SessionError }
-export type { ErrorCode, HintFormatter, ActionData, ActionDataMap, AgentActionResult, AgentSnapshot, AgentSnapshotOptions, PageChange, PageInfo, ActionArgsOf, AgentActionName }
+export type { ErrorCode, HintFormatter, ActionData, ActionDataMap, AgentActionEvent, AgentActionResult, AgentRunOptions, AgentSnapshot, AgentSnapshotOptions, PageChange, PageInfo, ActionArgsOf, AgentActionName, ExecArgs, JsonValue }
 
 export interface AgentSessionOptions {
     /**
@@ -61,6 +61,14 @@ export interface AgentSessionOptions {
      * the caller's own interface
      */
     hint?: HintFormatter
+    /**
+     * called before and after every action the agent runs (`run`, `runAction`,
+     * `snapshot`), failed ones included; a throwing or rejecting handler does
+     * not affect the action
+     *
+     * @experimental the event fields may change
+     */
+    onAction?: (event: AgentActionEvent) => void
 }
 
 /**
@@ -124,15 +132,19 @@ export class AgentSession {
     /**
      * run a `wdio session` action, e.g. `run('click', { target: 'e3' })`
      */
-    run<A extends AgentActionName> (action: A, ...[args]: {} extends ActionArgsOf<A> ? [args?: ActionArgsOf<A>] : [args: ActionArgsOf<A>]): Promise<AgentActionResult<A>> {
-        return this.runAction(action, args ?? {}) as Promise<AgentActionResult<A>>
+    run<A extends AgentActionName> (action: A, ...[args, opts]: {} extends ActionArgsOf<A>
+        ? [args?: ActionArgsOf<A>, opts?: AgentRunOptions]
+        : [args: ActionArgsOf<A>, opts?: AgentRunOptions]): Promise<AgentActionResult<A>> {
+        return this.runAction(action, args ?? {}, opts) as Promise<AgentActionResult<A>>
     }
 
     /**
      * run an action by a name only known at runtime, e.g. from a recorded step
      */
-    runAction (action: string, args: Record<string, unknown> = {}): Promise<AgentActionResult> {
-        return this.session.dispatch({ action, args, cwd: this.session.cwd }, { detail: true })
+    runAction (action: string, args: Record<string, unknown> = {}, opts: AgentRunOptions = {}): Promise<AgentActionResult> {
+        const spec = ACTION_MAP.get(action)
+        const timeout = opts.timeout ?? (typeof args.$timeout === 'number' ? args.$timeout : spec?.name === 'exec' ? spec.timeout : undefined)
+        return this.session.dispatch({ action, args, cwd: this.session.cwd }, { detail: true, ...(timeout === undefined ? {} : { timeout }) })
     }
 
     /**
@@ -275,7 +287,8 @@ export async function createAgentSession (browser: WebdriverIO.Browser, opts: Ag
             browser,
             plan: attachedPlan(browser, { name, cwd, artifactsDir, runtimeDir: artifactsDir, target: 'agent' }),
             persistHistory: false,
-            hint: opts.hint
+            hint: opts.hint,
+            onAction: opts.onAction
         })
         if (opts.captureEvents) {
             await startEventCapture(session)

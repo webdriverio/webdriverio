@@ -3,12 +3,14 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { fileURLToPath } from 'node:url'
+import { EventEmitter } from 'node:events'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SnapshotNode } from '@wdio/snapshot'
 
-import { createAgentSession, SessionError } from '../src/agent.js'
+import { createAgentSession, type AgentActionEvent, SessionError } from '../src/agent.js'
 import { IMPLEMENTATIONS } from '../src/actions/index.js'
+import { DEFAULT_EXEC_TIMEOUT } from '../src/constants.js'
 
 const contextManager = vi.hoisted(() => ({ current: 'page', getCurrentContext: vi.fn(), setCurrentContext: vi.fn() }))
 vi.mock('webdriverio', () => ({
@@ -195,6 +197,208 @@ describe('createAgentSession', () => {
         await leave()
         expect(switchToWindow).toHaveBeenLastCalledWith('page')
         expect(contextManager.setCurrentContext).toHaveBeenLastCalledWith('page')
+    })
+
+    describe('exec', () => {
+        it('returns the code it recorded, which is the last history entry', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            const result = await agent.run('exec', { code: 'const n = 41; console.log(n + 1)' })
+            expect(result.text).toBe('42')
+            expect(result.code).toBe('const n = 41; console.log(n + 1)')
+            expect(result.code).toBe(agent.history.at(-1)?.code)
+        })
+
+        it('returns no code and records nothing for read-only code or history: false', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            const readOnly = await agent.run('exec', { code: 'args[0]', args: [1] })
+            const unrecorded = await agent.run('exec', { code: 'console.log(3)', history: false })
+            expect(readOnly.code).toBeUndefined()
+            expect(unrecorded.code).toBeUndefined()
+            expect(agent.history).toEqual([])
+        })
+
+        it('runs the e fallback and rejects empty input with USAGE', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            await expect(agent.runAction('exec', { e: 'console.log(1)' })).resolves.toMatchObject({ text: '1' })
+            await expect(agent.runAction('exec', {})).rejects.toMatchObject({ code: 'USAGE', message: 'No code given.' })
+        })
+
+        it('runs a file relative to cwd', async () => {
+            const cwd = tmp()
+            fs.writeFileSync(path.join(cwd, 'probe.js'), 'console.log(\'from file\')')
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp(), cwd })
+            await expect(agent.runAction('exec', { file: 'probe.js' })).resolves.toMatchObject({ text: 'from file' })
+        })
+
+        it('puts the code on the after event', async () => {
+            const events: AgentActionEvent[] = []
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp(), onAction: (event) => events.push(event) })
+            await agent.run('exec', { code: 'console.log(1)' })
+            expect(events.at(-1)).toMatchObject({ phase: 'after', code: 'console.log(1)' })
+        })
+
+        it('applies the 60 s default timeout, 0 for no limit, and prefers the option over $timeout', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            const dispatch = vi.spyOn(agent.session, 'dispatch').mockResolvedValue({})
+            await agent.run('exec', { code: 'x' })
+            await agent.run('exec', { code: 'x' }, { timeout: 0 })
+            await agent.runAction('exec', { code: 'x', $timeout: 5000 }, { timeout: 9000 })
+            await agent.runAction('wait', { target: '1' })
+            expect(dispatch.mock.calls.map(([, opts]) => opts)).toEqual([
+                { detail: true, timeout: DEFAULT_EXEC_TIMEOUT },
+                { detail: true, timeout: 0 },
+                { detail: true, timeout: 9000 },
+                { detail: true }
+            ])
+        })
+
+        it('fails with TIMEOUT once the code runs past its timeout', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            vi.useFakeTimers()
+            try {
+                const result = agent.run('exec', { code: 'await new Promise(() => {})' }, { timeout: 3000 })
+                const failed = expect(result).rejects.toMatchObject({ code: 'TIMEOUT' })
+                await vi.advanceTimersByTimeAsync(3000)
+                await failed
+            } finally {
+                vi.useRealTimers()
+            }
+        })
+
+        it('keeps what timed-out code prints later out of the next call', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            vi.useFakeTimers()
+            try {
+                const first = agent.run('exec', { code: 'await new Promise((r) => { globalThis.release = r }); console.log(\'late\')' }, { timeout: 3000 })
+                const failed = expect(first).rejects.toMatchObject({ code: 'TIMEOUT' })
+                await vi.advanceTimersByTimeAsync(3000)
+                await failed
+            } finally {
+                vi.useRealTimers()
+            }
+            const second = await agent.run('exec', { code: 'release(); for (let i = 0; i < 5; i++) await null; console.log(\'mine\')' })
+            expect(second.text).toBe('mine')
+        })
+
+        it('shows what a listener prints when the event comes from outside the call', async () => {
+            const emitter = new EventEmitter()
+            let fire!: () => void
+            const fired = new Promise<void>((resolve) => { fire = resolve })
+            void fired.then(() => emitter.emit('probe'))
+            const agent = await createAgentSession(mockBrowser({
+                options: {},
+                on: (event: string, fn: () => void) => emitter.on(event, fn),
+                pause: () => {
+                    fire()
+                    return new Promise((resolve) => setImmediate(resolve))
+                }
+            }), { artifactsDir: tmp() })
+            const result = await agent.run('exec', { code: 'browser.on(\'probe\', () => console.log(\'heard\')); await browser.pause()' })
+            expect(result.text.split('\n')).toContain('heard')
+        })
+
+        it('stops collecting output for a call once it has returned', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            const result = await agent.run('exec', { code: 'setTimeout(() => console.log(\'after\'), 0); console.log(\'now\')' })
+            await new Promise((resolve) => setTimeout(resolve, 20))
+            expect(result.data.logs).toEqual(['now'])
+        })
+
+        it('lets timeout 0 replace a $timeout the caller passed', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            const exec = vi.spyOn(IMPLEMENTATIONS, 'exec').mockResolvedValue({ text: '' })
+            try {
+                await agent.runAction('exec', { code: 'x', $timeout: 5000 }, { timeout: 0 })
+                expect(exec.mock.calls[0][1].$timeout).toBe(0)
+            } finally {
+                exec.mockRestore()
+            }
+        })
+
+        it.each([-1, 0, 1500, 2000])('never times out an explicit timeout of %s', async (timeout) => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            vi.useFakeTimers()
+            try {
+                let settled = false
+                agent.run('exec', { code: 'await new Promise(() => {})' }, { timeout }).then(() => { settled = true }, () => { settled = true })
+                await vi.advanceTimersByTimeAsync(5000)
+                expect(settled).toBe(false)
+            } finally {
+                vi.useRealTimers()
+            }
+        })
+
+        it.each([Infinity, NaN, 2 ** 31])('rejects the timeout %s with USAGE', async (timeout) => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            await expect(agent.runAction('exec', { code: 'x' }, { timeout })).rejects.toMatchObject({ code: 'USAGE' })
+        })
+
+        it('records a carriage return as an escape that runs', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            const result = await agent.run('exec', { code: 'return args[0]', args: ['a\rb'] })
+            expect(result.code).toBe("return 'a\\rb'")
+            await expect(agent.run('exec', { code: result.code!, history: false })).resolves.toMatchObject({ data: { value: 'a\rb' } })
+        })
+
+        it('puts a semicolon before a value that starts a statement after another statement', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            const result = await agent.run('exec', { code: 'await Promise.resolve(0)\nargs.forEach((x) => x)', args: [[1, 2]] })
+            expect(result.code).toBe('await Promise.resolve(0)\n;([[1,2]]).forEach((x) => x)')
+            await expect(agent.run('exec', { code: result.code!, history: false })).resolves.toMatchObject({ text: '' })
+        })
+
+        it('binds args, records them inlined and copies them as arrays of the context', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            const result = await agent.run('exec', { code: 'return [args[0], args.length, Array.isArray(args), args instanceof Array]', args: ['#pay', 2] })
+            expect(result.data).toMatchObject({ value: ['#pay', 2, true, true] })
+            expect(result.code).toBe('return [\'#pay\', (["#pay",2]).length, Array.isArray((["#pay",2])), (["#pay",2]) instanceof Array]')
+            expect(result.code).toBe(agent.history.at(-1)?.code)
+        })
+
+        it('parses args given as a JSON string', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            await expect(agent.runAction('exec', { code: 'return args', args: '["a"]' })).resolves.toMatchObject({ data: { value: ['a'] } })
+        })
+
+        it('inlines shorthand keys and leaves member names and keys alone', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            const result = await agent.run('exec', { code: 'const o = { args: 1 }; return [o.args, ({ args }).args.length]', args: [1] })
+            expect(result.data).toMatchObject({ value: [1, 1] })
+            expect(result.code).toBe('const o = { args: 1 }; return [o.args, ({ args: ([1]) }).args.length]')
+        })
+
+        it('keeps a top-level variable of an earlier call when no args are passed', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            await agent.run('exec', { code: 'const args = 7' })
+            await expect(agent.run('exec', { code: 'return args' })).resolves.toMatchObject({ data: { value: 7 } })
+        })
+
+        it('rejects code that declares or writes args while args are passed', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            for (const code of ['const args = 1', 'const f = (args) => args', 'args = []', 'args++', 'delete args[0]', 'delete args.x.y', 'delete args?.[0]', 'delete args?.x.y']) {
+                await expect(agent.run('exec', { code, args: [1] })).rejects.toMatchObject({ code: 'USAGE' })
+            }
+        })
+
+        it('allows mutating args, and the recorded code keeps the original values', async () => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            const result = await agent.run('exec', { code: 'args.push(1); return args.length', args: ['a'] })
+            expect(result.data).toMatchObject({ value: 2 })
+            expect(result.code).toBe(';(["a"]).push(1); return (["a"]).length')
+        })
+
+        it.each([
+            ['a function', [() => 1], '"exec" args[0] is not a JSON value (function).'],
+            ['undefined', [undefined], '"exec" args[0] is not a JSON value (undefined).'],
+            ['NaN', [NaN], '"exec" args[0] is not a JSON value (NaN).'],
+            ['a Date', [{ when: new Date(0) }], '"exec" args[0].when is not a JSON value (Date).'],
+            ['a cycle', (() => { const cycle: unknown[] = []; cycle.push(cycle); return [cycle] })(), '"exec" args[0][0] is circular; args must be plain JSON.'],
+            ['not JSON', 'a', '"exec" args must be a JSON array.'],
+            ['JSON that is not an array', '{}', '"exec" args must be an array of JSON values.']
+        ])('rejects %s with USAGE and the path', async (_, args, message) => {
+            const agent = await createAgentSession(mockBrowser({ options: {} }), { artifactsDir: tmp() })
+            await expect(agent.runAction('exec', { code: 'x', args })).rejects.toMatchObject({ code: 'USAGE', message })
+        })
     })
 
     describe('snapshot', () => {
@@ -442,6 +646,99 @@ describe('createAgentSession', () => {
             const hint = (command: string) => command === 'snapshot' ? 'snapshot_tool' : undefined
             const agent = await createAgentSession(pageBrowser({ url: 'http://x/', tree: document('Shop', [pay]) }), { artifactsDir: tmp(), hint })
             await expect(agent.run('click', { target: 'e99' })).rejects.toMatchObject({ code: 'REF_NOT_FOUND', hint: 'Run `snapshot_tool` to get refs.' })
+        })
+    })
+
+    describe('onAction', () => {
+        const page = () => ({ url: 'http://x/', tree: document('Shop', [pay]) })
+
+        it('emits a before and an after event with the same id for a successful action', async () => {
+            const events: AgentActionEvent[] = []
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction: (event) => events.push(event) })
+            const click = vi.spyOn(IMPLEMENTATIONS, 'click').mockImplementation(async () => ({ text: 'Clicked e1', code: 'await $(\'#pay\').click()' }))
+            try {
+                const result = await agent.run('click', { target: 'e1' })
+                expect(result.code).toBe('await $(\'#pay\').click()')
+                expect(events.map((event) => event.phase)).toEqual(['before', 'after'])
+                expect(events[0]).toMatchObject({ action: 'click', args: { target: 'e1' } })
+                expect(events[1].id).toBe(events[0].id)
+                expect(events[1].durationMs).toBeGreaterThanOrEqual(0)
+                expect(events[1].code).toBe(result.code)
+            } finally {
+                click.mockRestore()
+            }
+        })
+
+        it('reports a rejected action as an after event with its error code', async () => {
+            const events: AgentActionEvent[] = []
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction: (event) => events.push(event) })
+            await expect(agent.runAction('nope')).rejects.toMatchObject({ code: 'USAGE' })
+            expect(events.map((event) => event.phase)).toEqual(['before', 'after'])
+            expect(events[1].error).toMatchObject({ code: 'USAGE' })
+        })
+
+        it('does not change the result when the handler throws', async () => {
+            const plain = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp() })
+            const onAction = vi.fn(() => {
+                throw new Error('boom')
+            })
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction })
+            expect((await agent.snapshot({ interactive: true })).text).toBe((await plain.snapshot({ interactive: true })).text)
+            expect(onAction).toHaveBeenCalledTimes(2)
+            expect(onAction.mock.calls[1][0]).not.toHaveProperty('code')
+        })
+
+        it('ignores a rejected handler promise', async () => {
+            const unhandled = vi.fn()
+            process.on('unhandledRejection', unhandled)
+            try {
+                const calls: AgentActionEvent[] = []
+                const agent = await createAgentSession(pageBrowser(page()), {
+                    artifactsDir: tmp(),
+                    onAction: async (event) => {
+                        calls.push(event)
+                        throw new Error('x')
+                    }
+                })
+                await expect(agent.snapshot({ interactive: true })).resolves.toMatchObject({ text: expect.stringContaining('button "Pay"') })
+                await new Promise((resolve) => setImmediate(resolve))
+                expect(calls).toHaveLength(2)
+                expect(unhandled).not.toHaveBeenCalled()
+            } finally {
+                process.off('unhandledRejection', unhandled)
+            }
+        })
+
+        it('strips $-prefixed transport args from the event', async () => {
+            const events: AgentActionEvent[] = []
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction: (event) => events.push(event) })
+            await agent.snapshot({ interactive: true })
+            expect(events[0].args).toEqual({ interactive: true })
+        })
+
+        it('reports a non-SessionError failure as INTERNAL and rethrows the converted error', async () => {
+            const events: AgentActionEvent[] = []
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction: (event) => events.push(event) })
+            const click = vi.spyOn(IMPLEMENTATIONS, 'click').mockRejectedValue(new Error('boom'))
+            try {
+                // #dispatch converts the error before the onAction wrapper sees it, so the rejection is a SessionError, not the original Error
+                await expect(agent.run('click', { target: 'e1' })).rejects.toMatchObject({ code: 'INTERNAL', message: 'boom' })
+                expect(events[1].error).toEqual({ code: 'INTERNAL', message: 'boom' })
+            } finally {
+                click.mockRestore()
+            }
+        })
+
+        it('skips internal dispatches marked $internal', async () => {
+            const events: AgentActionEvent[] = []
+            const agent = await createAgentSession(pageBrowser(page()), { artifactsDir: tmp(), onAction: (event) => events.push(event) })
+            const click = vi.spyOn(IMPLEMENTATIONS, 'click').mockImplementation(async () => ({ text: 'Clicked e1' }))
+            try {
+                await agent.session.dispatch({ action: 'click', args: { target: 'e1', $internal: true }, cwd: agent.session.cwd }, { detail: true })
+                expect(events).toEqual([])
+            } finally {
+                click.mockRestore()
+            }
         })
     })
 })

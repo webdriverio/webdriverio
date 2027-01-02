@@ -1,7 +1,7 @@
 import path from 'node:path'
 // @ts-expect-error - mock
 import { logMock } from '@wdio/logger'
-import { attach, remote, multiRemote } from 'webdriverio'
+import { attach, attachMultiRemote, remote, multiRemote } from 'webdriverio'
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest'
 import { expect as wdioExpect } from 'expect-webdriverio'
 
@@ -57,7 +57,8 @@ describe('utils', () => {
                     hostname: 'foobar',
                     maxInstances: 2,
                     browserName: 'chrome'
-                }
+                },
+                requestedCapabilities: { browserName: 'chrome' }
             }
 
             expect(attach).toBeCalledWith({ ...attachParams, options: attachParams })
@@ -82,6 +83,107 @@ describe('utils', () => {
                 }
             }, { foo: 'bar' })
             expect(remote).toHaveBeenCalledTimes(0)
+        })
+
+        it('attaches each multi-remote instance to its session if sessions are given', async () => {
+            const config = {
+                foo: 'bar',
+                hostname: 'localhost',
+                instances: {
+                    browserA: { sessionId: 'session-a', port: 1111 },
+                    browserB: { sessionId: 'session-b', port: 2222 }
+                }
+            }
+            await initializeInstance(
+                config as unknown as ConfigWithSessionId,
+                {
+                    browserA: { capabilities: { browserName: 'chrome' } },
+                    browserB: { capabilities: { browserName: 'firefox' } }
+                },
+                true
+            )
+
+            const paramsA = { foo: 'bar', hostname: 'localhost', capabilities: { browserName: 'chrome' }, requestedCapabilities: { browserName: 'chrome' }, sessionId: 'session-a', port: 1111 }
+            const paramsB = { foo: 'bar', hostname: 'localhost', capabilities: { browserName: 'firefox' }, requestedCapabilities: { browserName: 'firefox' }, sessionId: 'session-b', port: 2222 }
+            expect(attachMultiRemote).toBeCalledWith({
+                browserA: { ...paramsA, options: paramsA },
+                browserB: { ...paramsB, options: paramsB }
+            }, config)
+            expect(multiRemote).toHaveBeenCalledTimes(0)
+            expect(attach).toHaveBeenCalledTimes(0)
+        })
+
+        it('gives the driver pid of a multi-remote instance to the session that attaches', async () => {
+            await initializeInstance(
+                {
+                    instances: {
+                        browserA: { sessionId: 'session-a', port: 1111, driverPid: 42 },
+                        browserB: { sessionId: 'session-b', port: 2222 }
+                    }
+                } as unknown as ConfigWithSessionId,
+                {
+                    browserA: { capabilities: { browserName: 'chrome' } },
+                    browserB: { capabilities: { browserName: 'firefox' } }
+                },
+                true
+            )
+
+            const [{ browserA, browserB }] = vi.mocked(attachMultiRemote).mock.calls[0]
+            // `deleteSession` stops the driver that has this pid
+            expect(browserA.capabilities).toEqual({ browserName: 'chrome', 'wdio:driverPID': 42 })
+            // a session that `reloadSession` requests must not ask for it
+            expect(browserA.requestedCapabilities).toEqual({ browserName: 'chrome' })
+            expect(browserA).not.toHaveProperty('driverPid')
+            expect(browserB.capabilities).toEqual({ browserName: 'firefox' })
+        })
+
+        it('attaches to multi-remote sessions before a single session id', async () => {
+            await initializeInstance(
+                { sessionId: '', instances: { browserA: { sessionId: 'session-a' } } } as unknown as ConfigWithSessionId,
+                { browserA: { capabilities: { browserName: 'chrome' } } },
+                true
+            )
+            expect(attachMultiRemote).toHaveBeenCalledTimes(1)
+            expect(attach).toHaveBeenCalledTimes(0)
+        })
+
+        it('creates the browser stub of a watch rerun without attaching to its sessions', async () => {
+            const automationProtocol = './protocol-stub.js'
+            await initializeInstance(
+                { automationProtocol, instances: { browserA: { sessionId: 'session-a' } } } as unknown as ConfigWithSessionId,
+                { browserA: { capabilities: { browserName: 'chrome' } } },
+                true
+            )
+            await initializeInstance(
+                { automationProtocol, sessionId: '123' } as unknown as ConfigWithSessionId,
+                { browserName: 'chrome' }
+            )
+            expect(attachMultiRemote).toHaveBeenCalledTimes(0)
+            expect(attach).toHaveBeenCalledTimes(0)
+            expect(multiRemote).toHaveBeenCalledTimes(1)
+            expect(remote).toHaveBeenCalledTimes(1)
+        })
+
+        it('names the instance that has no session to attach to', async () => {
+            await expect(initializeInstance(
+                { instances: { browserA: { sessionId: 'session-a' } } } as unknown as ConfigWithSessionId,
+                {
+                    browserA: { capabilities: { browserName: 'chrome' } },
+                    browserB: { capabilities: { browserName: 'firefox' } }
+                },
+                true
+            )).rejects.toThrow('No session to attach to for multi-remote instance "browserB", sessions given for: browserA')
+            expect(attachMultiRemote).toHaveBeenCalledTimes(0)
+        })
+
+        it('injects the attached multi-remote instances as globals', async () => {
+            await initializeInstance(
+                { injectGlobals: true, instances: { attachedBrowserA: { sessionId: 'session-a' } } } as unknown as ConfigWithSessionId,
+                { attachedBrowserA: { capabilities: { browserName: 'chrome' } } },
+                true
+            )
+            expect((globalThis as Record<string, unknown>).attachedBrowserA).toBe('attachedBrowserA')
+            delete (globalThis as Record<string, unknown>).attachedBrowserA
         })
 
         it('should create normal remote session', async () => {
@@ -125,6 +227,7 @@ describe('utils', () => {
         afterEach(() => {
             vi.mocked(attach).mockClear()
             vi.mocked(multiRemote).mockClear()
+            vi.mocked(attachMultiRemote).mockClear()
             vi.mocked(remote).mockClear()
         })
     })
@@ -167,6 +270,21 @@ describe('utils', () => {
             // @ts-expect-error
             } as unknown as WebdriverIO.MultiRemoteBrowserObject, true))
                 .toEqual({ foo: { sessionId, protocol, hostname, port, path, queryParams } })
+        })
+
+        it('reports the pid of a driver that WebdriverIO started', () => {
+            const instances: Record<string, object> = {
+                foo: { sessionId: 'foo', options: { port: 1 }, capabilities: { browserName: 'chrome', 'wdio:driverPID': 42 } },
+                bar: { sessionId: 'bar', options: { port: 2 }, capabilities: { browserName: 'chrome' } }
+            }
+
+            expect(getInstancesData({
+                instances: ['foo', 'bar'],
+                getInstance: (name: string) => instances[name]
+            } as unknown as WebdriverIO.MultiRemoteBrowser, true)).toEqual({
+                foo: { sessionId: 'foo', port: 1, driverPid: 42 },
+                bar: { sessionId: 'bar', port: 2 }
+            })
         })
 
         it('isMultiRemote = false', () => {

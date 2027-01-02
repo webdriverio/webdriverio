@@ -61,6 +61,18 @@ action specs: positionals and options are camelCased (`--max-chars` becomes
 Use `runAction(name, args)` when the name is only known at runtime, for example
 from a recorded step. It takes untyped arguments.
 
+`run` and `runAction` take a third `{ timeout }` argument in milliseconds. `exec` gives up 1 s before its timeout, which defaults to 60 s; a timeout of 2000 ms or less (0 and finite negatives included) means no limit, and a non-finite value or more than 2147483647 ms is rejected; other actions have no limit.
+
+```ts
+const { code, data } = await agent.run('exec', {
+    code: 'await $(args[0]).setValue(args[1]); return await browser.getTitle()',
+    args: ['#email', 'a@b.c']
+}, { timeout: 10_000 })
+// code: await $('#email').setValue('a@b.c'); return await browser.getTitle()
+```
+
+`args` must be JSON values and is read-only. The recorded `code` has the values inlined. Each use of `args` is inlined as a fresh value, so an identity comparison (`args[0] === args[0]` on an object) and a mutation through a method (`args.push(1)`) are not preserved in the recorded code. Code that only reads `args`, such as `args[0]`, returns no `code` and is not recorded.
+
 `snapshot(opts)` returns an `AgentSnapshot`: `text`, the `tree`, and the
 `lines`, `refs` and `chars` counts, plus `page` and `notes` when there are any.
 `maxChars` caps the inline size. Above it `tooBig` is `true`, the full snapshot
@@ -86,9 +98,61 @@ const agent = await createAgentSession(browser, {
 })
 ```
 
+`onAction` is called before and after every action the agent runs, failed ones
+included, with an `AgentActionEvent` (`phase`, `id`, `action`, `args`,
+`durationMs`, `code`, `error`). A throwing handler does not affect the action:
+
+```ts
+const agent = await createAgentSession(browser, {
+    onAction: (event) => {
+        if (event.phase === 'after') console.log(event.action, event.durationMs, event.error?.code)
+    }
+})
+```
+
 Failures throw `SessionError`, with a `code` of type `ErrorCode`. Both are
 exported from `@wdio/session/agent`.
 
 `tsx` and `expect-webdriverio` are optional peer dependencies. `expect` inside
 `exec` needs `expect-webdriverio` installed in your project. TypeScript configs
 load without `tsx` through Node type stripping or jiti.
+
+## In-process launch
+
+`@wdio/session/launch` starts the same browser the CLI would (display server,
+driver, capabilities) inside your process. It is experimental.
+
+```ts
+import { buildPlan, launch } from '@wdio/session/launch'
+import { createAgentSession } from '@wdio/session/agent'
+
+const plan = await buildPlan({ target: 'chrome' }, {
+  name: 'default',
+  cwd: process.cwd(),
+  runtimeDir: '/tmp/wdio-session',
+  artifactsDir: '/tmp/wdio-session/artifacts',
+  argv: process.argv.slice(2)
+})
+const launched = await launch(plan, { remoteOptions: { connectionRetryTimeout: 120_000 } })
+const agent = await createAgentSession(launched.browser)
+
+try {
+  await launched.browser.url('http://localhost:3000')
+  const { text } = await agent.snapshot({ interactive: true })
+  console.log(text)
+  await launched.markResult({ passed: true })
+} finally {
+  await agent.dispose()
+  await launched.cleanup()
+}
+```
+
+`markResult` reports pass/fail to BrowserStack, Sauce Labs, TestMu or TestingBot before `cleanup()`; it does nothing for other plans.
+
+`launch` does not navigate; the CLI's `--url` handling and other session setup
+(viewport, event capture) run in the daemon, not here.
+
+For an attach plan (`--attach`), `launch` waits up to 10 s for the debugger endpoint `/json/version` before it connects.
+
+`dispose()` on the agent leaves the browser open. `launched.cleanup()` ends it
+and stops whatever `launch` started.

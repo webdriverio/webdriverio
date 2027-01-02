@@ -16,11 +16,13 @@ Pass options the way each adapter takes them:
 
 | Option | Type / values | Default | Notes |
 |---|---|---|---|
-| `mode` | `'live' \| 'trace'` | `'live'` | `'live'` opens the DevTools UI dashboard; `'trace'` skips it and writes a portable artifact. The two are mutually exclusive. |
+| `mode` | `'live' \| 'trace' \| 'telemetry'` | `'live'` | `'live'` opens the DevTools UI dashboard; `'trace'` skips it and writes a portable artifact; `'telemetry'` writes only the artifacts manifest, for the OpenTelemetry push. The modes are mutually exclusive. |
 | `port` | `number` | `3000` (a free port is used if it is taken) | Port the DevTools UI / backend binds to. Live mode only. |
 | `hostname` | `string` | `'localhost'` | Hostname the server binds to. Live mode only. |
 | `screencast` | `ScreencastOptions` | `{ enabled: false }` | Continuous session video (`.webm`). Live mode only — for trace mode use `video`. Includes `maxBufferFrames` (default `2000`), the cap on frames held in memory. See [Screencast](/docs/devtools/wdio/screencast). |
 | `devtoolsCapabilities` | `Capabilities` | Chrome 1600×1200 | Capabilities used to open the DevTools UI window. WebdriverIO, live mode only. |
+| `warmReruns` | `boolean` | `true` | Run the dashboard's reruns in a browser session kept open for each spec file. WebdriverIO, live mode only: Mocha and Jasmine with one capability on the local runner. See [Interactive Test Rerunning](/docs/devtools/wdio/interactive-test-rerunning). |
+| `recordOrder` | `boolean` | `false` | Record the order in which each page saw its `fetch`/XHR answers, timers, animation frames and input events, and where each test command fell in it (one extra page call per command), kept with a preserved test and in trace files. Replay network then replays in that order. The Python adapter takes it as `record_order`. [Recording the order of page events](/docs/devtools/wdio/preserve-and-rerun#recording-the-order-of-page-events) |
 
 ## Masking options
 
@@ -45,10 +47,16 @@ Only apply when `mode: 'trace'`.
 | `traceResources` | `'styles' \| 'none'` | `'styles'` | Store the stylesheets and fonts the pages used, so the replay does not load them from the site; images always do. Capped at 1 MiB per resource and 8 MiB per archive. [Stylesheets and fonts](/docs/devtools/wdio/trace-mode#stylesheets-and-fonts-traceresources) |
 | `screenshot` | `'off' \| 'on' \| 'only-on-failure'` | `'off'` | Per-test screenshot (needs `traceGranularity: 'test'`). Attached inline to Allure on WebdriverIO and Selenium; produce-only on Nightwatch. [Per-test screenshot & video](/docs/devtools/wdio/trace-mode#per-test-screenshot--video--screenshot--video) |
 | `video` | `'off' \| <tracePolicy value>` | `'off'` | Per-test video slice (needs `traceGranularity: 'test'`; encoding needs `ffmpeg` on `PATH`). Attached inline to Allure on WebdriverIO and Selenium; produce-only on Nightwatch. [Per-test screenshot & video](/docs/devtools/wdio/trace-mode#per-test-screenshot--video--screenshot--video) |
-| `emitArtifactsManifest` | `boolean` | `false` | Write `devtools-artifacts-<sessionId>.json`. Auto-enabled when an Allure reporter is detected (opt-in on Nightwatch). [Artifacts manifest](/docs/devtools/wdio/trace-mode#artifacts-manifest--emitartifactsmanifest) |
+| `emitArtifactsManifest` | `boolean` | `false` | Write `devtools-artifacts-<sessionId>.json`. Auto-enabled when an Allure reporter is detected (opt-in on Nightwatch). Telemetry mode always writes it; on WebdriverIO, `otel` forces it on. [Artifacts manifest](/docs/devtools/wdio/trace-mode#artifacts-manifest--emitartifactsmanifest) |
 | `captureAssertions` | `boolean` | `true` | Capture `node:assert` (and framework `expect` matchers where supported) as trace actions. [Assertions](/docs/devtools/wdio/trace-mode#assertions--captureassertions) |
 
-## Selenium-only (Node.js)
+## WebdriverIO-only
+
+| Option | Type / values | Default | Notes |
+|---|---|---|---|
+| `otel` | `{ artifactBaseUrl?: string; traceZips?: boolean; pushTimeoutMs?: number }` | - | Trace and telemetry modes; ignored with a warning in live mode. Forces the artifacts manifest on. Pushes the run's manifests to OpenTelemetry at the end of the run, via the optional peer `@wdio/opentelemetry`. `pushTimeoutMs` (default `30000`) bounds the wait. [OpenTelemetry](/docs/devtools/opentelemetry) |
+
+## Selenium-only (JavaScript)
 
 | Option | Type / values | Default | Notes |
 |---|---|---|---|

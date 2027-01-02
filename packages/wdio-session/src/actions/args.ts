@@ -32,8 +32,25 @@ type ArgsOfSpec<S> = Simplify<
     { [K in keyof OptionsOf<S> & string as CamelCase<K>]?: OptionValue<Extract<OptionsOf<S>[K], OptionSpec>> }
 >
 
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
+
+export interface ExecArgs {
+    /** WebdriverIO code, run as the body of an async function */
+    code: string
+    /** JSON values the code reads as `args`; inlined into the recorded code */
+    args?: readonly JsonValue[]
+    /** record the code in the history (default true) */
+    history?: boolean
+    /** file name for stack traces and relative imports */
+    filename?: string
+}
+
+/** actions whose agent input differs from the CLI flags */
+interface AgentArgOverrides { exec: ExecArgs }
+
 /**
  * arguments of an action, shaped like the CLI's `pickArgs` output: variadic
  * positionals are one string, kebab-case flags are camelCased
  */
-export type ActionArgsOf<A extends ActionName> = ArgsOfSpec<Extract<Spec, { name: A }>>
+export type ActionArgsOf<A extends ActionName> =
+    A extends keyof AgentArgOverrides ? AgentArgOverrides[A] : ArgsOfSpec<Extract<Spec, { name: A }>>

@@ -1,5 +1,6 @@
 import type { SnapshotNode } from '@wdio/snapshot'
 
+import type { ErrorCode } from '../constants.js'
 import type { SnapshotOptions, TakenSnapshot } from '../actions/observe.js'
 
 export interface PageInfo { url?: string; title?: string }
@@ -8,6 +9,23 @@ export type PageChange =
     | { kind: 'page'; frame: boolean; url?: string; title?: string; refs: number; snapshot?: string }
     | { kind: 'changed'; added: string[]; omitted: number }
     | { kind: 'removed'; removed: number }
+
+/** @experimental the fields may change */
+export interface AgentActionEvent {
+    phase: 'before' | 'after'
+    /** per-session counter, same on both phases of one action */
+    id: number
+    action: string
+    /** the caller's arguments, without `$`-prefixed internal keys */
+    args: Record<string, unknown>
+    /** epoch ms */
+    startedAt: number
+    durationMs?: number
+    code?: string
+    changes?: PageChange
+    page?: PageInfo
+    error?: { code: ErrorCode, message: string }
+}
 
 export interface TabData { index: number; handle: string; title: string; url: string; current: boolean }
 
@@ -75,6 +93,14 @@ export interface AgentActionResult<A extends string = string> {
      * load-error and bot-check notes, also appended to `text`
      */
     notes?: string[]
+}
+
+export interface AgentRunOptions {
+    /**
+     * ms budget for `exec`: it fails with TIMEOUT 1 s before the budget runs out and is given up (see Session.abandon).
+     * Only `exec` enforces a timeout: it defaults to 60 s, other actions have no limit. 2000 ms or less (0 and finite negatives included) = no limit; a non-finite value or more than 2147483647 ms is rejected with USAGE.
+     */
+    timeout?: number
 }
 
 export interface AgentSnapshotOptions extends SnapshotOptions {

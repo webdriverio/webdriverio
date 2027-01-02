@@ -42,10 +42,10 @@ describe('toggleNetworkSpeed', () => {
             })
         })
 
-        it('should call mobile: networkSpeed with the given netspeed', async () => {
+        it('should call mobile: networkSpeed with the given speed', async () => {
             const executeSpy = vi.spyOn(browser, 'executeScript').mockResolvedValue(undefined)
             await browser.toggleNetworkSpeed('lte')
-            expect(executeSpy).toHaveBeenCalledWith('mobile: networkSpeed', [{ netspeed: 'lte' }])
+            expect(executeSpy).toHaveBeenCalledWith('mobile: networkSpeed', [{ speed: 'lte' }])
         })
 
         it('should re-throw non-unknown-method errors', async () => {

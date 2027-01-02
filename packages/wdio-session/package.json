@@ -1,6 +1,6 @@
 {
   "name": "@wdio/session",
-  "version": "10.2.0",
+  "version": "10.3.0",
   "description": "Drive browsers, mobile apps and desktop apps with WebdriverIO from the shell",
   "author": "Christian Bromann <mail@bromann.dev>",
   "homepage": "https://github.com/webdriverio/webdriverio/tree/main/packages/wdio-session",
@@ -25,6 +25,11 @@
       "types": "./build/agent.d.ts",
       "source": "./src/agent.ts",
       "import": "./build/agent.js"
+    },
+    "./launch": {
+      "types": "./build/launch.d.ts",
+      "source": "./src/launch.ts",
+      "import": "./build/launch.js"
     },
     "./package.json": "./package.json"
   },
@@ -70,9 +75,9 @@
     "@types/picomatch": "^4.0.2",
     "@types/semver": "^7.5.8",
     "@types/yargs": "^17.0.33",
-    "@wdio/electron-service": "^10.4.1",
+    "@wdio/electron-service": "^11.0.0",
     "@wdio/visual-service": "^11.0.0",
-    "appium": "^3.8.0",
+    "appium": "^4.1.0",
     "expect-webdriverio": "^8.0.0",
     "tsx": "^4.23.15",
     "webdriverio": "workspace:*"

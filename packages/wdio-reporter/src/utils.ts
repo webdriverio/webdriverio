@@ -72,6 +72,36 @@ export function knownFramework(name?: string): 'cucumber' | 'mocha' | 'jasmine' 
  * @param  {string} str  variable to sanitize
  * @return {String}      sanitized variable
  */
+/**
+ * `JSON.stringify` that doesn't throw on circular references, these are replaced by `[Circular]`
+ * @param  value  value to serialize
+ * @param  space  indentation of the result, see `JSON.stringify`
+ * @return        JSON string
+ */
+export function safeStringify (value: unknown, space?: string | number) {
+    /**
+     * objects from the root to the one that currently gets serialized
+     */
+    const ancestors: unknown[] = []
+    return JSON.stringify(value, function (this: unknown, _key: string, val: unknown) {
+        if (typeof val !== 'object' || val === null) {
+            return val
+        }
+
+        /**
+         * `this` is the object that holds `val`, everything after it is no ancestor anymore
+         */
+        while (ancestors.length > 0 && ancestors.at(-1) !== this) {
+            ancestors.pop()
+        }
+        if (ancestors.includes(val)) {
+            return '[Circular]'
+        }
+        ancestors.push(val)
+        return val
+    }, space)
+}
+
 export function sanitizeString (str?: string) {
     if (!str) {
         return ''

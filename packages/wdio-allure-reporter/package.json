@@ -1,6 +1,6 @@
 {
   "name": "@wdio/allure-reporter",
-  "version": "10.2.0",
+  "version": "10.3.0",
   "description": "A WebdriverIO reporter plugin to create Allure Test Reports",
   "author": "Boris Osipov <osipov.boris@gmail.com>",
   "homepage": "https://github.com/webdriverio/webdriverio/tree/main/packages/wdio-allure-reporter",
@@ -46,9 +46,7 @@
     "@wdio/reporter": "workspace:*",
     "@wdio/types": "workspace:*",
     "allure-js-commons": "^3.10.0",
-    "csv-stringify": "^6.0.4",
-    "html-entities": "^2.6.0",
-    "strip-ansi": "^7.1.0"
+    "csv-stringify": "^6.0.4"
   },
   "publishConfig": {
     "access": "public"

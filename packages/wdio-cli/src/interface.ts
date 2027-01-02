@@ -209,12 +209,15 @@ export default class WDIOCLInterface extends EventEmitter {
     /**
      * clear job from interface
      */
-    clearJob({ cid, passed, retries }: { cid: string, passed: boolean, retries: number }) {
+    clearJob({ cid, passed, retries, willRetry }: { cid: string, passed: boolean, retries: number, willRetry?: boolean }) {
         const job = this._jobs.get(cid)
 
         this._jobs.delete(cid)
         const retryAttempts = this._specFileRetries - retries
-        const retry = !passed && retries > 0
+        /**
+         * the launcher doesn't retry a failed spec file once the run is being stopped
+         */
+        const retry = willRetry ?? (!passed && retries > 0)
         if (!retry) {
             this.result.finished++
         }
@@ -340,6 +343,21 @@ export default class WDIOCLInterface extends EventEmitter {
             '(press ctrl+c again to hard kill the runner)'
             : 'Ended WebDriver sessions gracefully after a SIGINT signal was received!'
         return this.log('\n\n' + shutdownMessage)
+    }
+
+    /**
+     * print why the run was stopped when `globalTimeout` elapsed
+     * @param timeout     the configured `globalTimeout` in milliseconds
+     * @param specsLeft   number of spec files that will not be started
+     */
+    globalTimeoutTrigger(timeout: number, specsLeft: number) {
+        const notStarted = specsLeft > 0
+            ? ` ${specsLeft} spec file${specsLeft === 1 ? '' : 's'} will not be started.`
+            : ''
+        return this.log(
+            '\n\n' + chalk.red(`The test run exceeded the globalTimeout of ${timeout}ms.`) + notStarted +
+            '\nEnding WebDriver sessions gracefully ...'
+        )
     }
 
     printReporters() {

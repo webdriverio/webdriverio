@@ -1,9 +1,10 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildPlan } from '../../src/targets/index.js'
+import { markCloudResult } from '../../src/targets/cloud.js'
 
 const ctx = {
     name: 'default',
@@ -92,6 +93,12 @@ describe('cloud providers', () => {
         await expect(plan({ target: 'chrome', provider: 'saucelabs', region: 'moon' })).rejects.toMatchObject({ code: 'USAGE' })
     })
 
+    it.each(['saucelabs', 'testingbot', 'browserstack'] as const)('treats --tunnel false as no tunnel on %s', async (provider) => {
+        const off = await plan({ target: 'chrome', provider, tunnel: 'false' })
+        expect(off.tunnel).toBeUndefined()
+        expect(JSON.stringify(off.capabilities)).not.toMatch(/"false"|tunnel-identifier|localIdentifier|tunnelName/)
+    })
+
     it('records tunnel flags and requires browserstack-local when starting one', async () => {
         const external = await plan({ target: 'chrome', provider: 'browserstack', tunnel: 'external', tunnelName: 'ci' })
         expect(external.capabilities).toMatchObject({ 'bstack:options': { local: true, localIdentifier: 'ci' } })
@@ -102,9 +109,66 @@ describe('cloud providers', () => {
             package: 'browserstack-local'
         })
 
-        const sauce = await plan({ target: 'chrome', provider: 'saucelabs', tunnel: 'ci' })
-        expect(sauce.capabilities).toMatchObject({ 'sauce:options': { tunnelName: 'ci' } })
-        expect(sauce.notes.join('\n')).toContain('saucectl')
+        await expect(plan({ target: 'chrome', provider: 'saucelabs', tunnel: 'ci' })).rejects.toMatchObject({
+            code: 'MISSING_DEPENDENCY',
+            package: 'saucelabs'
+        })
+    })
+
+    it('names each provider tunnel by default and honours an explicit name and force', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-cloud-tunnel-'))
+        for (const name of ['browserstack-local', 'saucelabs', 'testingbot-tunnel-launcher', '@lambdatest/node-tunnel']) {
+            const pkg = path.join(dir, 'node_modules', name)
+            fs.mkdirSync(pkg, { recursive: true })
+            fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ name, main: 'index.js' }))
+            fs.writeFileSync(path.join(pkg, 'index.js'), 'module.exports = {}\n')
+        }
+        try {
+            const generated = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true' }, { ...ctx, cwd: dir, env })
+            expect(generated.tunnel).toMatchObject({ name: expect.stringMatching(/^wdio-session-[0-9a-f]{8}$/), force: false })
+            expect(generated.capabilities).toMatchObject({ 'bstack:options': { local: true, localIdentifier: generated.tunnel?.name } })
+
+            const named = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'true', tunnelName: 'ci' }, { ...ctx, cwd: dir, env })
+            expect(named.tunnel).toMatchObject({ name: 'ci', force: true })
+            expect(named.capabilities).toMatchObject({ 'bstack:options': { localIdentifier: 'ci' } })
+
+            const external = await buildPlan({ target: 'chrome', provider: 'browserstack', tunnel: 'external' }, { ...ctx, cwd: dir, env })
+            expect(external.tunnel).toBeUndefined()
+            expect(external.capabilities['bstack:options']).not.toHaveProperty('localIdentifier')
+
+            const sauce = await buildPlan({ target: 'chrome', provider: 'saucelabs', tunnel: 'true' }, { ...ctx, cwd: dir, env })
+            expect(sauce.tunnel).toMatchObject({ package: 'saucelabs', region: 'us-west-1', name: expect.stringMatching(/^wdio-session-[0-9a-f]{8}$/) })
+            expect(sauce.capabilities).toMatchObject({ 'sauce:options': { tunnelName: sauce.tunnel?.name } })
+            expect(sauce.notes.join('\n')).not.toContain('Start the')
+            expect(sauce.tunnel?.force).toBeUndefined()
+
+            const testingbot = await buildPlan({ target: 'chrome', provider: 'testingbot', tunnel: 'true' }, { ...ctx, cwd: dir, env })
+            expect(testingbot.tunnel).toMatchObject({ package: 'testingbot-tunnel-launcher' })
+            expect(testingbot.capabilities).toMatchObject({ 'tb:options': { 'tunnel-identifier': testingbot.tunnel?.name } })
+
+            const testmu = await buildPlan({ target: 'chrome', provider: 'testmu', tunnel: 'true' }, { ...ctx, cwd: dir, env })
+            expect(testmu.tunnel).toMatchObject({ package: '@lambdatest/node-tunnel' })
+            expect(testmu.capabilities).toMatchObject({ 'LT:Options': { tunnel: true, tunnelName: testmu.tunnel?.name } })
+
+            await expect(plan({ target: 'chrome', provider: 'testingbot', tunnel: 'true' })).rejects.toMatchObject({
+                code: 'MISSING_DEPENDENCY',
+                package: 'testingbot-tunnel-launcher'
+            })
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true })
+        }
+    })
+
+    it('rejects a local app given in capabilities before uploading the --app file', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-cloud-'))
+        const app = path.join(dir, 'app.apk')
+        const other = path.join(dir, 'other.apk')
+        fs.writeFileSync(app, 'apk')
+        fs.writeFileSync(other, 'apk')
+        const fetchMock = vi.fn(async () => new Response(JSON.stringify({ app_url: 'bs://uploaded' }), { status: 200 }))
+        vi.stubGlobal('fetch', fetchMock)
+        await expect(plan({ target: 'android', provider: 'browserstack', app, capabilities: JSON.stringify({ 'appium:app': other }) })).rejects.toMatchObject({ code: 'USAGE' })
+        expect(fetchMock).not.toHaveBeenCalled()
     })
 
     it('uploads a local app and rewrites the capability', async () => {
@@ -154,5 +218,152 @@ describe('cloud providers', () => {
         expect(tb.capabilities).toMatchObject({ 'appium:app': 'tb://1' })
         expect((calls[0].init.body as FormData).get('file')).toBeTruthy()
         fs.rmSync(dir, { recursive: true, force: true })
+    })
+})
+
+describe('markCloudResult', () => {
+    const basic = `Basic ${Buffer.from('bs-user:bs-key').toString('base64')}`
+    const browser = { sessionId: 'abc', execute: vi.fn() } as unknown as WebdriverIO.Browser
+    let fetchMock: ReturnType<typeof vi.fn>
+
+    beforeEach(() => {
+        browser.execute = vi.fn()
+        fetchMock = vi.fn(async () => new Response(null, { status: 200 }))
+        vi.stubGlobal('fetch', fetchMock)
+    })
+
+    it('marks a BrowserStack web session with a PUT and a basic auth header', async () => {
+        const bs = await plan({ target: 'chrome', provider: 'browserstack' })
+        await markCloudResult(bs, browser, { passed: false, reason: 'boom' })
+
+        expect(fetchMock).toHaveBeenCalledWith('https://api.browserstack.com/automate/sessions/abc.json', expect.objectContaining({
+            method: 'PUT',
+            headers: expect.objectContaining({ Authorization: basic, 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ status: 'failed', reason: 'boom' })
+        }))
+    })
+
+    it('marks a BrowserStack mobile session on app-automate', async () => {
+        const bs = await plan({ target: 'android', provider: 'browserstack', package: 'com.example', device: 'Pixel 8' })
+        await markCloudResult(bs, browser, { passed: true })
+
+        expect(fetchMock).toHaveBeenCalledWith('https://api-cloud.browserstack.com/app-automate/sessions/abc.json', expect.objectContaining({
+            method: 'PUT',
+            body: JSON.stringify({ status: 'passed' })
+        }))
+    })
+
+    it('marks a BrowserStack mobile browser session on automate', async () => {
+        const bs = await plan({ target: 'ios', provider: 'browserstack', browser: 'safari', device: 'iPhone 15' })
+        await markCloudResult(bs, browser, { passed: true })
+
+        expect(fetchMock).toHaveBeenCalledWith('https://api.browserstack.com/automate/sessions/abc.json', expect.objectContaining({
+            method: 'PUT',
+            body: JSON.stringify({ status: 'passed' })
+        }))
+    })
+
+    it('marks a Sauce Labs session in the plan region', async () => {
+        const sauce = await plan({ target: 'chrome', provider: 'saucelabs', region: 'eu-central-1' })
+        await markCloudResult(sauce, browser, { passed: false })
+
+        expect(fetchMock).toHaveBeenCalledWith('https://api.eu-central-1.saucelabs.com/rest/v1/sauce-user/jobs/abc', expect.objectContaining({
+            method: 'PUT',
+            body: JSON.stringify({ passed: false })
+        }))
+    })
+
+    it('marks a TestMu web session with a PATCH', async () => {
+        const lt = await plan({ target: 'chrome', provider: 'testmu' })
+        await markCloudResult(lt, browser, { passed: false })
+
+        expect(fetchMock).toHaveBeenCalledWith('https://api.lambdatest.com/automation/api/v1/sessions/abc', expect.objectContaining({
+            method: 'PATCH',
+            body: JSON.stringify({ status_ind: 'failed' })
+        }))
+    })
+
+    it('marks a TestMu mobile session through the lambda-status executor', async () => {
+        const lt = await plan({ target: 'android', provider: 'testmu', package: 'com.example', device: 'Pixel 8' })
+        await markCloudResult(lt, browser, { passed: true })
+
+        expect(browser.execute).toHaveBeenCalledWith('lambda-status=passed')
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('marks a TestingBot session with a form body including the reason', async () => {
+        const tb = await plan({ target: 'chrome', provider: 'testingbot' })
+        await markCloudResult(tb, browser, { passed: false, reason: 'boom' })
+
+        expect(fetchMock).toHaveBeenCalledWith('https://api.testingbot.com/v1/tests/abc', expect.objectContaining({ method: 'PUT' }))
+        const body = String(fetchMock.mock.calls[0][1].body)
+        expect(body).toContain('test%5Bsuccess%5D=0')
+        expect(body).toContain('test%5Bstatus_message%5D=boom')
+    })
+
+    it('aborts a stalled mark request so the session can shut down', async () => {
+        const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+        fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+            if (init.signal?.aborted) {
+                throw init.signal.reason
+            }
+            return new Response(null, { status: 200 })
+        })
+        const bs = await plan({ target: 'chrome', provider: 'browserstack' })
+
+        await expect(markCloudResult(bs, browser, { passed: true })).rejects.toMatchObject({ code: 'INTERNAL' })
+        timeout.mockRestore()
+    })
+
+    it('aborts a stalled TestMu lambda-status executor so the session can shut down', async () => {
+        const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+        browser.execute = vi.fn(() => new Promise<never>(() => {}))
+        const lt = await plan({ target: 'android', provider: 'testmu', package: 'com.example', device: 'Pixel 8' })
+
+        await expect(markCloudResult(lt, browser, { passed: true })).rejects.toMatchObject({ code: 'INTERNAL' })
+        timeout.mockRestore()
+    })
+
+    it('refuses to mark a Sauce Labs session on a user-supplied host and sends no credentials', async () => {
+        const sauce = await plan({ target: 'chrome', provider: 'saucelabs' })
+        const proxied = { ...sauce, remote: { ...sauce.remote, hostname: 'ondemand.proxy.example.com' } }
+
+        await expect(markCloudResult(proxied, browser, { passed: true })).rejects.toMatchObject({
+            code: 'NOT_SUPPORTED',
+            message: expect.stringContaining('ondemand.proxy.example.com')
+        })
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('wraps a TestMu mobile lambda-status failure as INTERNAL naming the provider', async () => {
+        browser.execute = vi.fn(async () => {
+            throw new Error('executor down')
+        })
+        const lt = await plan({ target: 'android', provider: 'testmu', package: 'com.example', device: 'Pixel 8' })
+
+        await expect(markCloudResult(lt, browser, { passed: true })).rejects.toMatchObject({
+            code: 'INTERNAL',
+            message: 'Marking the testmu session failed: executor down'
+        })
+    })
+
+    it('throws a SessionError naming the provider and HTTP status when the API rejects', async () => {
+        fetchMock.mockResolvedValue(new Response('nope', { status: 500 }))
+        const bs = await plan({ target: 'chrome', provider: 'browserstack' })
+
+        await expect(markCloudResult(bs, browser, { passed: true })).rejects.toMatchObject({
+            code: 'INTERNAL',
+            message: 'Marking the browserstack session failed: HTTP 500'
+        })
+    })
+
+    it('throws a SessionError naming the provider when the request cannot be sent', async () => {
+        fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+        const bs = await plan({ target: 'chrome', provider: 'browserstack' })
+
+        await expect(markCloudResult(bs, browser, { passed: true })).rejects.toMatchObject({
+            code: 'INTERNAL',
+            message: 'Marking the browserstack session failed: fetch failed'
+        })
     })
 })

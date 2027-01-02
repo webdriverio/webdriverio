@@ -125,16 +125,16 @@ export const FULL_RUNNER_STATS: RunnerStatsExtended = {
             timeout: 10000,
         },
         cucumberOpts:
-        {
-            timeout: 60000,
-            backtrace: false,
-            colors: true,
-            snippets: true,
-            source: true,
-            tagExpression: 'not @wip and not @ignore',
-            failAmbiguousDefinitions: false,
-            ignoreUndefinedDefinitions: false
-        },
+            {
+                timeout: 60000,
+                backtrace: false,
+                colors: true,
+                snippets: true,
+                source: true,
+                tagExpression: 'not @wip and not @ignore',
+                failAmbiguousDefinitions: false,
+                ignoreUndefinedDefinitions: false
+            },
         onPrepare: [],
         before: [],
         beforeSession: [],
