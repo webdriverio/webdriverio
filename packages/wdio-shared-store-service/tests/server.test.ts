@@ -55,6 +55,13 @@ describe('shared store server', () => {
         expect(await response.text()).toBe('Invalid JSON')
     })
 
+    it('should ignore a body with another content type', async () => {
+        await listen()
+        await fetch(baseUrl, { method: 'post', body: JSON.stringify({ key: 'foo', value: 'bar' }), headers: { 'Content-Type': 'text/plain' } })
+        const stored = await fetch(`${baseUrl}/*`, { method: 'get', headers })
+        expect(await stored.json()).toEqual({ value: {} })
+    })
+
     it('should handle 404', async () => {
         await listen()
         const response = await fetch(`${baseUrl}/foo/bar`, { method: 'get', headers })
@@ -239,6 +246,28 @@ describe('shared store server', () => {
         it('should still return the whole store for the "*" key', async () => {
             const store = await getValue('*')
             expect(Object.keys(store as object)).toEqual(keys)
+        })
+
+        // Node.js reads a request body of this size in more than one chunk
+        const largeValues: [string, string | number[]][] = [
+            ['a string', 'a'.repeat(70_000)],
+            ['a string with multi-byte characters', 'я'.repeat(70_000)],
+            ['an array of numbers', Array.from({ length: 12_000 }, (_, i) => 100_000 + i)],
+            ['a string of 1 MB', 'a'.repeat(1024 * 1024)]
+        ]
+
+        it.each(largeValues)('should keep a large value as it is: %s', async (_, value) => {
+            expect(await setValue('large', value)).toBe(200)
+            // no `toEqual`, it prints the whole value when it fails
+            expect(JSON.stringify(await getValue('large')) === JSON.stringify(value)).toBe(true)
+        })
+
+        it.each(largeValues)('should keep a large value of a resource pool as it is: %s', async (_, value) => {
+            expect(await setResourcePool('large', [value])).toBe(200)
+            expect(await addValueToPool('large', value)).toBe(200)
+            for (let i = 0; i < 2; i++) {
+                expect(JSON.stringify(await getValueFromPool('large')) === JSON.stringify(value)).toBe(true)
+            }
         })
     })
 })
