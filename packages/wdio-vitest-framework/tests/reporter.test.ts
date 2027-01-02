@@ -1091,6 +1091,79 @@ describe('WdioBridgeReporter', () => {
             expect(names(emittedOf())).toEqual(['runner:start', 'suite:start', 'test:start', 'test:pass', 'test:end'])
         })
 
+        it('removes wdio:runtime from test meta after replaying while preserving user meta keys', async () => {
+            const module = makeModule()
+            const meta: Record<string, unknown> = {
+                owner: 'checkout',
+                'wdio:runtime': [
+                    { event: 'allure:runtimeMessage', payload: { type: 'step_start', data: { name: 's', start: 1 } }, retry: 0 },
+                    { event: 'wdio:attempt', payload: { start: 1, end: 2, state: 'passed' }, retry: 0 }
+                ]
+            }
+            const test = makeTest(module, module, 'cleaned', passed, 1, { meta: () => meta })
+            await runTests(module, test)
+
+            expect(names(emittedOf())).toContain('allure:runtimeMessage')
+            expect('wdio:runtime' in meta).toBe(false)
+            expect(meta).toEqual({ owner: 'checkout' })
+        })
+
+        it('removes wdio:runtime from test meta even when only console reporters are configured', async () => {
+            const bridge = new WdioBridgeReporter({ reporters: ['spec'] } as WebdriverIO.Config, (event) => events.push(event))
+            const module = makeModule()
+            const meta: Record<string, unknown> = {
+                keep: true,
+                'wdio:runtime': [{ event: 'wdio:attempt', payload: { start: 1, end: 2, state: 'passed' }, retry: 0 }]
+            }
+            const test = makeTest(module, module, 'console-only', passed, 1, { meta: () => meta })
+            bridge.onTestModuleStart(module)
+            await bridge.onTestCaseReady(test)
+            await bridge.onTestCaseResult(test)
+            await bridge.onTestModuleEnd(module)
+
+            expect('wdio:runtime' in meta).toBe(false)
+            expect(meta).toEqual({ keep: true })
+        })
+
+        it('removes wdio:runtime from unfinished tests when closing a module', async () => {
+            const module = makeModule({ state: () => 'failed', errors: () => [] })
+            const meta: Record<string, unknown> = {
+                owner: 'checkout',
+                'wdio:runtime': [{ event: 'junit:addProperty', payload: { name: 'k', value: 'v' }, retry: 0 }]
+            }
+            const test = makeTest(module, module, 'aborted', passed, 1, { meta: () => meta })
+            reporter.onTestModuleStart(module)
+            await reporter.onTestCaseReady(test)
+            await reporter.onTestModuleEnd(module)
+
+            expect('wdio:runtime' in meta).toBe(false)
+            expect(meta).toEqual({ owner: 'checkout' })
+        })
+
+        it('removes wdio:runtime and pending files when failing unfinished tests of a crashed worker', async () => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wdio-vitest-crash-meta-'))
+            try {
+                const pendingFile = path.join(dir, '.wdio-attachment-crashed.tmp')
+                fs.writeFileSync(pendingFile, 'bytes')
+                const module = makeModule({ state: () => 'failed', errors: () => [] })
+                const meta: Record<string, unknown> = {
+                    owner: 'checkout',
+                    'wdio:runtime': [{ event: 'allure:runtimeMessage', payload: { type: 'attachment_path', data: { path: pendingFile } }, retry: 0, pendingFile }]
+                }
+                const test = makeTest(module, module, 'crashed', passed, 1, { meta: () => meta })
+                reporter.onTestModuleStart(module)
+                await reporter.onTestCaseReady(test)
+                await reporter.onTestRunEnd([module], [workerExit(module.moduleId)] as any, 'failed')
+
+                expect('wdio:runtime' in meta).toBe(false)
+                expect(meta).toEqual({ owner: 'checkout' })
+                expect(fs.existsSync(pendingFile)).toBe(false)
+                expect(emittedOf().filter(([name]) => name === 'test:fail')).toHaveLength(1)
+            } finally {
+                fs.rmSync(dir, { recursive: true, force: true })
+            }
+        })
+
         describe('retries', () => {
             const call = (name: string, retry: number) => ({ event: 'junit:addProperty', payload: { name, value: name }, retry })
             const attempt = (retry: number, state: 'passed' | 'failed', error?: object) => ({
@@ -1122,6 +1195,27 @@ describe('WdioBridgeReporter', () => {
                     'test:start(test-0-0-0-retry-2)', 'junit:addProperty', 'test:pass(test-0-0-0-retry-2)', 'test:end(test-0-0-0-retry-2)'
                 ])
                 expect(emittedOf().filter(([name]) => name === 'junit:addProperty').map(([, payload]) => payload.name)).toEqual(['a0', 'a1', 'a2'])
+            })
+
+            it('removes wdio:runtime across all attempts after replaying a retried test', async () => {
+                const meta: Record<string, unknown> = {
+                    owner: 'payments',
+                    'wdio:runtime': [
+                        call('a0', 0), attempt(0, 'failed', { message: 'fail 1' }),
+                        call('a1', 1), attempt(1, 'passed')
+                    ]
+                }
+                const module = makeModule()
+                const test = makeTest(module, module, 't', passed, 5, {
+                    diagnostic: () => ({ duration: 5, retryCount: 1 }),
+                    meta: () => meta
+                })
+                await runTests(module, test)
+                await reporter.onTestModuleEnd(module)
+
+                expect(emittedOf().filter(([name]) => name === 'junit:addProperty').map(([, payload]) => payload.name)).toEqual(['a0', 'a1'])
+                expect('wdio:runtime' in meta).toBe(false)
+                expect(meta).toEqual({ owner: 'payments' })
             })
 
             it('gives the retry the worker timing, error and attempt index', async () => {
@@ -1543,6 +1637,63 @@ describe('WdioBridgeReporter', () => {
                 first.id, second.id, third.id
             ])
             expect(emitted.find(([name]) => name === 'runner:end')![1]).toMatchObject({ failures: 1 })
+        })
+
+        it('ignores duplicate onTestCaseResult after wdio:runtime is cleared on bail without replaying empty attempts', async () => {
+            const module = makeModule({ state: () => 'failed' })
+            const suite = makeSuite(module, module, 'concurrent bail')
+            const meta: Record<string, unknown> = {
+                owner: 'checkout',
+                'wdio:runtime': [
+                    { event: 'junit:addProperty', payload: { name: 'a0', value: 'a0' }, retry: 0 },
+                    { event: 'wdio:attempt', payload: { start: 1, end: 2, state: 'failed', error: { message: 'try 1' } }, retry: 0 },
+                    { event: 'junit:addProperty', payload: { name: 'a1', value: 'a1' }, retry: 1 },
+                    { event: 'wdio:attempt', payload: { start: 3, end: 4, state: 'failed', error: { message: 'bail boom' } }, retry: 1 }
+                ]
+            }
+            const first = makeTest(module, suite, 'fails after retry', { state: 'failed', errors: [{ message: 'bail boom' }] }, 5, {
+                options: { concurrent: true },
+                diagnostic: () => ({ duration: 5, retryCount: 1 }),
+                meta: () => meta
+            })
+            const second = makeTest(module, suite, 'skipped sibling', { state: 'skipped' }, undefined, { options: { concurrent: true } })
+
+            reporter.onTestModuleStart(module)
+            await reporter.onTestSuiteReady(suite)
+            await reporter.onTestCaseReady(first)
+            await reporter.onTestCaseReady(second)
+            await reporter.onTestCaseResult(first)
+            await reporter.onTestCaseResult(second)
+
+            expect('wdio:runtime' in meta).toBe(false)
+            expect(meta).toEqual({ owner: 'checkout' })
+
+            // Vitest re-emits ready and result for the concurrent group after bail settles;
+            // the completed-test guard must block replay before #takeRelayedEntries / #attempts runs again
+            await reporter.onTestCaseReady(first)
+            await reporter.onTestCaseResult(first)
+            await reporter.onTestCaseReady(second)
+            await reporter.onTestCaseResult(second)
+            await reporter.onTestSuiteResult(suite)
+            await reporter.onTestModuleEnd(module)
+
+            const emitted = emittedOf()
+            expect(errors).toEqual([])
+            expect(emitted.filter(([name]) => name === 'junit:addProperty').map(([, payload]) => payload.name)).toEqual(['a0', 'a1'])
+            expect(emitted.filter(([name]) => name === 'test:retry')).toHaveLength(1)
+            expect(emitted.filter(([name]) => name === 'test:retry')[0][1].error).toMatchObject({ message: 'try 1' })
+            expect(emitted.filter(([name]) => name === 'test:start').map(([, payload]) => payload.uid)).toEqual([
+                'test-0-0-0', 'test-0-0-1', 'test-0-0-0-retry-1'
+            ])
+            expect(emitted.filter(([name]) => name === 'test:fail')).toHaveLength(1)
+            expect(emitted.filter(([name]) => name === 'test:pending')).toHaveLength(1)
+            expect(emitted.filter(([name]) => name === 'test:end')).toHaveLength(2)
+            expect(emitted.filter(([name]) => name === 'context:end').map(([, payload]) => payload.contextId)).toEqual([
+                first.id, second.id
+            ])
+            expect(emitted.find(([name]) => name === 'runner:end')![1]).toMatchObject({ failures: 1 })
+            expect('wdio:runtime' in meta).toBe(false)
+            expect(meta).toEqual({ owner: 'checkout' })
         })
     })
 

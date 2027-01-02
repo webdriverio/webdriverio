@@ -35,7 +35,6 @@ type ModuleRun = {
     hookCount: number
     testCount: number
     entities: Map<string, Open>
-    completedTests: Set<string>
     reported: Set<string>
     // beforeAll / afterAll hooks that started but never ended: Vitest only calls onHookEnd for hooks that did not throw
     runningHooks: Map<string, Set<AllHookName>>
@@ -135,7 +134,7 @@ export class WdioBridgeReporter implements Reporter {
 
     onTestCaseReady(testCase: TestCase) {
         const run = this.#tryRun(testCase.module)
-        if (!run || run.completedTests.has(testCase.id)) {
+        if (!run || run.reported.has(testCase.id)) {
             return
         }
         return this.#enqueue(run, () => this.#openTest(run, testCase))
@@ -143,10 +142,10 @@ export class WdioBridgeReporter implements Reporter {
 
     onTestCaseResult(testCase: TestCase) {
         const run = this.#tryRun(testCase.module)
-        if (!run || run.completedTests.has(testCase.id)) {
+        if (!run || run.reported.has(testCase.id)) {
             return
         }
-        run.completedTests.add(testCase.id)
+        run.reported.add(testCase.id)
         return this.#enqueue(run, () => {
             const base = this.#openTest(run, testCase)
             this.#inContext(testCase, () => this.#finishTest(run, testCase, base))
@@ -155,7 +154,6 @@ export class WdioBridgeReporter implements Reporter {
 
     #finishTest(run: ModuleRun, testCase: TestCase, base: Titled & { parent: string, parentUid: string, contextId?: string }) {
         run.entities.delete(testCase.id)
-        run.reported.add(testCase.id)
         const result = testCase.result()
         const diagnostic = testCase.diagnostic()
         const attempts = this.#attempts(testCase)
@@ -244,7 +242,7 @@ export class WdioBridgeReporter implements Reporter {
         const reporter = this.#config.reporters!.length > 0 ? new BaseReporter(this.#config, cid, caps) : undefined
         reporter?.onMessage((message) => this.#notify(run, { type: 'message', message }))
         const run: ModuleRun = {
-            cid, module: testModule, caps, specs, reporter, started: false, failed: false, incomplete: false, failedTests: 0, suiteCount: 0, hookCount: 0, testCount: 0, entities: new Map(), completedTests: new Set(), reported: new Set(), runningHooks: new Map(),
+            cid, module: testModule, caps, specs, reporter, started: false, failed: false, incomplete: false, failedTests: 0, suiteCount: 0, hookCount: 0, testCount: 0, entities: new Map(), reported: new Set(), runningHooks: new Map(),
             queue: Promise.resolve()
         }
         this.#runs.set(testModule.id, run)
@@ -291,12 +289,18 @@ export class WdioBridgeReporter implements Reporter {
         return lanes
     }
 
-    #relayedEntries(testCase: TestCase) {
-        return ((testCase.meta() as Record<string, unknown>)[RUNTIME_META_KEY] ?? []) as RelayedEntry[]
+    // Vitest's json and blob reporters serialize task.meta at onTestRunEnd, so relayed entries are removed once consumed
+    #takeRelayedEntries(testCase: TestCase) {
+        const meta = testCase.meta() as Record<string, unknown> | undefined
+        const entries = (meta?.[RUNTIME_META_KEY] ?? []) as RelayedEntry[]
+        if (meta && RUNTIME_META_KEY in meta) {
+            delete meta[RUNTIME_META_KEY]
+        }
+        return entries
     }
     // The worker closes every attempt with a marker; an attempt that died before it (a failing beforeTest) has none
     #attempts(testCase: TestCase) {
-        const entries = this.#relayedEntries(testCase)
+        const entries = this.#takeRelayedEntries(testCase)
         const finalRetry = testCase.diagnostic()?.retryCount ?? 0
         return Array.from({ length: finalRetry + 1 }, (_, attempt) => {
             const own = entries.filter(({ retry }) => retry === attempt)
@@ -506,10 +510,12 @@ export class WdioBridgeReporter implements Reporter {
      */
     #closeUnfinished(run: ModuleRun, testModule: TestModule, failed: boolean) {
         const open = [...run.entities.values()]
-        const unfinishedIds = new Set([...run.entities].filter(([, { kind }]) => kind === 'test').map(([id]) => id))
         for (const testCase of testModule.children.allTests()) {
-            if (unfinishedIds.has(testCase.id)) {
-                this.#discardFiles(this.#relayedEntries(testCase))
+            if (!run.reported.has(testCase.id)) {
+                const entries = this.#takeRelayedEntries(testCase)
+                if (entries.length > 0) {
+                    this.#discardFiles(entries)
+                }
             }
         }
         for (const { kind, payload } of open) {
@@ -561,7 +567,7 @@ export class WdioBridgeReporter implements Reporter {
             }
             const base = this.#openTest(run, testCase)
             this.#inContext(testCase, () => {
-                this.#discardFiles(this.#relayedEntries(testCase))
+                this.#discardFiles(this.#takeRelayedEntries(testCase))
                 run.entities.delete(testCase.id)
                 run.failedTests++
                 const error = toErrorPayload({ name: exit.name, stack: exit.stack, message })
