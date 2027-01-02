@@ -64,6 +64,16 @@ describe('ViteServer', () => {
         })
     })
 
+    it('keeps parallel worker caches under the Vite root', async () => {
+        const servers = [new ViteServer({}, config, {}), new ViteServer({}, config, {})]
+        vi.mocked(createServer).mockResolvedValue({ listen: vi.fn(), close: vi.fn() } as any)
+        await Promise.all(servers.map((server, slot) => server.start(slot)))
+        expect(servers.map(server => server.config.cacheDir)).toEqual([
+            path.join('node_modules', '.wdio', '0', '.vite'),
+            path.join('node_modules', '.wdio', '1', '.vite')
+        ])
+    })
+
     it('start with a preset', async () => {
         const server = new ViteServer({
             preset: 'lit'
@@ -110,17 +120,19 @@ describe('ViteServer', () => {
             preset: 'lit',
             viteConfig: {
                 base: '/from-object',
+                cacheDir: 'custom-cache',
                 plugins: [userPlugin],
                 server: { port: 3210 }
             }
         }, { rootDir: __dirname } as any, {})
         const viteServer = { listen: vi.fn() }
         vi.mocked(createServer).mockResolvedValue(viteServer as any)
-        await server.start()
+        await server.start(1)
 
         expect(viteServer.listen).toBeCalledTimes(1)
         expect(createServer).toBeCalledWith({
             base: '/from-object',
+            cacheDir: 'custom-cache',
             plugins: [userPlugin, 'testrunner plugin', 'mock hoisting plugin', 'worker plugin', 'foobar'],
             root: expect.any(String),
             server: {

@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
@@ -121,8 +122,7 @@ describe('BrowserRunner', () => {
         } as any)
         await runner.initialize()
 
-        const on = vi.fn()
-        vi.mocked(LocalRunner.prototype.run).mockReturnValue({ on } as any)
+        vi.mocked(LocalRunner.prototype.run).mockReturnValue(new EventEmitter() as any)
         const worker = await runner.run({ caps: { browserName: 'chrome' }, command: 'run', args: {} } as any)
         expect(worker).toBeDefined()
         expect(LocalRunner.prototype.run).toBeCalledWith({
@@ -141,8 +141,7 @@ describe('BrowserRunner', () => {
         } as any)
         await runner.initialize()
 
-        const on = vi.fn()
-        vi.mocked(LocalRunner.prototype.run).mockReturnValue({ on } as any)
+        vi.mocked(LocalRunner.prototype.run).mockReturnValue(new EventEmitter() as any)
         const runArgs = { caps: { browserName: 'firefox' }, command: 'run', args: {} } as any
         await runner.run(runArgs)
         expect(runArgs.caps['wdio:geckodriverOptions'].allowOrigins).toEqual(['http://localhost:1234'])
@@ -154,12 +153,32 @@ describe('BrowserRunner', () => {
             framework: 'mocha'
         } as any)
         await runner.initialize()
-        vi.mocked(LocalRunner.prototype.run).mockReturnValue({ on: vi.fn() } as any)
+        vi.mocked(LocalRunner.prototype.run).mockReturnValue(new EventEmitter() as any)
         await runner.run({ caps: { browserName: 'chrome' }, command: 'run', args: {} } as any)
         expect(await runner.shutdown()).toBe(true)
         expect(LocalRunner.prototype.shutdown).toBeCalledTimes(1)
         expect(viteServers).toHaveLength(1)
         expect(viteServers[0].close).toHaveBeenCalledTimes(1)
+    })
+
+    it('reuses a cache slot only after its worker exits and its server closes', async () => {
+        const runner = new BrowserRunner({}, { rootDir: '/foo/bar', framework: 'mocha' } as any)
+        await runner.initialize()
+        vi.mocked(LocalRunner.prototype.run).mockImplementation(async () => new EventEmitter() as any)
+        const run = (cid: string) => runner.run({ cid, caps: { browserName: 'chrome' }, command: 'run', args: {} } as any)
+        const [first] = await Promise.all([run('0-0'), run('0-1')])
+        expect(viteServers[0].start).toHaveBeenCalledWith(0)
+        expect(viteServers[1].start).toHaveBeenCalledWith(1)
+
+        first.emit('exit')
+        await run('0-2')
+        expect(viteServers[0].close).toHaveBeenCalledBefore(viteServers[2].start)
+        expect(viteServers[1].close).not.toHaveBeenCalled()
+        expect(viteServers[2].start).toHaveBeenCalledWith(0)
+        await runner.shutdown()
+        for (const server of viteServers) {
+            expect(server.close).toHaveBeenCalledTimes(1)
+        }
     })
 
     describe('_generateCoverageReports', async () => {

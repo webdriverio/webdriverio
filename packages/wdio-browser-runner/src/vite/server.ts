@@ -105,7 +105,7 @@ export class ViteServer extends EventEmitter {
         this.#socketEventHandler.push(handler)
     }
 
-    async start () {
+    async start (slot?: number) {
         /**
          * load additional Vite plugins for framework
          */
@@ -143,9 +143,11 @@ export class ViteServer extends EventEmitter {
             }
         })
 
-        /**
-         * initialize Vite
-         */
+        // Vite replaces its optimized deps directory on discovery. Keep each active
+        // worker's cache under the project so excluded bare imports still resolve.
+        if (slot !== undefined && !this.#viteConfig.cacheDir) {
+            this.#viteConfig.cacheDir = path.join('node_modules', '.wdio', String(slot), '.vite')
+        }
         this.#server = await createServer(this.#viteConfig)
         await this.#server.listen()
         log.info(`Vite server started successfully on port ${vitePort}, root directory: ${this.#viteConfig.root}`)

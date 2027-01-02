@@ -27,7 +27,8 @@ const log = logger('@wdio/browser-runner')
 export default class BrowserRunner extends LocalRunner {
     #options: BrowserRunnerOptionsImport
     #config: WebdriverIO.Config
-    #servers: Set<ViteServer> = new Set()
+    #servers: ViteServer[] = []
+    #idleSlots: number[] = []
     #coverageOptions: CoverageOptions
     #reportsDirectory: string
     #viteOptimizations: InlineConfig = {}
@@ -90,10 +91,14 @@ export default class BrowserRunner extends LocalRunner {
         runArgs.caps = adjustWindowInWatchMode(this.#config, runArgs.caps)
 
         const server = new ViteServer(this.#options, this.#config, this.#viteOptimizations)
-        this.#servers.add(server)
+        // Worker ids increase with every spec. Reuse a cache only after its worker exits.
+        const slot = this.#idleSlots.pop() ?? this.#servers.length
+        const previous = this.#servers[slot]
+        this.#servers[slot] = server
 
         try {
-            const port = await server.start()
+            await previous?.close()
+            const port = await server.start(slot)
             const host = this.#options.host || DEFAULT_HOST
             runArgs.args.baseUrl = `${host}:${port}`
 
@@ -114,6 +119,7 @@ export default class BrowserRunner extends LocalRunner {
         }
 
         const worker = await super.run(runArgs)
+        worker.once('exit', () => this.#idleSlots.push(slot))
         this.#communicator.register(server, worker)
         return worker
     }
@@ -125,7 +131,7 @@ export default class BrowserRunner extends LocalRunner {
      */
     async shutdown() {
         await super.shutdown()
-        await Promise.allSettled(Array.from(this.#servers).map((server) => server.close()))
+        await Promise.allSettled(this.#servers.map((server) => server.close()))
         return this._generateCoverageReports()
     }
 
