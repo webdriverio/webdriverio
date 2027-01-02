@@ -162,6 +162,42 @@ build: `myApp #${process.env.TRAVIS_BUILD_NUMBER}.${process.env.TRAVIS_JOB_NUMBE
 'visual': 'true'
 ```
 
+### Real devices and native apps
+
+To test a native app on real Android and iOS devices, upload the app first. The response contains an `app_url` such as `lt://APP1234567890`:
+
+```sh
+curl -u "$LT_USERNAME:$LT_ACCESS_KEY" \
+  -X POST "https://manual-api.lambdatest.com/app/upload/realDevice" \
+  -F "appFile=@app-debug.apk" \
+  -F "name=my-app"
+```
+
+Then point WebdriverIO at the TestMu AI mobile hub and pass the device and the `app_url` in `LT:Options`:
+
+```ts
+// wdio.conf.ts
+export const config: WebdriverIO.Config = {
+    user: process.env.LT_USERNAME,
+    key: process.env.LT_ACCESS_KEY,
+    hostname: 'mobile-hub.lambdatest.com',
+    port: 443,
+    protocol: 'https',
+    path: '/wd/hub',
+    capabilities: [{
+        platformName: 'Android',
+        'LT:Options': {
+            deviceName: 'Galaxy S23',
+            platformVersion: '14',
+            isRealMobile: true,
+            app: 'lt://APP1234567890'
+        }
+    }]
+}
+```
+
+For iOS, upload the `.ipa` file, set `platformName` to `iOS`, and use an iPhone `deviceName` and `platformVersion`, for example `iPhone 15` and `17`. See [Appium with WebdriverIO](https://www.testmuai.com/support/docs/appium-nodejs-webdriverio/) for more capabilities.
+
 ## Perfecto
 
 When using wdio with [`Perfecto`](https://www.perfecto.io), you need to create a security token for each user and add this in the capabilities structure (in addition to other capabilities), as follows:
