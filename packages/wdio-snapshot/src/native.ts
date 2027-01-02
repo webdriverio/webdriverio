@@ -227,6 +227,17 @@ function nameOf (platform: NativePlatform, tag: string, attrs: Record<string, st
     return attrs.label || attrs.name || attrs.value || ''
 }
 
+function fieldValue (platform: NativePlatform, attrs: Record<string, string>, role: string, name: string) {
+    if (platform !== 'android' || (role !== 'textbox' && role !== 'searchbox') || truthy(attrs.password)) {
+        return undefined
+    }
+    const text = attrs.text
+    if (!text || text === name || text === attrs.hint) {
+        return undefined
+    }
+    return text
+}
+
 function wantsRef (platform: NativePlatform, tag: string, attrs: Record<string, string>, role: string, name: string) {
     if (platform === 'android') {
         return truthy(attrs.clickable) || truthy(attrs.checkable) || (truthy(attrs.focusable) && role === 'textbox') || truthy(attrs['long-clickable'])
@@ -382,10 +393,12 @@ function build (xml: XmlNode, ctx: BuildContext): Built | undefined {
     }
     const role = roleOf(platform, xml.name, xml.attrs)
     const name = nameOf(platform, xml.name, xml.attrs)
+    const value = fieldValue(platform, xml.attrs, role, name)
     const children = xml.children.map((child) => build(child, ctx)).filter((child): child is Built => Boolean(child))
     const node: SnapshotNode = {
         role,
         ...(name ? { name } : {}),
+        ...(value !== undefined ? { value } : {}),
         ...(states(xml.attrs).length ? { states: states(xml.attrs) } : {}),
         ...(box ? { box } : {}),
         ...(skip ? { hidden: true } : {}),
