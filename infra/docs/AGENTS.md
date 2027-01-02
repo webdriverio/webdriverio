@@ -24,4 +24,4 @@ Prefer the root `pnpm run` entry points over calling these files with raw `tsx`.
 
 - Docs generation mutates `website/sidebars.json` and writes `_*.md` API pages. Those outputs are gitignored; do not commit them.
 - `docs:generate` needs `GITHUB_AUTH` so translations can be downloaded from `webdriverio/i18n`. `docs:generate:en` skips that download. `GITHUB_AUTH=$(gh auth token)` gives it the GitHub CLI token.
-- Release, changelog, and tag scripts live in `@wdio/release`. Do not run `pushReleaseTag` or a production docs deploy without explicit TSC approval.
+- Release, changelog, and tag scripts live in `@wdio/release`. Do not start `Prepare Release`, approve `NPM Publish`, or run a production docs deploy without explicit TSC approval.

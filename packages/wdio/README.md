@@ -29,7 +29,7 @@ Versions of `wdio` before 7 were that scaffolder. They are deprecated. Use
 
 This package is part of the WebdriverIO monorepo. It is public, it lives in
 `packages/*`, and it uses the same version as every other package. The
-[Manual NPM Publish](https://github.com/webdriverio/webdriverio/blob/main/.github/workflows/publish.yml)
-workflow runs `pnpm lerna publish`, which publishes it with the rest of the
-release. Lerna rewrites the `workspace:*` dependency on `@wdio/cli` to the
+[NPM Publish](https://github.com/webdriverio/webdriverio/blob/main/.github/workflows/publish.yml)
+workflow runs `pnpm lerna publish from-package`, which publishes it with the
+rest of the release. Lerna rewrites the `workspace:*` dependency on `@wdio/cli` to the
 exact version it publishes.

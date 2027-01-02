@@ -25,7 +25,6 @@
     "compile:all:all": "pnpm -r --filter=@wdio/compiler run build",
     "generate": "run-s generate:*",
     "generate:bidi": "pnpm -r --filter=@wdio/bidi-codegen run generate && pnpm oxlint --fix packages/webdriver/src/bidi/",
-    "pushReleaseTag": "pnpm -r --filter=@wdio/release run push-tags",
     "setup": "run-s clean build",
     "docs": "run-s docs:setup docs:generate docs:build",
     "docs:setup": "cd ./website && pnpm install && cd ..",
@@ -93,7 +92,6 @@
     "test:android:local": "cd ./e2e && pnpm exec wdio run ./wdio/mobile/wdio.android.conf.ts",
     "dev": "pnpm -r --filter=@wdio/compiler run build --watch",
     "watch:docs": "pnpm docs:generate:en && cd website && pnpm i && pnpm exec docusaurus start",
-    "version": "pnpm changelog && git add CHANGELOG.md",
     "postinstall": "run-s postinstall:*",
     "postinstall:husky": "husky"
   },

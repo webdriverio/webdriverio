@@ -1,64 +1,255 @@
-name: Manual NPM Publish
+name: NPM Publish
 
+# Starts on the merge of a version PR (see prepare-release.yml) and publishes exactly that commit,
+# so the npm packages, their provenance and the tag all point to the same code.
+# Keep the file name: the npm trusted publisher of every package names publish.yml.
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - lerna.json
+  # Canary: a snapshot of any branch to the next dist-tag, with no commit and no tag.
   workflow_dispatch:
     inputs:
       releaseType:
-        description: "Release Type"
+        description: 'The canary is a pre-release of the next patch, minor or major'
         required: true
         type: choice
-        default: "patch"
+        default: 'minor'
         options:
           - patch
           - minor
           - major
-          - premajor
-      distTag:
-        description: 'NPM tag (e.g. use "next --canary" to release a test version, add "--force-publish" to release all packages)'
-        required: true
-        default: 'latest'
+
+permissions: {}
+
+# bash adds pipefail, so a failed command before a pipe fails the step.
+defaults:
+  run:
+    shell: bash
 
 env:
+  # The approval comment that releases anyway when feat or fix commits merged after the version PR.
+  LATE_MERGES_OK: late-merges-ok
   NPM_CONFIG_PROVENANCE: true
+  # No git hooks: the husky pre-push hook would run repository code with the push token.
+  HUSKY: 0
 
 jobs:
-  release:
-    # Required reviewers of the release environment: the project-publishers and
-    # technical-steering-committee teams. The run waits until one of their members
-    # approves it, and so does every re-run, including "Re-run failed jobs".
-    environment: release
-    permissions:
-      contents: write
-      id-token: write
-      packages: read
+  select:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # find the version PR of this commit
+    outputs:
+      version: ${{ steps.set.outputs.version }}
+      late: ${{ steps.merges.outputs.late }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref }}
-          fetch-depth: 0
+          fetch-depth: 0 # list the merges after the version PR
+          fetch-tags: true
+          persist-credentials: false
+      - name: Select the version
+        id: set
+        # Only the commit that changed the version releases it: another lerna.json change releases nothing.
+        run: |
+          version=$(node -p "require('./lerna.json').version")
+          before=$(git show HEAD^:lerna.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
+          if [ "$version" = "$before" ]; then
+            echo "$version: version not changed by this commit, skipping"
+          elif git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "$version: already tagged, skipping"
+          else
+            echo "$version: no tag, releasing"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+      - name: List the merges after the version PR
+        id: merges
+        if: ${{ steps.set.outputs.version != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # PRs can merge on main while the version PR is open. The notes do not include them,
+        # and the release type was picked without them: tell the approver.
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.head.ref | startswith("release/"))][0].head.sha // empty')
+          if [ -z "$head" ]; then
+            echo "::notice::This commit has no version PR, so the merges after it are not listed."
+            exit 0
+          fi
+          git fetch -q origin "$head"
+          range="$(git rev-parse "$head^")..HEAD^"
+          commits=$(git log --format='%h %s' "$range")
+          if [ -z "$commits" ]; then
+            echo "No merge on main after the version PR was prepared."
+            exit 0
+          fi
+          {
+            echo "### Merged on main after the version PR was prepared"
+            echo
+            printf '%s\n' "$commits" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+          changes=$(git log --format='%h %s' -E --grep='^(feat|fix|perf|revert)(\(.+\))?!?:' \
+            --grep='^[a-z]+(\(.+\))?!:' --grep='^BREAKING[ -]CHANGE' "$range")
+          if [ -n "$changes" ]; then
+            echo "late=true" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Merged after the version PR::The version PR did not show these commits, and they can change the release type. To release anyway, approve release with the comment $LATE_MERGES_OK. If the version is wrong, reject the approval, revert the version PR, then run Prepare Release again.%0A${changes//$'\n'/%0A}"
+          else
+            echo "::notice::$(printf '%s\n' "$commits" | wc -l | tr -d ' ') commits merged after the version PR. None changes the release type."
+          fi
+
+  release:
+    needs: select
+    if: ${{ needs.select.outputs.version != '' }}
+    runs-on: ubuntu-latest
+    # Required reviewers: project-publishers and technical-steering-committee.
+    # The npm step stays here until the npm trusted publisher binding is known (it may name this environment).
+    environment: release
+    # Per job: releases and canaries never run in parallel, and a later run never cancels a waiting one.
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    permissions:
+      contents: write # push the tag, create the GitHub release
+      actions: read # read who approved the release environment
+      id-token: write # npm trusted publishing and provenance
+    env:
+      VERSION: ${{ needs.select.outputs.version }}
+      LATE: ${{ needs.select.outputs.late }}
+    steps:
+      - name: Check the approval
+        id: approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Before the publish: if the release environment lost its reviewers, the job ran with no approval.
+        run: |
+          approvers=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" \
+            --jq '[.[] | select(.state == "approved") | .user.login] | unique | map("@" + .) | join(", ")')
+          if [ -z "$approvers" ]; then
+            echo "::error::Nobody approved the release environment for this run. Check its required reviewers, then re-run all jobs."
+            exit 1
+          fi
+          echo "Approved by $approvers"
+          echo "approvers=$approvers" >> "$GITHUB_OUTPUT"
+          # Feat or fix commits merged after the version PR: an approval of any attempt must acknowledge them.
+          if [ "$LATE" = true ]; then
+            acks=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" \
+              --jq '[.[] | select(.state == "approved" and ((.comment // "") | ascii_downcase | contains(env.LATE_MERGES_OK)))] | length')
+            if [ "$acks" = 0 ]; then
+              echo "::error::Feat or fix commits merged after the version PR (see the select job). Nothing was published. To release anyway, click Re-run failed jobs and approve release with the comment $LATE_MERGES_OK. If the version is wrong, revert the version PR, then run Prepare Release again."
+              exit 1
+            fi
+            echo "The merges after the version PR were acknowledged."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # lerna reads the last v* tag
+          fetch-tags: true
+          # Only the tag push gets the token, so install, build and lerna cannot read it from .git/config.
+          persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
-          # the runner cache can hold a 24.x below the engines floor
           check-latest: true
           cache: 'pnpm'
-      - name: Git Setup
-        run: |
-          git config --global user.email "bot@webdriver.io"
-          git config --global user.name "WebdriverIO Release Bot"
       - name: Install Dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
       - name: Build
         run: pnpm run setup
         env:
           NODE_ENV: production
-      - name: Release
-        run: |
-          pnpm -r --filter=@wdio/lerna-patch run patch
-          pnpm lerna publish ${{github.event.inputs.releaseType}} --exact --yes --dist-tag ${{github.event.inputs.distTag}}
-          pnpm run pushReleaseTag
+      - name: Publish to npm
         env:
           NODE_ENV: production
-          GITHUB_AUTH: ${{ secrets.GITHUB_TOKEN }}
+        # from-package publishes only the versions that are not on npm yet: a re-run finishes a partial publish.
+        run: pnpm lerna publish from-package --yes --dist-tag latest
+      - name: Tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+          APPROVERS: ${{ steps.approval.outputs.approvers }}
+        run: |
+          tag="v$VERSION"
+          existing=$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)
+          if [ "$existing" = "$GITHUB_SHA" ]; then
+            echo "$tag already points to this commit, skipping"
+            exit 0
+          elif [ -n "$existing" ]; then
+            echo "::error::$tag already points to $existing, not to $GITHUB_SHA."
+            exit 1
+          fi
+          git config user.name "$ACTOR"
+          git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
+          git tag -a "$tag" -m "v$VERSION" -m "Merged by @$ACTOR, approved by $APPROVERS." "$GITHUB_SHA"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push --no-verify origin "refs/tags/$tag"
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The body is the CHANGELOG.md entry that the version PR showed.
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "The $tag release already exists, skipping"
+            exit 0
+          fi
+          pnpm -r --filter=@wdio/release run notes "$VERSION" "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --verify-tag --latest --title "$tag" --notes-file "$RUNNER_TEMP/notes.md"
+
+  canary:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    # Same approval as a release. No branch policy on release: a canary can come from any branch.
+    environment: release
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read # read who approved the release environment
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - name: Check the approval
+        id: approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Before the publish: if the release environment lost its reviewers, the job ran with no approval.
+        run: |
+          approvers=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" \
+            --jq '[.[] | select(.state == "approved") | .user.login] | unique | map("@" + .) | join(", ")')
+          if [ -z "$approvers" ]; then
+            echo "::error::Nobody approved the release environment for this run. Check its required reviewers, then re-run all jobs."
+            exit 1
+          fi
+          echo "Approved by $approvers"
+          echo "approvers=$approvers" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # lerna reads the last v* tag
+          fetch-tags: true
+          # Only the tag push gets the token, so install, build and lerna cannot read it from .git/config.
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          check-latest: true
+          cache: 'pnpm'
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm run setup
+        env:
+          NODE_ENV: production
+      - name: Publish Canary
+        env:
+          RELEASE_TYPE: ${{ inputs.releaseType }}
+          NODE_ENV: production
+        # The version ends with the commit sha (10.4.0-alpha.0.sha-5d43b9d), so two canaries never collide.
+        run: pnpm lerna publish "$RELEASE_TYPE" --canary --preid alpha --dist-tag next --force-publish --exact --yes

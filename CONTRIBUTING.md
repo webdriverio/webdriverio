@@ -467,13 +467,21 @@ You can always reach out to the `webdriverio/ProjectCommitters` channel on Matri
 
 ## Release New Version
 
-Package releases are made using Lerna's release capabilities as GitHub workflow and executed by the [technical steering committee](https://github.com/webdriverio/webdriverio/blob/main/GOVERNANCE.md#the-technical-committee) only. All you need to do is go to the [`Manual NPM Publish`](https://github.com/webdriverio/webdriverio/actions/workflows/publish.yml) workflow and trigger a new run. Choose the appropriate version upgrade based on the [Semantic Versioning](https://semver.org/). To help choose the right release type, here are some general guidelines:
+Package releases are made with Lerna in two GitHub workflows, and only the [technical steering committee](https://github.com/webdriverio/webdriverio/blob/main/GOVERNANCE.md#the-technical-committee) and the project publishers approve them. Choose the release type based on [Semantic Versioning](https://semver.org/). To help choose the right release type, here are some general guidelines:
 
 - __Breaking Changes__: never do these by yourself! A major release is always a collaborative effort between all TSC members. It requires consensus from all of them.
 - __Minor Release__: minor releases are always required if a new, user focused feature was added to one of the packages. For example, if a command was added to WebdriverIO or if a service provides a new form of integration, a minor version bump would be appropriate. However if an internal package like `@wdio/local-runner` exposes a new interface that is solely used internally, we can consider that as a patch release.
 - __Patch Release__: every time a bug is fixed, documentation (this includes TypeScript definitions) gets updated or existing functionality is improved, we should do a patch release.
 
-If you are unsure about which release type to pick, reach out in the `webdriverio/TSC` Matrix channel. By setting an NPM tag you can also release a current version with e.g. a `next` tag to test changes before we roll them out to all users.
+If you are unsure about which release type to pick, reach out in the `webdriverio/TSC` Matrix channel.
+
+To release a new version:
+
+1. Run the [`Prepare Release`](https://github.com/webdriverio/webdriverio/actions/workflows/prepare-release.yml) workflow with the release type, and approve its `release` deployment. A `major` releases every package; `forcePublish` does the same for a patch or minor. The workflow opens a version PR (`chore: release vX.Y.Z`) with the new versions and the `CHANGELOG.md` entry. If PRs merge on `main` while it is open, run `Prepare Release` again: it refreshes the same PR. If the PR shows a warning about commits with no changelog label, add a `PR: …` label to their PRs and run `Prepare Release` again: the entry leaves out a PR with no label.
+2. On the version PR, click __Approve workflows to run__ (a PR opened by GitHub Actions waits for it), check the versions and the changelog entry, and squash merge it when the tests pass.
+3. The merge starts [`NPM Publish`](https://github.com/webdriverio/webdriverio/actions/workflows/publish.yml). Click __Review deployments__ and approve `release`. The workflow publishes the packages to the `latest` dist-tag, pushes the `vX.Y.Z` tag and makes the GitHub release with the changelog entry. If `feat` or `fix` PRs merged after the version PR, it warns about them, and the release needs an approval with the comment `late-merges-ok`: nothing is published without it. To release anyway, approve with that comment (after a failed check, click __Re-run failed jobs__ and approve again with it). If the version is wrong, reject the deployment, revert the version PR with a new PR (label it `PR: Internal :house:`; a revert releases nothing), then run `Prepare Release` again.
+
+If the publish fails, fix the cause and click __Re-run failed jobs__: `lerna publish from-package` publishes only the packages that are not on npm yet. To test a branch before a release, run `NPM Publish` with __Run workflow__ on that branch: it publishes a canary such as `10.4.0-alpha.0.sha-5d43b9d` to the `next` dist-tag, with no commit and no tag.
 
 ## Workshop
 

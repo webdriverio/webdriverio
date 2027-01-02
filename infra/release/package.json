@@ -2,11 +2,12 @@
   "name": "@wdio/release",
   "private": true,
   "type": "module",
-  "description": "Changelog generation, GitHub releases, annotated tags, and PR backports",
+  "description": "Changelog generation, release notes, and PR backports",
   "scripts": {
     "changelog": "tsx ./src/changelog.cli.ts",
-    "push-tags": "tsx ./src/pushTags.cli.ts",
-    "backport": "tsx ./src/backport.cli.ts"
+    "notes": "tsx ./src/notes.cli.ts",
+    "backport": "tsx ./src/backport.cli.ts",
+    "unlabeled": "tsx ./src/unlabeled.cli.ts"
   },
   "dependencies": {
     "@wdio/repo-utils": "workspace:*",
