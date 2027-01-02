@@ -21,6 +21,14 @@ describe('exec transform', () => {
         expect((await run('if (true) { 1 }')).value).toBe(undefined)
     })
 
+    it('returns a last expression wrapped in parentheses', async () => {
+        expect(transform('({ a: 1 })').code).toBe('return (({ a: 1 }));')
+        expect((await run('({ a: 1 })')).value).toEqual({ a: 1 })
+        expect((await run('const x = 2;\n(x * 3); // six')).value).toBe(6)
+        expect((await run('((1, 2)) /* two */ ;')).value).toBe(2)
+        expect((await run('(await Promise.resolve(7))')).value).toBe(7)
+    })
+
     it('persists declarations across calls', async () => {
         const { context } = await run(`
             const a = 1, b = 2
