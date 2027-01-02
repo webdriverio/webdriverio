@@ -344,4 +344,62 @@ describe('LocalValue', () => {
           ]
         `)
     })
+
+    it('should preserve shared references and handle cyclic graphs without mutating input', () => {
+        const selfRef = { type: 'object', internalId: 'obj-1' }
+        const objPayload = {
+            type: 'object',
+            internalId: 'obj-1',
+            value: [['self', selfRef]]
+        }
+        const obj = deserialize(objPayload as any) as { self: unknown }
+        expect(obj.self).toBe(obj)
+        expect('value' in selfRef).toBe(false)
+
+        const arr = deserialize({
+            type: 'array',
+            internalId: 'arr-1',
+            value: [{ type: 'array', internalId: 'arr-1' }]
+        } as any) as unknown[]
+        expect(arr[0]).toBe(arr)
+
+        const map = deserialize({
+            type: 'map',
+            internalId: 'map-1',
+            value: [['self', { type: 'map', internalId: 'map-1' }]]
+        } as any) as Map<string, unknown>
+        expect(map.get('self')).toBe(map)
+
+        const set = deserialize({
+            type: 'set',
+            internalId: 'set-1',
+            value: [{ type: 'set', internalId: 'set-1' }]
+        } as any) as Set<unknown>
+        expect(set.has(set)).toBe(true)
+
+        const shared = deserialize({
+            type: 'array',
+            value: [
+                { type: 'array', internalId: 'shared-1', value: [{ type: 'number', value: 1 }] },
+                { type: 'array', internalId: 'shared-1' },
+                { type: 'window', internalId: 'win-1', value: { context: 'ctx-1' } },
+                { type: 'window', internalId: 'win-1' },
+                { type: 'regexp', internalId: 're-1', value: { pattern: 'foo', flags: 'g' } },
+                { type: 'regexp', internalId: 're-1', value: { pattern: 'foo', flags: 'g' } }
+            ]
+        } as any) as unknown[]
+        expect(shared[0]).toBe(shared[1])
+        expect(shared[2]).toBe(shared[3])
+        expect(shared[3]).toEqual({ context: 'ctx-1' })
+        expect(shared[4]).toBe(shared[5])
+    })
+
+    it('should handle depth-truncated collections without throwing', () => {
+        expect(deserialize({ type: 'array' } as any)).toEqual([])
+        expect(deserialize({ type: 'nodelist' } as any)).toEqual([])
+        expect(deserialize({ type: 'htmlcollection' } as any)).toEqual([])
+        expect(deserialize({ type: 'map' } as any)).toEqual(new Map())
+        expect(deserialize({ type: 'set' } as any)).toEqual(new Set())
+        expect(deserialize({ type: 'object' } as any)).toEqual({})
+    })
 })
