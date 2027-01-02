@@ -354,6 +354,55 @@ const jasmineFailingAfterAll = async () => {
 }
 
 /**
+ * Jasmine: multiple fail() calls in one spec are reported once each, without
+ * rethrowing the first framework-recorded failure as an uncaught exception.
+ * Refs https://github.com/webdriverio/webdriverio/issues/16168 (K25)
+ */
+const jasmineMultipleFail = async () => {
+    const logFile = path.resolve(__dirname, 'jasmineMultipleFail.spec.log')
+    await fs.rm(logFile, { force: true })
+    const error = await launch('jasmineMultipleFail', baseConfig, {
+        specs: [path.resolve(__dirname, 'jasmine', 'multiple-fail.js')],
+        reporters: [
+            ['spec', {
+                outputDir: __dirname,
+                stdout: false,
+                logFile
+            }]
+        ],
+        framework: 'jasmine'
+    }).then(() => undefined, (err) => err)
+
+    assert.ok(error, 'run passed although the spec called fail()')
+    const specLogs = (await fs.readFile(logFile)).toString().replace(ansiColorRegex, '')
+    await fs.rm(logFile, { force: true })
+    const specLines = specLogs
+        .split(/\r?\n/)
+        .map((line) => line.replace(/^\[[^\]]+\]\s*/, ''))
+    const failureHeaders = specLines.filter((line) => /^\d+\)\s/.test(line))
+    assert.deepStrictEqual(
+        failureHeaders,
+        ['1) Jasmine multiple fail() reports each fail() call once'],
+        `expected a single numbered failure header:\n${specLogs}`
+    )
+    const failureHeaderIdx = specLines.indexOf(failureHeaders[0])
+    const failureEntryLines = specLines
+        .slice(failureHeaderIdx + 1)
+        .filter((line) => /^Failed:\s/.test(line))
+    assert.deepStrictEqual(
+        failureEntryLines,
+        [
+            'Failed: first failure',
+            'Failed: second failure',
+            'Failed: third failure'
+        ],
+        `expected each fail() message once as standalone failure entries:\n${specLogs}`
+    )
+    assert.ok(!specLogs.includes('error properties:'), `unexpected rethrown error properties:\n${specLogs}`)
+    assert.ok(!specLogs.includes('recordExpectation'), `unexpected recordExpectation frame:\n${specLogs}`)
+}
+
+/**
  * A promise without await in the last hook or step fails the run, and the worker still writes the reports
  */
 const lateRejection = async (name, framework, specs, configPath = baseConfig) => {
@@ -2171,6 +2220,7 @@ const jasmineAfterHookArgsValidation = async () => {
         mochaTimeout,
         jasmineAfterAll,
         jasmineFailingAfterAll,
+        jasmineMultipleFail,
         jasmineLateRejection,
         cucumberLateRejection,
         jasmineFailSpecWithNoExpectations,
