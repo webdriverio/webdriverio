@@ -93,6 +93,7 @@
     "test:android:local": "cd ./e2e && pnpm exec wdio run ./wdio/mobile/wdio.android.conf.ts",
     "dev": "pnpm -r --filter=@wdio/compiler run build --watch",
     "watch:docs": "pnpm docs:generate:en && cd website && pnpm i && pnpm exec docusaurus start",
+    "watch:docs:local": "pnpm --filter=@wdio/docs run watch:local",
     "version": "pnpm changelog && git add CHANGELOG.md",
     "postinstall": "run-s postinstall:*",
     "postinstall:husky": "husky"

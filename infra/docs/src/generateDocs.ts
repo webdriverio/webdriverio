@@ -3,6 +3,7 @@ import { getRootDir, toFileUrl } from '@wdio/repo-utils'
 
 import { generateProtocolDocs } from './protocolDocs.js'
 import { generateWdioDocs } from './wdioDocs.js'
+import { loadMobilecliSupport, generateMobilecliDocs } from './mobilecliDocs.js'
 import { generateReportersAndServicesDocs } from './packagesDocs.js'
 import { generate3rdPartyDocs } from './3rdPartyDocs.js'
 import { generateEcosystemDocs } from './ecosystemDocs.js'
@@ -49,10 +50,14 @@ export async function generateDocs (options: GenerateDocsOptions = {}) {
     ).default
     const skipTranslations = options.englishOnly ?? englishOnly()
 
+    const mobilecli = await loadMobilecliSupport()
+
     print('Generate Protocol Docs')
-    generateProtocolDocs(sidebars, { websiteDir })
+    generateProtocolDocs(sidebars, { websiteDir, mobilecli })
     print('Generate WebdriverIO Docs')
-    await generateWdioDocs(sidebars, { rootDir })
+    await generateWdioDocs(sidebars, { rootDir, mobilecli })
+    print('Generate Mobilecli Engine Docs')
+    await generateMobilecliDocs(rootDir)
     print('Generate Reporter & Services Docs')
     generateReportersAndServicesDocs(sidebars, { rootDir })
     await generate3rdPartyDocs(sidebars, { rootDir })

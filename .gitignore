@@ -122,6 +122,8 @@ website/community/Resources.md
 website/docs/desktop-testing/electron/
 website/docs/desktop-testing/tauri/
 website/docs/desktop-testing/dioxus/
+website/docs/mobile-testing/Mobilecli.md
+website/docs/mobile-testing/mobilecli/
 infra/bidiCodegen/cddl
 temp_extract/
 browserstack.err
