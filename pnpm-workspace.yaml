@@ -26,8 +26,9 @@ allowBuilds:
 
 # first-party releases for v10 published inside pnpm's minimumReleaseAge window:
 # expect-webdriverio 8.0.0 and @wdio/visual-service 11.0.0 (with
-# @wdio/image-comparison-core 3.0.0) on 2026-10-10, and the driver majors
-# (2026-10-09). The entries can go once they are older than minimumReleaseAge.
+# @wdio/image-comparison-core 3.0.0) on 2026-10-10, and the driver minors, cddl
+# 0.24.0, cddl2ts 0.15.0 and expect-webdriverio 8.2.0 (2026-12-31). The entries
+# can go once they are older than minimumReleaseAge.
 # first-party packages of webdriverio/desktop-mobile: always excluded.
 minimumReleaseAgeExclude:
   - '@wdio/electron-service'
@@ -35,9 +36,12 @@ minimumReleaseAgeExclude:
   - expect-webdriverio@8.0.0
   - '@wdio/visual-service@11.0.0'
   - '@wdio/image-comparison-core@3.0.0'
-  - edgedriver@8.0.0
-  - geckodriver@8.0.0
-  - safaridriver@3.0.0
+  - edgedriver@8.1.0
+  - geckodriver@8.1.0
+  - safaridriver@3.1.0
+  - cddl@0.24.0
+  - cddl2ts@0.15.0
+  - expect-webdriverio@8.2.0
 
 # security fixes for transitive dependencies (GHSA-8r5x-fm3f-whwj, GHSA-p8wg-vrv2-v86f, GHSA-pqg4-j6r4-53mv)
 # undici 7 below 7.30.1 (GHSA-qrxm-fqhp-jwvm, GHSA-2m5v-pch6-74hx and others): nx pins 7.29.0, and pnpm keeps 7.30.0 for @electron/get

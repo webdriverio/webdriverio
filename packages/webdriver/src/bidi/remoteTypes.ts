@@ -13,6 +13,7 @@
  * ./infra/bidiCodegen/**
  */
 
+// compiled with https://www.npmjs.com/package/cddl2ts v0.15.0
 export type Command = CommandData & Extensible & {
     id: JsUint;
 }

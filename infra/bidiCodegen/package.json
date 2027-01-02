@@ -10,8 +10,8 @@
     "@wdio/repo-utils": "workspace:*",
     "@octokit/rest": "^22.0.1",
     "camelcase": "^10.0.0",
-    "cddl": "^0.23.0",
-    "cddl2ts": "^0.13.0",
+    "cddl": "^0.24.0",
+    "cddl2ts": "^0.15.0",
     "recast": "^0.25.0",
     "tsx": "^4.23.15",
     "unzipper": "^0.12.5"
