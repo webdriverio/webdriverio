@@ -138,6 +138,51 @@ describe('WebDriverInterception', () => {
         `)
     })
 
+    it('waits for the same network setup before installing concurrent mocks', async () => {
+        const browser = getResponseCollectionBrowserMock()
+        const collector = Promise.withResolvers<local.NetworkAddDataCollectorResult>()
+        vi.mocked(browser.networkAddDataCollector).mockReturnValue(collector.promise)
+
+        const mocks = Promise.all([
+            WebDriverInterception.initiate('http://test.com/a', {}, browser),
+            WebDriverInterception.initiate('http://test.com/b', {}, browser)
+        ])
+        await vi.waitFor(() => expect(browser.networkAddDataCollector).toHaveBeenCalled())
+        expect(browser.networkAddIntercept).not.toHaveBeenCalled()
+
+        collector.resolve({ collector: '123' })
+        await mocks
+        expect(browser.sessionSubscribe).toHaveBeenCalledTimes(1)
+        expect(browser.networkAddDataCollector).toHaveBeenCalledTimes(1)
+        expect(browser.networkAddIntercept).toHaveBeenCalledTimes(2)
+    })
+
+    it('lets the next mock retry a failed subscription', async () => {
+        const browser = getResponseCollectionBrowserMock()
+        vi.mocked(browser.sessionSubscribe).mockRejectedValueOnce(new Error('subscription failed'))
+        const initiate = () => WebDriverInterception.initiate('http://test.com/a', {}, browser)
+
+        await expect(initiate()).rejects.toThrow('subscription failed')
+        await initiate()
+        expect(browser.sessionSubscribe).toHaveBeenCalledTimes(2)
+        expect(browser.networkAddIntercept).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the new subscription when the previous session fails late', async () => {
+        const browser = getResponseCollectionBrowserMock({}, { sessionId: 'old' })
+        const pending = Promise.withResolvers<local.SessionSubscribeResult>()
+        vi.mocked(browser.sessionSubscribe).mockReturnValueOnce(pending.promise)
+        const first = WebDriverInterception.initiate('http://test.com/a', {}, browser)
+
+        Object.assign(browser, { sessionId: 'new' })
+        await WebDriverInterception.initiate('http://test.com/b', {}, browser)
+        pending.reject(new Error('session ended'))
+        await expect(first).rejects.toThrow('session ended')
+
+        await WebDriverInterception.initiate('http://test.com/c', {}, browser)
+        expect(browser.sessionSubscribe).toHaveBeenCalledTimes(2)
+    })
+
     it('subscribes to the network events one time for each session', async () => {
         vi.resetModules()
         const { default: Interception } = await import('../../../src/utils/interception/index.js')
