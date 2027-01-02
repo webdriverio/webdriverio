@@ -30,6 +30,8 @@ defaults:
     shell: bash
 
 env:
+  # The approval comment that releases anyway when feat or fix commits merged after the version PR.
+  LATE_MERGES_OK: late-merges-ok
   NPM_CONFIG_PROVENANCE: true
   # No git hooks: the husky pre-push hook would run repository code with the push token.
   HUSKY: 0
@@ -43,6 +45,7 @@ jobs:
       pull-requests: read # find the version PR of this commit
     outputs:
       version: ${{ steps.set.outputs.version }}
+      late: ${{ steps.merges.outputs.late }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,6 +67,7 @@ jobs:
             echo "version=$version" >> "$GITHUB_OUTPUT"
           fi
       - name: List the merges after the version PR
+        id: merges
         if: ${{ steps.set.outputs.version != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,7 +95,8 @@ jobs:
           changes=$(git log --format='%h %s' -E --grep='^(feat|fix|perf|revert)(\(.+\))?!?:' \
             --grep='^[a-z]+(\(.+\))?!:' --grep='^BREAKING[ -]CHANGE' "$range")
           if [ -n "$changes" ]; then
-            echo "::warning title=Merged after the version PR::The version PR did not show these commits, and they can change the release type. If the version is wrong, reject the approval, revert the version PR, then run Prepare Release again.%0A${changes//$'\n'/%0A}"
+            echo "late=true" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Merged after the version PR::The version PR did not show these commits, and they can change the release type. To release anyway, approve release with the comment $LATE_MERGES_OK. If the version is wrong, reject the approval, revert the version PR, then run Prepare Release again.%0A${changes//$'\n'/%0A}"
           else
             echo "::notice::$(printf '%s\n' "$commits" | wc -l | tr -d ' ') commits merged after the version PR. None changes the release type."
           fi
@@ -113,6 +118,7 @@ jobs:
       id-token: write # npm trusted publishing and provenance
     env:
       VERSION: ${{ needs.select.outputs.version }}
+      LATE: ${{ needs.select.outputs.late }}
     steps:
       - name: Check the approval
         id: approval
@@ -128,6 +134,16 @@ jobs:
           fi
           echo "Approved by $approvers"
           echo "approvers=$approvers" >> "$GITHUB_OUTPUT"
+          # Feat or fix commits merged after the version PR: an approval of any attempt must acknowledge them.
+          if [ "$LATE" = true ]; then
+            acks=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" \
+              --jq '[.[] | select(.state == "approved" and ((.comment // "") | ascii_downcase | contains(env.LATE_MERGES_OK)))] | length')
+            if [ "$acks" = 0 ]; then
+              echo "::error::Feat or fix commits merged after the version PR (see the select job). Nothing was published. To release anyway, click Re-run failed jobs and approve release with the comment $LATE_MERGES_OK. If the version is wrong, revert the version PR, then run Prepare Release again."
+              exit 1
+            fi
+            echo "The merges after the version PR were acknowledged."
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # lerna reads the last v* tag
