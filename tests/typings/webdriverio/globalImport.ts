@@ -26,6 +26,9 @@ import { fn, spyOn, mock, unmock, mocked } from '@wdio/browser-runner'
     expectType<Function>(fn)
     expectType<Function>(spyOn)
 
+    const runner: WebdriverIO.BrowserRunnerOptions = { pauseBeforeSpec: true }
+    expectType<boolean | undefined>(runner.pauseBeforeSpec)
+
     mock('foobar', (originalModule) => {
         expectType<Readonly<Record<string, unknown>>>(originalModule)
         return { default: 'foobar' }

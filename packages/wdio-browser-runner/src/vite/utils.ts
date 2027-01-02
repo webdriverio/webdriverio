@@ -119,7 +119,7 @@ export async function getTemplate(options: WebdriverIO.BrowserRunnerOptions, env
             </style>
         </head>
         <body>
-            <mocha-framework spec="${spec}" ${isHeadless ? 'style="display: none"' : ''}></mocha-framework>
+            <mocha-framework spec="${spec}"${options.pauseBeforeSpec ? ' pause-before-spec' : ''} ${isHeadless ? 'style="display: none"' : ''}></mocha-framework>
         </body>
     </html>`
 }

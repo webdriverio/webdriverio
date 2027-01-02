@@ -121,7 +121,46 @@ This will run through all tests initially and halt once all are run. You can the
 
 ## Debugging
 
-While it is not (yet) possible to set breakpoints in your IDE and have them being recognized by the remote browser, you can use the [`debug`](/docs/api/browser/debug) command to stop the test at any point. This allows you to open DevTools to then debug the test by setting breakpoints in the [sources tab](https://buddy.works/tutorials/debugging-javascript-efficiently-with-chrome-devtools).
+### Break on the first line of a component or spec
+
+The browser runner executes your code in the browser. To catch code that runs as soon as a module loads, enable [`pauseBeforeSpec`](/docs/runner#pausebeforespec) in your local configuration. Run one spec at a time so only one Chrome instance uses the debugging port.
+
+```ts title=wdio.conf.ts
+export const config: WebdriverIO.Config = {
+    runner: ['browser', { pauseBeforeSpec: true }],
+    framework: 'mocha',
+    maxInstances: 1,
+    capabilities: [{
+        browserName: 'chrome',
+        'goog:chromeOptions': { args: ['--remote-debugging-port=9222'] }
+    }]
+}
+```
+
+Add this attach configuration to VS Code.
+
+```json title=.vscode/launch.json
+{
+    "version": "0.2.0",
+    "configurations": [{
+        "name": "Attach to WebdriverIO Chrome",
+        "type": "chrome",
+        "request": "attach",
+        "port": 9222,
+        "webRoot": "${workspaceFolder}"
+    }]
+}
+```
+
+1. Set breakpoints in your component and spec. Run `npx wdio run ./wdio.conf.ts --spec ./test/example.test.ts` with your spec path.
+2. When Chrome opens and prints `Debug Mode Enabled` in its console, start **Attach to WebdriverIO Chrome** in VS Code.
+3. Enter `wdioDebugContinue()` in the VS Code Debug Console or Chrome DevTools console. The runner imports the spec and Chrome stops at the first matching breakpoint.
+
+Each spec waits for this command. Leave `pauseBeforeSpec` off in CI.
+
+### Pause during a test
+
+Use `await browser.debug()` inside a running test to [pause execution](/docs/api/browser/debug) and set breakpoints in the Sources panel of Chrome DevTools.
 
 When the `debug` command is called, you will also get a Node.js repl interface in your terminal, saying:
 

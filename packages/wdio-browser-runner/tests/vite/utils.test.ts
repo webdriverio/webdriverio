@@ -34,6 +34,15 @@ afterAll(() => {
 })
 
 describe('getTemplate', () => {
+    it('only pauses the framework when requested', async () => {
+        vi.mocked(resolve).mockResolvedValue(url.pathToFileURL(path.resolve('source-map-support.js')).href)
+        const env = { config: {} } as any
+        const p = { env: {}, cwd: () => '/project' } as typeof process
+        expect(await getTemplate({}, env, '/spec.js', p)).not.toContain('pause-before-spec')
+        expect(await getTemplate({ pauseBeforeSpec: true }, env, '/spec.js', p))
+            .toContain('<mocha-framework spec="/spec.js" pause-before-spec')
+    })
+
     it('renders template correctly', async () => {
         // on Windows this resolves to e.g. `D:\foo\bar`, normalized below to keep one snapshot
         const sourceMapDir = path.resolve('/foo/bar')

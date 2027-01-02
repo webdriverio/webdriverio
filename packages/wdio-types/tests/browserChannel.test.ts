@@ -33,6 +33,18 @@ describe('browser channel messages', () => {
         expect(MESSAGE_TYPES.coverageMap).toBe(9)
         expect(MESSAGE_TYPES.customCommand).toBe(10)
         expect(MESSAGE_TYPES.browserTestResult).toBe(13)
+        expect(MESSAGE_TYPES.browserDebugPause).toBe(14)
+    })
+
+    it('recognizes pause and resume events and requires a boolean paused flag', () => {
+        for (const paused of [true, false]) {
+            const message = browserChannelMessage(MESSAGE_TYPES.browserDebugPause, { paused })
+            expect(isBrowserChannelMessage(message, MESSAGE_TYPES.browserDebugPause)).toBe(true)
+            expect(routeBrowserToRunnerMessage(message)).toEqual({ kind: 'event', message })
+        }
+        for (const value of [false, {}, { paused: 'false' }]) {
+            expect(routeBrowserToRunnerMessage({ type: MESSAGE_TYPES.browserDebugPause, value })).toEqual({ kind: 'drop' })
+        }
     })
 
     it('builds a message whose value matches the type', () => {
